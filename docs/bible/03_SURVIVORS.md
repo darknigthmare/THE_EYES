@@ -32,6 +32,17 @@ The published v0.2 Keeper action is self-healing. The v0.3 Squad extends Mend to
 
 The v0.3 Squad names five distinct participants: the human uses the primary identity for their chosen archetype, and four bots include one of each archetype. The matching-archetype bot uses Ivo Mercer, Tomas Venn, Elias Rook, or Soren Bell respectively; the other bots use their primary identities. This uses the existing eight names without adding archetypes or finished character art. See [the roster and rescue specification](13_SQUAD_AND_RESCUE.md).
 
+### Local cast in Godot 0.8.0
+
+All four leads and their four squad counterparts use individually shaped,
+skinned heads. The sculpt source and its CC0 grant are recorded in the
+[notices](../../THIRD_PARTY_NOTICES.md). Stamina, exposure, injury and gaze
+drive the face, breath and shielding pose. The pupil dilates inside the iris
+as the lids widen after a flinch. Two actors can share the same neutral
+mesh and react independently. The same skeleton drives three
+mesh resolutions. Changing detail keeps the capsule, health and interactions
+unchanged. See the [portrait comparisons](../qa/beneath/README.md).
+
 ## 01 — Mara Vale, the surveyor
 
 **Archetype:** Veil. Mara measured abandoned public buildings before her disappearance. She treats every room as a question about load, access, and what has been concealed. Her arrival memory ends at a doorway that did not appear on her drawing. She wants to prove that the Observance is a constructed place and therefore can be escaped.

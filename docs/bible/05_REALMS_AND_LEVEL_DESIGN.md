@@ -20,19 +20,35 @@ The layout should make the active station identifiable from silhouette and sign.
 
 The prototype arena occupies approximately 54 by 48 meters, with north, east, south, and west sockets at eight meters high. When Silent Countdown is active, its original mote placements are around `(−21, 9)`, `(20, 9)`, and `(14, −3)` in the horizontal X/Z plane. These are implementation coordinates for this slice, not universal metrics for the four production realms. The v0.2 scope adds no annex or catch-floor bridge. The inspection hall now offers compact versions of Bridge of Illusions and The Gauntlet.
 
-## Playable realm layouts in Godot 0.7.0
+## Playable realm layouts in Godot 0.8.0
 
-The [four contracts](../qa/realms/README.md) share the inspection floor, north
+The [four contracts](../qa/beneath/README.md) share the inspection floor, north
 exit, eight pressure traps and four sockets. The side walls open onto two
 return wings. Each has a north and south entrance, five metres wide. The
 operator crosses a different wing after each of the first two seals. The
 seed sets the opening side. Cover, navigation and the map use the same wing
 footprints. Survivors have route guidance while the Eye relies on visibility.
 
-The chapters below describe the larger production maps. The current rooms
-reuse one changing apparatus floor and have no multistorey campaign routes.
+From the north plate, the operator climbs 2.8 metres on the west side or
+descends 2.8 metres on the east side. Touch the landing, the south plate
+and then the vestibule. A second path opens when the operator breaks the
+boards with E. Crossing the gap satisfies the landing objective. The breach
+also changes the physical obstruction, the map and pathfinding, and creates
+a seven-second noise memory. A visible slope accepts a summon at its
+actual elevation. The cast, its range marker and the two anchors of a
+Seamstress filament follow the grade. The following chapters describe the larger
+campaign maps. The local builds share a central trial floor.
 
-The v0.3 Survivor Accord uses this same connected observatory for a local human-and-AI squad. Its scope adds no annex, seventh trial, or complete realm. T20 The Gauntlet and T06 Bridge of Illusions remain planned until their actual physical content is implemented and verified.
+In the Carnival the west and east stage drops block sight of the stage from the wings. A standing performer is visible to the north and south sockets. The suspended signs block those sightlines for a crouched performer at the centre mark. The openings below remain clear for jumping.
+
+The Dollhouse, Labyrinth and Void each have eight suspended covers. Folded
+linen, index drawers and broken slate use the visible surface for two-sided
+sight checks. At the side marks a screen interrupts the long view down the
+hall. The adjacent socket still has a clear shot. At the centre, sight is
+clear from all four sockets before separate trial geometry is installed.
+The lowest hem leaves at least 2.52 metres for movement.
+
+The v0.3 Survivor Accord introduced a human-and-AI squad in the observatory. The current Inspection and Workshop include playable adaptations of T20 The Gauntlet and T06 Bridge of Illusions.
 
 ## Realm 01 — Twisted Carnival
 

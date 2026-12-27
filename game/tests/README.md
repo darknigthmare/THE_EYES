@@ -37,10 +37,16 @@ godot --headless --path game --editor --import
 | `test_inspection_contract.gd` | Three full matches with one result per session and restoration of the observatory |
 | `test_hauntings.gd` | Decay geometry, positional sound, occlusion, reduced motion and room lifecycle |
 | `test_anatomy.gd` | Eye transitions, reduced motion, skinned costumes, garment movement and collision invariants |
-| `test_realms.gd` | Seeded pools, sightlines, navigation, ordered contacts, route privacy and Eye tracking |
-| `test_realm_routes.gd` | Four seed-1 Story matches with AI survivors and no human Eye commands, including six contacts and escape in each |
+| `test_realms.gd` | Seeded pools, sightlines and perpendicular angles around eight suspended covers per non-Carnival realm, movement clearance, navigation, ordered contacts, route privacy and Eye tracking |
+| `test_realm_routes.gd` | Four seed-1 Story matches with AI survivors and no human Eye commands, including eight contacts and escape in each |
 | `test_dread.gd` | Adaptive events, sensory memory, occlusion, alert priority and motion settings |
-| `test_soundscape.gd` | Audio buses, wall occlusion, breath, ducking and lifecycle |
+| `test_soundscape.gd` | Audio buses, wall occlusion, breath, ducking, profile changes and lifecycle |
+| `test_binaural.gd` | Stereo impulse readback, timing, lateral attenuation, head turn and filtered voice limits |
+| `test_benchmark.gd` | Two fixed reference cameras, held input and focus loss, 24 paired realm runs, independent medians and file isolation |
+| `test_settings.gd` | Graphics profiles, independent trims, frame limits, captions, light recycling and config migration |
+| `test_hunters.gd` | Five species, sound, occlusion, cooldowns, joint lengths, admission and counterplay |
+| `test_realm_pressure.gd` | Solo and Squad under three difficulties, both wing orders, all 16 hall trials and Work delegation |
+| `test_presentation.gd` | Scene contracts in headless mode, plus actual instance readback in a native run |
 
 Use the same fixed-step invocation as CI for any suite.
 
@@ -50,8 +56,11 @@ godot --headless --path game --fixed-fps 60 --audio-driver Dummy --script res://
 godot --headless --path game --fixed-fps 60 --audio-driver Dummy --script res://tests/test_third_survivor_route.gd
 ```
 
-The Linux verification workflow enumerates the 30 scripts above, then runs
-the native presentation suite separately. It rejects engine diagnostics even
+The Linux workflow first runs `python3 tools/generate_audio.py --check` to
+rebuild the WAV bank outside the game and flag missing, changed or extra
+files. It discovers the 36 test scripts above and adds
+Standard and Ruthless runs of all eight realm routes, then runs the native
+presentation suite separately. It rejects engine diagnostics even
 when Godot returns zero and gives each process a bounded timeout.
 Measured counts and outcomes are in the [v0.5 verification report](../../docs/qa/V0_5_VERIFICATION.md).
 Historical counts belong to their [v0.2](../../docs/qa/V0_2_VERIFICATION.md) and
@@ -102,13 +111,16 @@ godot --path game --rendering-method forward_plus --audio-driver Dummy --fixed-f
 godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 1180x737 --script res://tests/capture_observatory.gd -- "$PWD/observatory-captures"
 godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --script res://tests/capture_inspection.gd -- "$PWD/inspection-captures"
 godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --script res://tests/capture_realms.gd -- "$PWD/realm-captures"
+for scene in hunters portraits depths immersion; do
+  godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 --script "res://tests/capture_${scene}.gd" -- "$PWD/captures/$scene"
+done
 godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --disable-vsync --max-fps 0 --resolution 1280x800 --script res://tests/profile_chamber.gd -- 300 realms
 ```
 
 `test_presentation.gd` covers the physical floor, materials, lighting, command
 previews, visibility, warning states, motion settings, exit route, audio pools
 and rematches. The dummy rendering server discards MultiMesh buffers. A native
-run must also read back all 220 transforms. Check the renderer banner to confirm
+run must also read back all 220 decorative transforms, 14 droplets and four footprints on a slope. Check the renderer banner to confirm
 which material path was exercised. A zero exit code alone is insufficient if
 Godot reports a script, shader or resource error.
 
@@ -126,19 +138,117 @@ renderer inspection. These helpers deliberately stage camera and scene states.
 Screenshots are visual evidence and are never counted as input-only completion.
 Native software-renderer output does not establish a hardware performance target.
 
+### Beneath the Seals
+
+Four staged fixtures add 37 images. Portraits records the two casts, a
+resting pose, the first gasp and the shielding gesture. Hunters records the line-up and all five individual
+forms. Depths covers eight gallery landings, four pressure plates and nine details. Immersion
+compares the title, controls, hazard response and scaled frame. The Linux
+workflow saves 69 PNGs with SHA-256 digests in VISUAL_PROVENANCE.json.
+
+[`test_realm_pressure.gd`](test_realm_pressure.gd) accepts up to four arguments
+after `--`. Choose `both`, `survivor` or `squad`, then `story`, `standard` or
+`ruthless`, then a realm ID or `all` and an integer seed from 1 to 999999.
+The default checks all eight Story matches with seed 1. For example,
+`-- survivor standard carnival 1` runs one Solo game.
+
+Linux CI repeats the eight runs with `-- both standard` and `-- both ruthless`.
+Two further runs of the script, `-- both story all 2` and `-- both story void 4`,
+bring the total to **34 matches**. Even seeds reverse the wings. Together
+these draws include all 16 trials and exercise Chains in both of its
+realms. [The selection test](test_realms.gd) verifies this coverage.
+
+Above Story the solo driver sprints between contacts, crouches during waits,
+mends when injured and takes the outside edges of the sled anchors. On
+Ruthless it breaks the first set of boards in Carnival or with more than
+70 HP elsewhere. It waits on a covered landing if Mend needs time to recharge.
+The glass trial requires real cover during each wave. A fall that
+starts Second Sight fails this route even if a human could still recover.
+See [the measurements and gallery](../../docs/qa/beneath/README.md).
+
+### Motion and sound
+
+[The staged sequence](../../docs/qa/beneath/sequence.mp4) records 600
+game frames at 30 Hz using the Headphones mix. Use the same rate after
+`--` and in `--fixed-fps`. The capture also supports 5, 15 and 60 for
+debugging. Godot writes the frames offline. No speed estimate can be
+inferred from playback. The script checks that the gate breaks and that
+the Hollow deals exactly one Standard hit.
+
+Run with a graphical display from the repository root. Start in an empty
+output directory. The conversion keeps the first 20 seconds, drops
+shutdown frames and fades the picture and sound at the edges.
+
+```bash
+mkdir -p captures
+godot --path game --rendering-method gl_compatibility --resolution 1280x800 \
+  --audio-driver Dummy --fixed-fps 30 --disable-vsync --max-fps 0 \
+  --write-movie "$PWD/captures/sequence.avi" --script res://tests/capture_sequence.gd -- 30
+ffmpeg -i captures/sequence.avi -t 20 \
+  -vf "scale=in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,fade=t=in:st=0:d=0.16,fade=t=out:st=19.62:d=0.38" \
+  -af "afade=t=in:st=0:d=0.16,afade=t=out:st=19.62:d=0.38" \
+  -c:v libx264 -preset medium -crf 20 -maxrate 3500k -bufsize 7000k \
+  -color_range tv -colorspace bt709 -color_trc bt709 -color_primaries bt709 \
+  -c:a aac -b:a 192k -movflags +faststart -threads 3 captures/sequence.mp4
+```
+
+### Listening comparison
+
+This fixture renders the same ten nonverbal effects through the actual
+room and output buses. Give it a new absolute directory. It writes
+`speakers.wav`, `headphones.wav` and `night.wav`, each 9.5 seconds of
+16-bit stereo at the device mix rate. It needs approximately 30 seconds
+of wall time plus scene load and encoding, even at fixed FPS. Linux CI
+retains these WAVs alongside the test logs. The script rejects silent or
+clipping output and verifies lateral separation on the first two steps.
+
+```bash
+godot --headless --path game --audio-driver Dummy --fixed-fps 60 --script res://tests/capture_listening.gd -- "$PWD/listening"
+```
+
+[Recordings and channel measurements](../../docs/qa/beneath/README.md#listen-to-the-same-ten-cues)
+are separate from the reproducible mono source bank.
+
 ## Windows checks and profiling from source
 
-The optional `realms` argument measures three runs per realm through the
+The game and test entry point share the sampler. For example, from source
+
+```bash
+godot --path game --resolution 1920x1080 --disable-vsync --max-fps 0 --audio-driver Dummy --fixed-fps 60 -- --bench 180 high
+```
+
+This writes `user://profile.json` with six rows. Use `low`, `balanced`,
+`high` (default) or `ultra` to choose a preset without saving any changes.
+The exported Windows build includes `BENCHMARK_1080P.cmd` for the same test.
+Headless timings measure simulation only. The optional `realms` argument
+measures three runs per realm through the
 Eye camera, with seed 1. Omit it for the original two cameras. Record the
-adapter, display, resolution, renderer and sampling length together. The
+adapter, display, resolution, renderer and sampling length together.
+
+The second launcher `COMPARE_REALMS_1080P.cmd` runs the following comparison.
+
+```bash
+godot --path game --windowed --resolution 1920x1080 --disable-vsync --max-fps 0 --audio-driver Dummy --fixed-fps 60 -- --bench 180 compare realms
+```
+
+With `compare`, the sampler uses Low followed by High. It writes the raw
+rows to `user://comparison.json` and the independent medians of the three
+runs for each metric to `user://comparison.txt`. A reported P95 is the
+middle of three per-run percentiles. The original `profile.json` is
+preserved. The benchmark disables gameplay controls and leaves the mouse
+free. Keep its window in the foreground at the selected size. Closing it
+before completion cancels the run. The
 [realm guide](../../docs/qa/realms/README.md) describes the six staged views.
 
 The Windows workflow starts 52 scenarios from source and the same 52 from
 the exact x64 candidate ZIP. Twenty-seven cover three roles across nine contracts.
 The remaining 25 start one Workshop trial each. It checks the archive and
 executable hashes, source commit and clean worktree before running the build.
-It also runs sound, hauntings, dread, realms, inspection state, hall and presentation, six headless
-profiles, fifteen native ANGLE captures and six short native profiles. The
+It also runs eleven suites (presentation, soundscape, hauntings, inspection
+state, inspection hall, dread, realms, hunters, settings, binaural and benchmark),
+six headless reference profiles from source, six from the export,
+24 headless comparison samples from the export, 52 native ANGLE
+captures and six short native profiles. The
 artifact includes logs, frame times and the adapter reported by Godot.
 See the [inspection review](../../docs/qa/inspection/README.md) for profiling
 instructions and the distinction between software and hardware.

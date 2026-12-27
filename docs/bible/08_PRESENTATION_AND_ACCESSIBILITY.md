@@ -2,6 +2,27 @@
 
 This chapter is the production presentation specification. Current prototype features are identified explicitly; the accessibility table is an acceptance target, not a report that every listed option has shipped.
 
+## In the Godot 0.8.0 candidate
+
+The pause screen includes three mixes and two level controls. Speakers
+use spatial panning. Headphones estimate near and far ear timing from a
+spherical head, with at most six simultaneous filtered voices. Overflow
+retains positional panning. Night compresses the combined mix. Wall
+occlusion and room reverb remain upstream of the final output.
+
+The centered canvas preserves the reticle as the surrounding view expands.
+Scene scale, shadow resources, sample count and mesh detail respond to the
+quality menu. Text is drawn after the scene is scaled. The same HUD counter
+and outer circle remain visible with reactive lights off. Reduced motion
+prevents brownouts, moving inner attack ripples, footprints and decorative sprays.
+
+A survivor who steps in a pool leaves up to four damp sole marks on
+solid ground. A single batch holds at most twenty prints. The marks
+fade over six seconds and clear when the room changes. They are local
+to survivor views. They do not generate noise or enter the Eye's
+tracking system. Muting effects preserves these visual contacts.
+See [rendering checks and limitations](../qa/beneath/README.md).
+
 ## Art direction
 
 THE EYES uses monumental scale and disciplined contrast. The Eye is the warmest living object in a room of cold manufactured surfaces. Survivor-authored marks use pale cyan or chalk. Mechanisms use tarnished brass and iron. Immediate hazards use a restrained red-orange signal with shape and motion support. The palette is a hierarchy of information, not a requirement that every room be nearly black.

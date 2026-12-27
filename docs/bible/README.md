@@ -6,11 +6,11 @@
 
 This bible turns the supplied concept and all twenty-five proposed games into a consistent production design. It is a specification, not a claim that every listed feature already exists. The Godot prototype implements the central encounter; Unreal Engine 5, using Blueprints for gameplay, is the production destination.
 
-**Current Godot source 0.7.0** · Four contracts use the nine observatory trials.
+**Current Godot source 0.8.0** · Four contracts use the nine observatory trials.
 [The Inspection](../qa/inspection-contract/README.md) draws three of the sixteen
 [hall trials](../qa/inspection/README.md). All 25 also have solo Workshop drills.
-[Four compact realms](../qa/realms/README.md) use themed selections of these
-sixteen and add two physical return routes. All nine contracts support the
+[Four compact realms](../qa/beneath/README.md) use themed selections of these
+sixteen. Each has two physical return routes, one above the hall and one below it. A breakable barrier offers a shorter, louder path. All nine contracts support the
 three local match modes.
 
 ## Reading order
@@ -33,7 +33,12 @@ three local match modes.
 | [14 — The Third Observance](14_THIRD_OBSERVANCE.md) | Nine-trial pool, refuge charge, evidence-based rope cuts, physical bell phrases and 27 Mix layouts |
 | [15 — The Trial Workshop](15_TRIAL_WORKSHOP.md) | Nine single-trial practice lessons, physical completion, retry flow, Field Manual and separate per-archetype records |
 
-The structured companion is [design_catalog.json](../../data/design_catalog.json). It identifies every trial, realm, character, archetype, and high-level status. Narrative detail remains in these chapters. Actual executable tuning lives in the Godot implementation; proposed production tuning in this bible must not silently override tested code.
+[The structured catalogue](../../data/design_catalog.json) keeps the 0.5
+design and published prototype as a historical baseline. The
+`godot_candidate` section names the current contracts, summons and
+runtime equivalents of T01–T25. See the [0.8.0 notes](../releases/V0_8_0.md)
+for playable scope and the [verification record](../qa/beneath/README.md)
+for measurements. Use the Godot source for current tuning.
 
 ## What this delivery means
 

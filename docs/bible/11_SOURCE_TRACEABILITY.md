@@ -76,7 +76,11 @@ All titles appear in [the trial catalogue](06_TRIAL_CATALOGUE.md) and [the struc
 
 ## Document status
 
-This bible is a detailed design baseline, not a record of twenty-five completed games. Implementation truth is maintained in the repository's release notes, test report, and runnable source. The machine-readable catalogue distinguishes the original v0.1 trio, the three alternate subsets implemented in v0.2, the three v0.4 observatory subsets, and sixteen remaining planned designs. The [contract chapter](12_PROTOTYPE_CONTRACTS.md) records exactly which production features are included or deferred. Expansion characters, realms, items, and minions remain planned until their actual assets and behavior pass the relevant acceptance gates.
+The full production designs in this bible extend beyond the local
+encounters. In the [structured catalogue](../../data/design_catalog.json),
+`prototype` and the per-design status fields preserve the published 0.5
+snapshot. For the source candidate use `godot_candidate`. Earlier scope
+reports stay attached to their own versions.
 
 ## v0.4 source interpretation
 
@@ -89,3 +93,20 @@ This bible is a detailed design baseline, not a record of twenty-five completed 
 The source's first-escape victory remains the rule for ordinary matches. Practice completes on its one selected trial and reports that completion explicitly; it does not invent two completed seals, a survivor victory or an escape. First, Second, Third and Seeded Mix remain unchanged contracts. The separate bounded journal records attempts and completions with best times per archetype. It introduces no economy, power unlocks, online ranking or replay claim.
 
 The Field Manual and focus-loss pause address reading and attention during a local session. They do not solve future network pause semantics. Survivor/spectator FOV is named for the cameras it affects; the Eye keeps its authored fixed view. Input rebinding, gamepad support, Eye training and additional diagnostic overlays remain future implementation work. The Unreal practice table and construction guide are handoff material, not compiled Blueprint assets.
+
+## Local encounter scope through 0.8.0
+
+The [Inspection](../qa/inspection-contract/README.md) brings the other
+sixteen challenges into a shared hall. Each is a playable subset with
+a practice version. [Four themed contracts](../qa/realms/README.md)
+reuse those mechanisms and keep three seals per match. In the runtime,
+`archive` identifies the Labyrinth of Shadows contract. The trial called
+`labyrinth` is T01. T14 can appear in both the Labyrinth and Dollhouse.
+
+[Beneath the Seals](../releases/V0_8_0.md) adds two graded return routes
+to each of these four contracts. The routes use a single floor height at
+each position so sight checks, navigation and actors agree on elevation.
+The five summon designs now have local attacks with observable counters.
+The [playable evidence](../qa/beneath/README.md) covers these rules and
+the local cast. Online modes, full-scale production maps and the Unreal
+implementation retain their separate acceptance criteria.

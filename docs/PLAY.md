@@ -1,4 +1,4 @@
-# Play THE EYES — The Four Realms
+# Play THE EYES — Beneath the Seals
 
 **Current source in Godot 4.7.2** · Press F5 and choose Trial Workshop.
 Page one contains the nine match drills described below. Use Next for the
@@ -6,20 +6,43 @@ Page one contains the nine match drills described below. Use Next for the
 E interacts, Tab opens the local map and H folds the guide. The local schema-1
 notebook also accepts older records and tracks 25 trials across four roles.
 
-## Four realm contracts in 0.7.0
+## Four realm contracts in 0.8.0
 
 Choose **Twisted Carnival**, **Labyrinth of Shadows**, **Dollhouse** or
 **Void of Despair**, then Solo, Squad or Eye. Try **Story / Keeper / seed 1**.
 Each contract draws three trials. At the end of each of the first two, check
 the named wing on the HUD. As operator, walk through its north entrance and
-step into the lit ring. Reach the south ring, then the vestibule. **Tab**
-plots the next leg. No interaction key is needed on these plates.
+touch the north plate. Walk the ramp to the west loft or east cellar
+(2.8 m up or down). Touch the landing, the south plate, then the vestibule.
+**Tab** plots the next leg. Step inside the lit rim of each plate. The
+arrow points along the next stretch of walkable floor. It vanishes on the
+last plate. Each realm has a [distinct mechanical response](qa/beneath/README.md).
+Alternatively, press **E** at the boards after touching north. This skips the landing but
+broadcasts a loud break to the Eye for seven seconds. The shortcut stays open.
+See [the breach and a Hollow attack](qa/beneath/sequence.mp4) from 11.4 s.
 After the third seal, hold **E** for 1.5 seconds at the north door.
 
 On Standard and Ruthless, change direction or break line of sight to foil
 the Eye's prediction. A face, fingers or moths at the edge of your view
 cannot hurt you. Reduced motion suppresses these apparitions.
-See [the four rooms and their routes](qa/realms/README.md).
+In Twisted Carnival, crouch at the centre of the stage between cues. The two
+playbills block the end sockets while you bow. Stand up for Step and Freeze.
+
+In the other realms, slip under the Dollhouse sheets, the archive drawers
+or the fractured slate in the Void. They break sight from one direction.
+Switch cover when the Eye changes sockets. The central aisle stays exposed.
+In **Threads**, walk the sled to the outside edge of each offset anchor.
+Watch for floor traps and press **E** when **SECURE** lights up.
+
+In **Glass Symphony**, look for the iron shield with crossed braces.
+Press **E** to start a wave and stay between its shutters. Crouch at
+**LOW SHIELD**. Glass and open frames let both sound waves and the Eye’s
+gaze through. Watch the open side to the south.
+
+As a solo **Keeper** in Carnival on Ruthless with seed 1, break the boards on your
+first crossing. Take the cellar on the second. If you have lost 30 HP or
+more, wait on the landing for Mend to recharge. Move on if spotted.
+See [the four rooms and their routes](qa/beneath/README.md).
 
 ## The Inspection in 0.6.0
 
@@ -288,13 +311,45 @@ carry, solve, and attempt escape under the selected contract.
 | Q / AZERTY A: shadow | 45 | 16 s | Visible open floor, at least 3 m from survivors |
 | Socket change | 8 | 2 s | A different authored viewpoint |
 
+Press **R** to cycle through five summons at no energy cost. Each arrives
+after a two-second warning. The outer ring shows the full reach and the
+caption counts down to contact, even with sound disabled.
+
+| Threat | Survivor response |
+| --- | --- |
+| Hollow | Leave its ring or break sight behind a wall before impact. |
+| Listener | Crouch to silence your steps and avoid the lunge. |
+| Reflection | Hold the mask in the centre of your view to dispel it. |
+| Seamstress | Crouch beneath the line or press **E** at a pin to cut it. |
+| Usher | Stop moving or crouch inside its radius. |
+
 Influence regenerates at 4/s, capped at 100. Gaze wounds when its meter fills;
 breaking sight lowers it. At most two shadows coexist. Terror remains atmosphere
 telemetry, not an additional spendable power.
 
 ## Settings, records and verification
 
-Settings include audio, reduced camera motion/vignette, vertical-look inversion,
+**Sound** switches between speakers, binaural headphones and a compressed
+night mix. Effects and atmosphere have separate trims. Select ordinary
+stereo on the device when using the headphone model. Nearby squad footsteps
+give away a teammate’s direction. Each realm has its own floor sound.
+
+**Picture** changes the 3D resolution, shadows and antialiasing. Low starts
+at 67%, Balanced at 83%, High and Ultra at 100%. Change the scene scale
+from 60% to 100% without resampling the HUD. Reactive lighting, the frame
+limit and render statistics have separate switches. In the extracted Windows
+folder, run `BENCHMARK_1080P.cmd` for six High samples in two views. The
+report goes to `%APPDATA%\THE_EYES\profile.json`. Saved preferences and match
+records are untouched.
+
+Run `COMPARE_REALMS_1080P.cmd` to compare Low and High in all four realms.
+Leave the window visible at its original size. The console displays the
+median of three runs per view for average frame time, 95th percentile and
+draw calls. Lower frame times are better. The full 24 rows and the summary
+are in `comparison.json` and `comparison.txt` in the same folder as
+`profile.json`. The two tools keep separate reports.
+
+Controls include reduced camera motion/vignette, vertical-look inversion,
 sensitivity and **survivor/spectator field of view**. The Eye retains its fixed
 authored view. Escape pauses the complete local session. F1 opens the paused
 Field Manual; focus loss pauses as well, and returning focus requires an

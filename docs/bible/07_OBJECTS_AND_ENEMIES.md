@@ -58,7 +58,20 @@ Each trap uses `Dormant → Telegraph → Active → Recovery → Dormant` with 
 
 **The Usher** guards a doorway and responds to a specific rule, such as a displayed mask or silence threshold. The rule is introduced through an observable demonstration. It is a mobile lock with alternate solutions, not an unkillable enemy that guesses whether the player has understood a riddle.
 
-All five are original production designs. The prototype implements one simplified summoned-shadow family, with at most two active shadows; it does not include five finished minion families. Full production requires separate locomotion, windup, strike, recovery, search, stagger, spawn, and despawn states for each family, plus collision and perception tests.
+### Godot 0.8.0 encounter rules
+
+All five forms now have playable local encounters. At most two can coexist.
+Hollow pursues a last-seen position. Listener responds to footsteps and
+stops to listen. Sustained direct observation dissolves Reflection. Either
+anchor can disarm a Seamstress wire. Usher is stationary and tests for
+uncrouched movement. Reach, cover and the relevant counter are checked again
+on impact. None can start dealing damage on its arrival frame.
+
+Story, Standard and Ruthless give 1.32, 1.02 and 0.84 seconds of windup.
+The warning names the form, direction and counter. Story retires a creature
+after its first successful hit and recovery. Each summon expires within
+twenty seconds. Timed deployments use the existing Eye command economy.
+The wider campaign behaviours above remain design targets.
 
 ## Punishment rooms
 

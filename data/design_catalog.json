@@ -1,11 +1,75 @@
 {
-  "schema_version": "1.3",
+  "schema_version": "1.4",
   "design_version": "0.5",
   "date": "2026-11-26",
   "language": "en",
   "project": "THE EYES",
   "owner": "Darknigthmare",
-  "status_note": "Version 0.5 adds individual practice for nine existing trials, contextual learning, a separate per-archetype notebook and in-game manual/focus pause. Competitive contracts and 27 Mix mappings are unchanged. Exact evidence is in docs/qa/V0_5_VERIFICATION.md. The remaining 16 trials, full realms, online play and compiled playable UE5 assets remain planned.",
+  "status_note": "The design and prototype records preserve the published 0.5 baseline. For playable Godot source, read godot_candidate. Its trial mappings identify playable subsets of the production designs. Online play and a playable UE5 build remain outstanding.",
+  "godot_candidate": {
+    "title": "THE EYES · Beneath the Seals",
+    "version": "0.8.0",
+    "status": "source_candidate",
+    "release_notes": "docs/releases/V0_8_0.md",
+    "verification": "docs/qa/beneath/README.md",
+    "match_modes": [
+      "survivor",
+      "squad",
+      "eye"
+    ],
+    "contract_ids": [
+      "first",
+      "second",
+      "mix",
+      "third",
+      "inspection",
+      "carnival",
+      "archive",
+      "dollhouse",
+      "void"
+    ],
+    "workshop_and_match_trial_ids": {
+      "T01": "labyrinth",
+      "T02": "silent",
+      "T03": "threads",
+      "T04": "light",
+      "T05": "echoes",
+      "T06": "illusions",
+      "T07": "strings",
+      "T08": "relay",
+      "T09": "glass",
+      "T10": "ritual",
+      "T11": "babel",
+      "T12": "mirrors",
+      "T13": "abyss",
+      "T14": "chains",
+      "T15": "marionette",
+      "T16": "clock",
+      "T17": "chimes",
+      "T18": "spiral",
+      "T19": "time",
+      "T20": "gauntlet",
+      "T21": "carousel",
+      "T22": "masks",
+      "T23": "bone",
+      "T24": "vault",
+      "T25": "whispers"
+    },
+    "realm_contracts_by_design_id": {
+      "carnival": "carnival",
+      "labyrinth": "archive",
+      "dollhouse": "dollhouse",
+      "void": "void"
+    },
+    "summons_in_selection_order": [
+      "Hollow",
+      "Listener",
+      "Reflection",
+      "Seamstress",
+      "Usher"
+    ],
+    "online_multiplayer": false
+  },
   "source": {
     "attachment": "Texte collé.txt",
     "original_trial_count": 25,

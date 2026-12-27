@@ -1,6 +1,6 @@
 # THE EYES
 
-### The Four Realms · 0.7.0 Windows candidate
+### Beneath the Seals · 0.8.0 Windows candidate
 
 **It cannot follow you. It only needs to see you.**
 
@@ -11,25 +11,37 @@ choose their priorities and rescue one another under pressure. **The Trial
 Workshop** has 25 solo exercises across three pages. All 25 can also appear in matches. The first nine belong
 to the observatory. **The Inspection** takes three of the other sixteen and
 runs them in sequence while the same Eye watches the changing room.
-In the [four realm contracts](docs/qa/realms/README.md), take the seal through a
+In the [four realm contracts](docs/qa/beneath/README.md), take the seal through a
 different wing each time. The Eye can anticipate a straight sprint. Break its
 sightline at the partitions and listen for the next plate.
 
 This repository contains the playable **Godot prototype**, a detailed English
 **game bible covering all 25 source trials**, and a **UE5 Blueprint-only
 construction foundation**. The production target remains 5–7 survivors against
-one Eye; the new five-survivor Squad is local, with one human and four AI allies.
+one Eye. The local five-survivor Squad has one human and four AI allies.
 
-![Twisted Carnival in Godot](docs/qa/realms/carnival.png)
+![A Hollow winds up in Twisted Carnival](docs/qa/beneath/danger.png)
+
+**Beneath the Seals** adds a playable loft and cellar to each of the four
+realms. Take the quiet ramp or smash through the boards. Four fading boot prints
+trace your first steps out of a puddle.
+A lifted hand or a breath behind you can give away a stalking hunter.
+[Watch the 20-second in-engine sequence](docs/qa/beneath/sequence.mp4)
+or [listen to the headphone mix](docs/qa/beneath/headphones.wav).
+The [gallery and measured checks](docs/qa/beneath/README.md) cover
+the eight survivor identities, the five summons and the new settings.
 
 ## Start here
 
 **Current source** · Open `game/project.godot` with Godot 4.7.2 and press
 **F5**. Choose **Twisted Carnival** under *Choose your observance*, then Solo,
-Squad or Eye. Try **Story / Keeper / seed 1** for a first run. See the [realm routes](docs/qa/realms/README.md), the
+Squad or Eye. Try **Story / Keeper / seed 1** for a first run. See the [realm routes](docs/qa/beneath/README.md), the
 [contract, controls and captures](docs/qa/inspection-contract/README.md)
 or the [individual exercise guide](docs/qa/inspection/README.md).
-The Windows verification workflow builds the 0.7.0 candidate from this branch.
+The [Windows verification workflow](https://github.com/darknigthmare/THE_EYES/actions/workflows/verify-windows.yml)
+builds the 0.8.0 candidate from this branch. Download the matching
+**THE_EYES-Windows-x64** artifact from a successful run. Extract the inner ZIP
+before launching **THE_EYES.exe**. GitHub may require sign-in.
 The downloadable package below remains the earlier nine-drill version.
 
 **[Windows x64 package — THE EYES 0.5.0](https://github.com/darknigthmare/THE_EYES/releases/download/v0.5.0/THE_EYES_v0.5.0_Windows_x64.zip)**
@@ -46,7 +58,7 @@ performance remain separate checks. The package is an unsigned development build
 | I want to… | Open |
 | --- | --- |
 | Play | [English guide](docs/PLAY.md) · [Guide français](docs/DEMARRAGE_FR.md) |
-| See what changed | [0.5.0 release notes](docs/releases/V0_5_0.md) |
+| See what changed | [0.8.0 candidate](docs/releases/V0_8_0.md) · [0.5.0 release notes](docs/releases/V0_5_0.md) |
 | Understand the squad | [Squad and rescue](docs/bible/13_SQUAD_AND_RESCUE.md) |
 | Learn the match trials | [Trial Workshop](docs/bible/15_TRIAL_WORKSHOP.md) · [The Third Observance](docs/bible/14_THIRD_OBSERVANCE.md) |
 | Read the complete design | [Bible index](docs/bible/README.md) · [25-trial catalogue](docs/bible/06_TRIAL_CATALOGUE.md) |
@@ -121,9 +133,11 @@ The first valid escape still wins for the whole team.
 
 **Twisted Carnival**, **Labyrinth of Shadows**, **Dollhouse** and **Void of
 Despair** draw three different trials from their own pools. After each of the
-first two, the operator steps on the north and south plates of the marked wing
-and returns to the south vestibule. Tab shows the next leg to survivors. The
-third seal opens the north door.
+first two, the operator follows the north plate, loft or cellar landing,
+south plate and return vestibule in that order. After the north plate, the
+operator may press **E** at the boards and walk through the breach to bypass
+the landing. The Eye remembers the noise for seven seconds. **Tab** shows
+the next leg to survivors. The third seal opens the north door.
 
 **The Inspection** uses a single hall, a single operator and three different
 trials. In Squad, **B** delegates the trial and **F** takes back control. A
@@ -178,7 +192,7 @@ Q-labelled ability is **A**. Top-row 1–4 positions work without Shift.
 | H during Workshop gameplay | Fold/restore the guide; practice continues |
 
 The Eye uses mouse aim, **1–4 / wheel** to change sockets, **left click** for a
-visible trap, **right click** to mark, and **Q / AZERTY A** to summon. Geometry,
+visible trap, **right click** to mark, **R** to select a creature and **Q / AZERTY A** to summon. Geometry,
 energy, cooldowns, and warnings constrain its actions.
 
 ### Read the chamber
@@ -189,9 +203,29 @@ countdown while standing inside an armed floor trap. The ring changes from
 amber to red when the spikes rise. **Tab** shows a walkable route to the north
 door once all three seals break.
 
-**Reduce camera motion & vignette** keeps the warning ring static, suppresses
+**Reduce motion & vignette** keeps the warning ring static, suppresses
 particle sprays and skips the eyelid transition. Timers and hazard captions
 remain visible with sound off.
+
+### Survive a summon
+
+Hollow loses contact behind solid cover. Crouch to silence your steps near
+Listener. Stare at Reflection's mask to dispel it. Duck under Seamstress's
+wire or press **E** at a pin. Stay still or crouch if Usher guards the lane.
+The HUD names the threat and the counter. Only the inner warning moves.
+The outer circle marks the actual reach.
+
+### Match picture and sound to your machine
+
+The pause menu has speakers, an analytic binaural headphone mix and a
+compressed night mix. [Listen to the three stereo recordings](docs/qa/beneath/README.md#listen-to-the-same-ten-cues).
+Set the atmosphere and effects levels independently.
+Pick Low, Balanced, High or Ultra, then fine-tune the 3D resolution, frame
+cap and reactive lighting. The 2D text stays at display resolution.
+Run **BENCHMARK_1080P.cmd** from an extracted Windows candidate to sample
+the Eye and Workshop views. The report goes to `%APPDATA%\THE_EYES\profile.json`.
+**COMPARE_REALMS_1080P.cmd** compares Low and High in the four realms and
+shows a table of median timings. Both launchers leave game records intact.
 
 ## Run from source
 
@@ -215,9 +249,9 @@ for the renderer differences and the visual checks.
 
 | Area | Local prototype | Production direction |
 | --- | --- | --- |
-| World | An observatory, an inspection hall and four compact realms with two return wings each | Four complete nightmare realms |
+| World | An observatory, inspection hall and four realms with eight graded routes and breakable shortcuts | Four complete nightmare realms |
 | Sessions | Solo, local Squad and human Eye across nine contracts, plus 25 solo drills | Networked 5–7 versus 1 play |
-| Content | Nine observatory and sixteen inspection hall trials, four archetypes | Full multiplayer rules, final rigs, animation and narrative assets |
+| Content | 25 trials, four archetypes, eight identities and five summons | Full multiplayer rules, final rigs, animation and narrative assets |
 | Cooperation | Orders, physical rescue, Keeper support, roster and ally spectating | Expanded cooperative kits and online coordination |
 | Persistence | Settings, schema-3 last-match ledger, separate schema-1 practice notebook with 25 × 4 records | Profile, reconnect and progression; no current mid-match save |
 | Unreal | Project foundation, ten CSV tables and Blueprint recipes | Playable maps and compiled Blueprint assets |
@@ -230,6 +264,8 @@ Blueprint assets.
 ## Development and verification
 
 Current checks and reproduction commands are in the [test guide](game/tests/README.md).
+The [0.8.0 verification notes](docs/qa/beneath/README.md) distinguish
+ordinary gameplay runs, staged screenshots and software rendering profiles.
 The figures below apply to the historical Windows release.
 
 The [v0.5 verification report](docs/qa/V0_5_VERIFICATION.md) records **17 passed
@@ -268,7 +304,7 @@ startup cases before publication. See the report for completed gates and limitat
 
 ## Credits
 
-Project direction and source brief: **Darknigthmare**. Fiction, character
-elaborations, procedural art and synthesized audio are original project material.
-Engine and font attribution appears in
+**Darknigthmare** directs the project. Original fiction, costumes, procedural
+surfaces and synthesized sound effects accompany head geometry adapted from
+CC0 MakeHuman data. Source, engine and font credits appear in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

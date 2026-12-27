@@ -40,6 +40,13 @@ All combat powers require verified line of sight in the prototype rules. Blink c
 
 Prototype **Terror** rises as atmosphere telemetry and appears in the Eye HUD. It is not spendable, does not unlock an ultimate, and does not change AI behavior or damage. Opening the exit starts the escape deadline but does not currently grant an energy refill or a separate Rage power. Prototype socket changes reposition the Eye and provide a 0.85-second reacquisition warning without gaze gain; the fuller production eyelid-transition presentation remains separate work.
 
+In the local 0.8.0 build, **R** cycles through the five summons without
+spending energy. An actual cast checks the two-creature limit, line of
+sight, floor admission and three metres of clearance from every living
+survivor. The preview only considers visible survivors. A two-second
+arrival precedes any attack. The five counters are described in the
+[play guide](../PLAY.md#play-the-eye).
+
 ## Attention and resources
 
 The production design separates **energy**, the spendable budget for commands, from **terror**, an escalation measure built through meaningful pressure. Energy recovers at a predictable rate and has a visible cap. Terror does not rise from repeatedly damaging an already trapped player or idling at a spawn; it rises from contested trial time, first sightings, and successful but fair interventions.

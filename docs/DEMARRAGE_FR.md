@@ -8,25 +8,59 @@ Utilise **E** pour interagir, **Tab** pour la carte locale et **H** pour replier
 le guide. Le carnet conserve les anciens résultats. Les sections chronométrées
 peuvent être retentées sans perdre les étapes déjà validées.
 
-## Les quatre royaumes de la version 0.7.0
+## Beneath the Seals · 0.8.0
 
 Dans **Choose your observance**, sélectionne **Twisted Carnival**,
 **Labyrinth of Shadows**, **Dollhouse** ou **Void of Despair**, puis Solo,
 Squad ou Eye. Pour commencer, essaie **Twisted Carnival**, **Story**,
 **Keeper** et la graine **1**.
 
-Chaque partie comporte trois épreuves. Après les deux premières, suis
-le nom de l’aile indiqué à l’écran. Si tu es l’opérateur, marche sur la
-plaque nord, puis sur la plaque sud de cette aile. Reviens ensuite au
-vestibule sud. Chaque plaque s’active au contact. **Tab** trace l’itinéraire.
+Après chacune des deux premières épreuves, **Tab** trace l’itinéraire du
+porteur. Marche sur la plaque nord de l’aile indiquée. Suis la rampe vers
+le balcon à l’ouest ou la cave à l’est, touche la plaque du palier, puis celle
+du sud et reviens au vestibule. Le dénivelé atteint 2,8 m dans les deux sens.
+Le liseré des plaques indique la portée d’activation de 1,15 m. La flèche
+montre dans quelle direction repartir après le contact. Elle disparaît à
+la dernière plaque. L’Œil n’a pas accès à ces flèches.
+
+Tu peux aussi utiliser **E** devant les planches après la plaque nord.
+Ce passage évite le détour par le palier. Le fracas signale la brèche à
+l’Œil pendant sept secondes. Le bois reste cassé jusqu’à la fin de la partie.
+
 En escouade, **B** délègue à un allié et **F** te rend la main. Après le
 troisième sceau, maintiens **E** pendant 1,5 seconde à la porte nord.
 
 En Standard et Ruthless, l’Œil anticipe les courses en ligne droite.
-Un changement de direction ou une cloison peut le déjouer. Les visages
-dans le plâtre, les mains et les nuées de papillons sont inoffensifs.
-Active **Reduced motion** pour les masquer. Les [captures des quatre
-royaumes](qa/realms/README.md) montrent les salles et la carte.
+Un changement de direction ou une cloison peut le déjouer. Au Carnaval,
+reste près du centre de la scène et accroupis-toi avec **Ctrl** entre les
+poses. Les enseignes suspendues te cachent alors des deux postes dans l’axe.
+Relève-toi pour les poses **Step** et **Freeze**.
+
+Dans les trois autres royaumes, passe sous les draps de la Maison de poupées,
+les casiers du Labyrinthe ou les plaques d’ardoise du Vide. Les abris coupent
+la vue depuis une direction. Si l’Œil change de poste, traverse l’allée et
+cherche un autre angle. L’allée centrale reste exposée. Dans **Threads**,
+tire le traîneau en marchant vers le bord extérieur des ancrages pour éviter
+les pièges. Attends que **SECURE** s’allume avant d’appuyer sur **E**.
+
+Dans **Glass Symphony**, cherche le panneau en fer avec deux barres en
+croix. Déclenche la vague avec **E** et reste entre les volets. Accroupis-toi
+devant **LOW SHIELD**. La vitre et le cadre vide laissent passer la vague et
+le regard de l’Œil. Le côté sud reste ouvert, surveille tes arrières.
+
+Au Carnaval en solo avec **Keeper**, graine 1 en Ruthless, brise les planches à
+la première traversée. À la seconde, passe par la cave. Si tu as perdu au
+moins 30 PV, profite du palier pour attendre **Mend**. Repars dès que l’Œil
+te repère.
+
+Les visages dans le plâtre, les mains et les nuées de papillons sont inoffensifs.
+En sortant d’une flaque, tu peux laisser quatre empreintes qui sèchent
+en six secondes. L’Œil ne les voit pas. **Reduced motion** masque ces
+traces, les apparitions et les éclaboussures. Les [captures des quatre
+royaumes](qa/beneath/README.md) montrent les salles et les passages.
+Dans [la séquence de 20 secondes](qa/beneath/sequence.mp4), observe la
+brèche à 12 s puis le cercle d’attaque du Hollow à 16 s. Le [test au
+casque](qa/beneath/headphones.wav) commence par un pas à gauche puis à droite.
 
 Sur une carte compatible, la commande `THE_EYES.exe --rendering-method forward_plus`
 active le brouillard volumétrique et la diffusion sous la surface de l’Œil.
@@ -297,23 +331,68 @@ secours entre alliés à la place.
 
 ## Jouer l'Œil
 
-**1–4 / molette** change de point d'observation ; la souris oriente le regard.
-**Clic gauche :** piège visible visé. **Clic droit :** marquer un survivant
-visible. **A sur AZERTY / Q sur QWERTY :** invoquer une ombre sur un sol libre
-visible. L'énergie, les délais et les avertissements limitent les pouvoirs.
-L'Œil reste fixé à ses points d'observation et ne peut pas marcher.
+Vise à la souris. **1–4** ou la molette changent de point d’observation.
+Arme un piège visible au **clic gauche** et marque un survivant au **clic droit**.
+**R** change de créature sans dépenser d’énergie. **A** sur AZERTY ou **Q** sur
+QWERTY l’invoque sur du sol libre et visible à au moins trois mètres des
+survivants. Une invocation coûte 45 points et prend deux secondes. L’Œil
+peut maintenir deux créatures à la fois. Ses quatre adversaires IA utilisent
+les éléments du décor pour résoudre les épreuves et tenter la sortie.
 
-Les quatre survivants IA se déplacent et utilisent les objets avec les mêmes
-validations physiques. Ils peuvent accomplir les neuf épreuves et tenter la
-sortie pour chaque contrat. Le système de réanimation Squad appartient au mode
-escouade, pas à cette partie de l'Œil.
+### Survivre aux cinq créatures
+
+Le bandeau indique le nom de la menace, sa direction et le délai avant
+l’impact. Le cercle extérieur marque la limite de portée. Les indications
+restent visibles lorsque tu coupes le son.
+
+| Créature | Parade |
+| --- | --- |
+| Hollow | Sors du cercle ou passe derrière un mur avant la frappe. |
+| Listener | Accroupis-toi pour couper le bruit des pas, même à la dernière seconde. |
+| Reflection | Garde le masque au centre du regard jusqu’à sa disparition. |
+| Seamstress | Accroupis-toi sous le fil ou coupe-le avec **E** à une extrémité. |
+| Usher | Immobilise-toi ou accroupis-toi dans sa zone. |
 
 ## Réglages, traces et contenu livré
 
-Échap met toute la session locale en pause. Les réglages comprennent son,
-mouvements/vignette réduits, inversion verticale, sensibilité et **champ de vue
-du survivant et du spectateur**. L'Œil garde sa vue fixe prévue pour ses règles
-de perception. F1 permet de lire le manuel sans laisser tourner la simulation.
+**Échap** met la partie en pause. Ouvre **Settings** dans le menu principal
+pour régler le jeu avant de commencer.
+
+- **Sound** propose les enceintes, le casque binaural et le mode nuit avec
+  compression. Ajuste séparément les effets et l’ambiance. Pour le casque,
+  commence avec la stéréo normale du système, sans second effet spatial.
+  Les pas des alliés proches indiquent leur direction. La surface du sol
+  change le son des pas dans chaque royaume. [Écoute les trois extraits
+  stéréo](qa/beneath/README.md#listen-to-the-same-ten-cues) au même volume
+  pour comparer les réglages.
+- **Picture** propose Low (67 %), Balanced (83 %), High (100 %, par défaut)
+  et Ultra (100 %, anticrénelage 4×). Le curseur **3D Resolution** ajuste la
+  scène de 60 à 100 % et conserve la netteté des textes. Les lumières
+  réactives, le plafond d’images par seconde et le compteur de rendu se
+  règlent séparément.
+- **Controls** règle les mouvements réduits, la vignette, l’inversion
+  verticale, la sensibilité et le champ de vue du survivant et du spectateur.
+  L’Œil conserve un angle fixe de 85°.
+
+Pour mesurer le débit de ta machine, lance `BENCHMARK_1080P.cmd` dans le
+dossier extrait. Le script démarre deux scènes de référence trois fois chacune
+en High. Le rapport `%APPDATA%\THE_EYES\profile.json` indique le périphérique,
+les temps moyen et au 95ᵉ percentile et les appels de dessin. Ce test n’écrit
+ni partie ni record et ne change pas tes réglages.
+
+Pour comparer les quatre royaumes, lance **COMPARE_REALMS_1080P.cmd**.
+Garde la fenêtre au premier plan sans la redimensionner. Le test mesure
+180 images par passage après 60 images de chauffe. Il fait trois passages
+par royaume en Low, puis trois en High. Les commandes de jeu sont bloquées
+pendant la mesure. Fermer la fenêtre annule le test.
+
+Tu trouveras les 24 mesures dans `%APPDATA%\THE_EYES\comparison.json` et
+le tableau dans `comparison.txt`. Chaque colonne affiche la médiane des
+trois passages. Pour une même salle, compare surtout **P95 ms**. Dans un
+passage à 16,7 ms au 95ᵉ percentile, 95 % des images ont pris au plus
+16,7 ms. Un chiffre plus faible indique un meilleur résultat.
+
+F1 permet de lire le manuel sans laisser tourner la simulation.
 La perte de focus met le jeu en pause ; la reprise reste volontaire. Les
 maintiens partiels sont annulés, tandis que les paliers validés restent acquis.
 Le changement des touches, les manettes et l'entraînement de l'Œil restent à
