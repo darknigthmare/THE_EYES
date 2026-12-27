@@ -3,10 +3,12 @@
 
 No external recordings, voices, copyrighted samples, or runtime network calls.
 """
+import argparse
 import math
 from pathlib import Path
 import random
 import struct
+from tempfile import TemporaryDirectory
 import wave
 
 RATE = 44100
@@ -328,9 +330,29 @@ def main():
     generate_environment()
     generate_hunt()
     generate_steps()
-    print(f"Generated 46 original PCM WAV files in {DEST}")
+    print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
+
+
+def check_palette(reference: Path, generated: Path) -> None:
+    known = {p.name for p in reference.glob("*.wav")}
+    names = {p.name for p in generated.glob("*.wav")}
+    changed = [name for name in sorted(known & names)
+               if (reference / name).read_bytes() != (generated / name).read_bytes()]
+    if known != names or changed:
+        raise SystemExit(f"Audio mismatch. Missing {sorted(names - known)}, "
+                         f"extra {sorted(known - names)}, changed {changed}")
+    print(f"Verified {len(names)} byte-identical WAV files.")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Regenerate in a temporary directory and compare against the bank")
+    if parser.parse_args().check:
+        reference = DEST
+        with TemporaryDirectory(prefix="eyes-audio-") as work:
+            DEST = Path(work)
+            main()
+            check_palette(reference, DEST)
+    else:
+        main()
 
