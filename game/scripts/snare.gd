@@ -55,16 +55,25 @@ func arm() -> void:
 		pin.material_override = game.arena.mats.red
 
 
-func in_reach(actor: EyesSurvivor) -> bool:
-	for point in [left,right]:
-		if actor.target_point().distance_to(point) < 1.53 and game.has_sight(actor.target_point(),point):
-			return true
-	return false
+func reachable_pin(actor: EyesSurvivor) -> Vector3:
+	var origin := actor.target_point()
+	var nearest := Vector3.INF
+	var distance := 1.53
+	for pin: Vector3 in [left,right]:
+		var d := origin.distance_to(pin)
+		if d < distance and game.has_sight(origin,pin):
+			nearest = pin
+			distance = d
+	return nearest
+
+
+func closest_section(actor: EyesSurvivor) -> Vector3:
+	return Geometry3D.get_closest_point_to_segment(actor.global_position+Vector3.UP*HEIGHT,left,right)
 
 
 func touches(actor: EyesSurvivor) -> bool:
 	if not armed or actor.crouching:
 		return false
 	var feet := actor.global_position
-	var closest := Geometry3D.get_closest_point_to_segment(feet+Vector3.UP*HEIGHT,left,right)
+	var closest := closest_section(actor)
 	return feet.y <= closest.y and feet.y+1.67 >= closest.y and (closest-feet).slide(Vector3.UP).length() < 0.39 and game.has_sight(actor.target_point(),closest)

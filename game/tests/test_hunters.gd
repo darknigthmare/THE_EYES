@@ -162,8 +162,18 @@ func _thread() -> void:
 	game._update_shadows(0.03)
 	_check(hunter.snare != null and not hunter.snare.armed,"thread has a harmless preview")
 	var start: Vector3 = hunter.snare.left
-	actor.global_position = start+Vector3.DOWN*0.98
-	_check(hunter.caption(actor).priority == 4,"anchor prompts interaction")
+	var wall: Node3D = game.arena.box(HERE+Vector3(0,1.3,0.64),Vector3(6,2.6,0.18),game.arena.mats.stone,true,game.hall)
+	await physics_frame
+	_check(not hunter._clear(actor) and hunter.caption(actor).text.contains("CROUCH"),"visible filament warns independently of the hunter")
+	actor.global_position = start+Vector3.DOWN*0.98+Vector3.RIGHT*0.65
+	var cue := hunter.caption(actor)
+	_check(cue.priority == 4 and "LEFT" in cue.text and not "SEAMSTRESS" in cue.text,"anchor direction never locates a hidden caster")
+	game._update_hud()
+	_check(game.ui.hunt_panel.visible and "[ E ]" in game.ui.hunt_prompt.text,"cut prompt remains with sound off")
+	actor.global_position.z -= 1.14
+	_check(hunter.caption(actor).is_empty() and not hunter.cut(actor),"no prompt or cut through a solid wall")
+	actor.global_position.z += 1.14
+	wall.queue_free()
 	game._interact_player()
 	_check(hunter.state == "recover" and hunter.snare == null,"cut disarms both anchors")
 	await _spawn("Seamstress")

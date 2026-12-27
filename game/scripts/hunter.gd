@@ -261,7 +261,7 @@ func _hit(actor: EyesSurvivor) -> void:
 
 
 func cut(actor: EyesSurvivor) -> bool:
-	if not _valid(actor) or not is_instance_valid(snare) or not snare.in_reach(actor):
+	if not _valid(actor) or not is_instance_valid(snare) or not snare.reachable_pin(actor).is_finite():
 		return false
 	game.soundscape.play_at("cut",actor.global_position,0.86,-12)
 	_enter("recover",3.9)
@@ -376,23 +376,43 @@ func advance(delta: float) -> bool:
 	form.pose(delta,motion.length(),state,progress,game.arena.reduced_motion)
 	return true
 
-# Only audible/visible events generate captions. Never put an unobserved
-# location or another player's locked state on the Eye's map.
+func _direction(offset: Vector3) -> String:
+	if absf(offset.x) > absf(offset.z):
+		return "LEFT" if offset.x < 0 else "RIGHT"
+	return "BACK" if offset.z > 0 else "AHEAD"
+
+
+# A wire can be around the corner from its creator. Describe only the
+# visible part. E has the same rescue priority here and in _interact_player.
+func _wire_caption(actor: EyesSurvivor) -> Dictionary:
+	var pin := snare.reachable_pin(actor)
+	if pin.is_finite() and actor == game.player and (game.squad_world == null or game.squad_world.nearby_downed(actor) == null):
+		var direction := _direction(actor.to_local(pin))
+		return {"text":"FILAMENT  /  "+direction+"   [ E ]   CUT","priority":4,"amount":1.0}
+	var point := snare.closest_section(actor)
+	var offset := actor.to_local(point)
+	if offset.length() > 5.0 or not game.has_sight(actor.target_point(),point):
+		return {}
+	var label := "FILAMENT  /  "+_direction(offset)
+	if state == "windup":
+		var remaining := ceilf(left*10.0)/10.0
+		return {"text":"%s    %.1f s   /   CROUCH" % [label,remaining],"priority":3,"amount":1.0-left/duration}
+	return {"text":label+"   /   CROUCH UNDER THREAD","priority":2,"amount":left/duration}
+
+
+# Never put an unobserved location or another player's locked state on the Eye's map.
 func caption(actor: EyesSurvivor) -> Dictionary:
-	if not _valid(actor) or actor.global_position.distance_to(global_position) > 10.0 or not _clear(actor):
+	if not _valid(actor):
+		return {}
+	if is_instance_valid(snare):
+		return _wire_caption(actor)
+	if actor.global_position.distance_to(global_position) > 10.0 or not _clear(actor):
 		return {}
 	var offset := actor.to_local(global_position)
-	var direction := "BACK" if offset.z > 0.0 else "AHEAD"
-	if absf(offset.x) > absf(offset.z):
-		direction = "LEFT" if offset.x < 0 else "RIGHT"
-	var nameplate := kind.to_upper()+"  /  "+direction
-	if is_instance_valid(snare) and snare.in_reach(actor):
-		return {"text":nameplate+"   [ E ]   CUT FILAMENT","priority":4,"amount":1.0}
+	var nameplate := kind.to_upper()+"  /  "+_direction(offset)
 	if state == "windup" and locked == actor:
 		var remaining := ceilf(left*10.0)/10.0
 		return {"text":"%s    %.1f s   /   %s" % [nameplate,remaining,WARNING[kind]],"priority":3,"amount":1.0-left/duration}
-	if state == "thread":
-		return {"text":nameplate+"   /   CROUCH UNDER THREAD","priority":2,"amount":left/duration}
 	if kind == "Reflection" and state not in ["arrive","dissolve"] and (aimed or offset.length() < 4.0):
 		return {"text":nameplate+"   /   HOLD ITS GAZE","priority":2,"amount":certainty}
 	if state == "listen" or kind == "Usher" and offset.length() < 6.0 and state == "watch":
