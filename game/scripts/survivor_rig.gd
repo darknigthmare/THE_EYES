@@ -15,6 +15,7 @@ var skeleton := Skeleton3D.new()
 var builders: Array[CostumeMesh] = []
 var meshes: Array[ArrayMesh] = []
 var costume := MeshInstance3D.new()
+var expression: ShaderMaterial
 var detail := 0
 var hips: Node3D
 var spine: Node3D
@@ -102,6 +103,11 @@ func _bind_costume(key: String) -> void:
 		meshes = _costumes[key]
 	costume.name = "Costume"
 	costume.mesh = meshes[0]
+	# The neutral mesh is cached. Share the shader and textures but never
+	# the live pupil response, even between two wearers of the same face.
+	expression = meshes[0].surface_get_material(0).duplicate()
+	expression.set_shader_parameter(&"alarm",0.0)
+	costume.material_override = expression
 	costume.skin = skeleton.create_skin_from_rest_transforms()
 	costume.skeleton = NodePath("..")
 	costume.custom_aabb = AABB(Vector3(-0.9,-0.25,-1.25),Vector3(1.8,2.25,2.4))
@@ -472,7 +478,10 @@ func _alarm(actor, delta: float, reduced: bool) -> float:
 	noticed = exposed
 	flinch = 0.0 if reduced or actor.downed else maxf(0,flinch-3.0*delta)
 	var threat := smoothstep(5.0,78.0,actor.gaze) if exposed else 0.0
+	var prior := fear
 	fear = threat if reduced or actor.downed else move_toward(fear,threat,delta*(2.5 if exposed else 0.92))
+	if prior != fear:
+		expression.set_shader_parameter(&"alarm",fear)
 	var blink := 0.0 if reduced else smoothstep(0.986,1.0,sin(breath*0.91+0.41*sin(breath*0.53)))
 	var strain := 1.0-clampf(actor.stamina/float(actor.params.stamina),0.0,1.0)
 	var gasp := 0.0 if reduced else (strain+fear)*0.019*(1.+sin(breath))
@@ -481,11 +490,11 @@ func _alarm(actor, delta: float, reduced: bool) -> float:
 	for i in 2:
 		var brow := brows[i]
 		var lid := eyelids[i]
-		brow.position.y = 0.028 + 0.005*fear + 0.003*flinch
+		brow.position.y = 0.028 + 0.0055*fear + 0.003*flinch
 		var side := -1.0 if i == 0 else 1.0
-		brow.rotation.z = -side*0.095*(fear+flinch)
+		brow.rotation.z = -side*0.134*(fear+flinch)
 		pupils[i].rotation = Vector3(0.10*fear-0.04*strain,glance+side*0.014,0)
-		lid.scale.y = maxf(0.035,(1.-0.965*blink)*(1.0-0.81*flinch+0.13*fear))
+		lid.scale.y = maxf(0.035,(1.-0.965*blink)*(1.0-0.81*flinch+0.32*fear))
 		lid.position.z = -0.078 - 0.002*(1.0-lid.scale.y)
 		pupils[i].position.z = -0.078 + 0.003*(1.0-minf(lid.scale.y,1.0))
 		skeleton.set_bone_pose_position(joints.find(pupils[i]),pupils[i].position)

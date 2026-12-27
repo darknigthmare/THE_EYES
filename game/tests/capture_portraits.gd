@@ -18,18 +18,18 @@ func _run() -> void:
 	camera.environment.background_color = Color("101414")
 	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	camera.environment.ambient_light_color = Color("8ba3ad")
-	camera.environment.ambient_light_energy = 0.39
+	camera.environment.ambient_light_energy = 0.46
 	for side in [-1,1]:
 		var lamp := DirectionalLight3D.new()
 		root.add_child(lamp)
-		lamp.position = Vector3(0.74*side,0.84,side)
+		lamp.position = Vector3(0.52*side,0.65,side)
 		lamp.look_at(Vector3.ZERO)
 		lamp.light_color = Color("ffdfc2") if side < 0 else Color("98c5d6")
-		lamp.light_energy = 1.65 if side < 0 else 2.4
+		lamp.light_energy = 1.28 if side < 0 else 1.77
 		lamp.shadow_enabled = true
 		lamp.directional_shadow_max_distance = 2.4
-		lamp.shadow_bias = 0.04
-		lamp.shadow_normal_bias = 0.75
+		lamp.shadow_bias = 0.11
+		lamp.shadow_normal_bias = 1.55
 		lamp.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	var actors: Array[EyesSurvivor] = []
 	for i in 4:
@@ -63,6 +63,10 @@ func _run() -> void:
 	lead.rig.pose(lead,0.0)
 	await _capture("vigil")
 	lead.gaze = 90.0
-	lead.rig.pose(lead,0.48)
-	await _capture("alarm")
+	# First look, before the gloved hand obscures the eyes.
+	for i in 24:
+		lead.rig.pose(lead,1.0/60)
+		if i == 19:
+			await _capture("alarm")
+	await _capture("guard")
 	quit(1 if failed else 0)

@@ -5,6 +5,8 @@ shader_type spatial;
 uniform sampler2D wear : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D relief : hint_normal, repeat_enable, filter_linear_mipmap;
 
+uniform float alarm : hint_range(0.0,1.0) = 0.0;
+
 float fleck(vec2 cell) {
 	vec3 v = fract(vec3(cell.xyx)*vec3(0.1031,0.1030,0.0973));
 	v += dot(v,v.yzx+33.33);
@@ -64,7 +66,9 @@ vec3 cornea(vec2 p, vec3 iris, float pixel) {
 	float fibre = .145*sin(angle*57.+sin(r*6.))+.086*sin(133.*angle-.7*r);
 	vec3 pigment = iris*(1.-.33*r+fibre*(1.-smoothstep(.03,.16,pixel)));
 	pigment *= 1.-smoothstep(.79,1.,r)*.64;
-	pigment = mix(vec3(.026,.019,.018),pigment,smoothstep(.48,.54,r));
+	// Dilate the pupil inside the iris. The outer limbus never stretches.
+	float pupil = .44+.145*alarm;
+	pigment = mix(vec3(.026,.019,.018),pigment,smoothstep(pupil-.03,pupil+.03,r));
 	float vessel = sin(p.y*18.+.8*sin(p.x*3.)+p.x*8.);
 	vec3 white = vec3(.59,.545,.49) * (1.-.35*smoothstep(1.,2.,r));
 	white *= 1.-vec3(.01,.22,.22)*smoothstep(1.,1.95,r)*smoothstep(.88,.996,vessel);
@@ -92,7 +96,12 @@ void fragment() {
 		if (COLOR.a < .2) {
 			dye = complexion(UV,dye,UV2.x,UV2.y,pixel*200.);
 			float tear = exp(-.14*length(vec2(abs(UV.x*200.)-30.,UV.y*200.-6.)));
-			rough = .54-.18*tear+.045*(stain.r-.5);
+			// A thin wet margin follows the lower lid. Increased wetness
+			// changes the specular response, never the light in the room.
+			vec2 lower = vec2(abs(UV.x*200.)-30.,UV.y*200.-3.);
+			float rim = exp(-.005*lower.x*lower.x-.36*lower.y*lower.y);
+			rough = .54-.18*tear+.045*(stain.r-.5)-(.07+.095*alarm)*rim;
+			spec += (.14+.18*alarm)*rim;
 			float oil = (1.-smoothstep(.02,.095,abs(UV.x)))*smoothstep(.04,.095,-UV2.x);
 			rough -= .089*oil;
 			grain = .19;

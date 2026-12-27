@@ -111,6 +111,16 @@ func _test_costume(role: String) -> void:
 	second.reset_body(Vector3.ZERO,role,true)
 	var duplicate := second.rig.skeleton.get_node("Costume") as MeshInstance3D
 	_check(duplicate.mesh == suit.mesh and duplicate.skin != suit.skin,role+" shares neutral geometry but owns the pose")
+	actor.gaze = 55.0
+	rig.pose(actor,0.5)
+	var response := float(rig.expression.get_shader_parameter(&"alarm"))
+	_check(response > 0.0 and response < 1.0 and float(second.rig.expression.get_shader_parameter(&"alarm")) == 0.0,role+" pupil response is individual")
+	rig.choose_detail(35.0**2,90.0)
+	_check(rig.detail == 2 and suit.get_active_material(0) == rig.expression,role+" gaze response survives a detail change")
+	rig.choose_detail(0.0,90.0)
+	actor.gaze = 0.0
+	rig.pose(actor,1.3)
+	_check(float(rig.expression.get_shader_parameter(&"alarm")) == 0.0,role+" pupil relaxes behind cover")
 	second.set_character_name("Alternate")
 	_check(second.rig.meshes[0] != suit.mesh and second.rig.meshes[2].get_surface_count() == 1,role+" alternate identity has its own costume and LODs")
 	_check(_valid_normals(rig.meshes) and _valid_normals(second.rig.meshes),role+" finite normals across folds and faces")
