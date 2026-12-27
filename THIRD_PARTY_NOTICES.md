@@ -28,6 +28,12 @@ Source-repository notices are in `game/assets/fonts/`: `LICENSE_OpenSans.txt`, t
 
 The supplied distribution copyright files also describe Debian packaging files. Those packaging-script terms do not relicense the font binaries: the sections covering `Files: *` state the relevant font terms. No Debian packaging scripts are included as part of the game.
 
+## Survivor heads
+
+The eight survivor heads in `game/assets/portraits.res` adapt a subset of the MakeHuman mesh, originally created by Manuel Bastioni and Data Collection AB with later contributions by Joel Palmius and Jonas Hauquier. The upstream [assets at a8bc2d5](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482) are dedicated to the public domain under [CC0 1.0](licenses/MAKEHUMAN_CC0.md). The bake uses the head vertices of `makehuman/data/3dobjs/base.obj` and the twelve young and old female and male African, Asian and Caucasian morphs in `makehuman/data/targets/macrodetails/`. No MakeHuman application code is included.
+
+The project adds local proportions, eye geometry, hair, coloration, rigging and three levels of detail. See `tools/bake_portraits.py` and `tools/pack_portraits.gd` for the conversion.
+
 ## Original prototype assets and references
 
 The prototype's authored geometry, procedural materials, interface layout and synthesized game audio are project assets. Godot's own bundled third-party resources remain covered by its inventory. No character, scene, soundtrack or screenshot from Saw, Squid Game, Fall Guys or Dead by Daylight is bundled as a game asset; those titles appear as conceptual references in the supplied design discussion.

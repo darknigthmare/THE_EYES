@@ -93,7 +93,7 @@ func _test_costume(role: String) -> void:
 	_check(duplicate.mesh == suit.mesh and duplicate.skin != suit.skin,role+" shares neutral geometry but owns the pose")
 	second.set_character_name("Alternate")
 	_check(second.rig.meshes[0] != suit.mesh and second.rig.meshes[2].get_surface_count() == 1,role+" alternate identity has its own costume and LODs")
-	second.queue_free()
+	_check(rig.identity != second.rig.identity and rig.eyelids[0] != second.rig.eyelids[0],role+" two independent facial rigs")
 	_check(rig.skull.global_position.y > 1.5,role+" standing")
 	actor.velocity = Vector3.FORWARD*5.0
 	actor.bob_time = 1.2
@@ -112,6 +112,10 @@ func _test_costume(role: String) -> void:
 	_check(rig.flinch > 0.0 and rig.eyelids[0].scale.y < 0.8,role+" startle and blink at first exposure")
 	rig.pose(actor,0.45)
 	_check(rig.fear > 0.95 and maxf(rig.elbows[0].rotation.x,rig.elbows[1].rotation.x) > 2.0 and absf(rig.skull.rotation.y) > 0.2,role+" covers face and turns away")
+	_check(rig.jaw.rotation.x < -0.07 and rig.brows[0].position.y > 0.032,role+" gasp opens jaw and lifts the brows")
+	_check(rig.pupils[0].rotation.x > 0.07 and rig.eyelids[0].scale.y > 1.,role+" eye opens after the flinch")
+	_check(second.rig.jaw.rotation.x == 0.0 and second.rig.fear == 0.0,role+" no expression leakage")
+	second.queue_free()
 	actor.carrying = 0
 	rig.pose(actor,0.2)
 	_check(maxf(rig.elbows[0].rotation.x,rig.elbows[1].rotation.x) < 1.4,role+" carrying retains the two-handed pose under exposure")
@@ -135,6 +139,7 @@ func _test_costume(role: String) -> void:
 	var previous := rig.skull.global_transform
 	rig.pose(actor,0.5)
 	_check(rig.skull.global_transform == previous,role+" reduced idle motion")
+	_check(rig.jaw.rotation.x == 0.0 and rig.eyelids[0].scale.y == 1.0,role+" no involuntary blink or gasp with reduced motion")
 	_check(rig.hem_speed[0] == Vector2.ZERO and rig.hems[0].rotation == Vector3.ZERO and rig.recoil == 0.0,role+" reduced motion clears spring and recoil state")
 	actor.queue_free()
 

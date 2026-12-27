@@ -1,0 +1,308 @@
+"""Bake only the eight heads, in skull space. Requires NumPy and SciPy.
+
+Pass the data directory of the pinned CC0 MakeHuman assets, then a temporary
+output path. Run tools/pack_portraits.gd on that file. No network or Python
+dependency is needed to play, edit, or export the checked-in portraits.
+
+From the project root with Godot 4.7.2, NumPy 2.3.5 and SciPy 1.17.0, use
+the MakeHuman checkout specified in THIRD_PARTY_NOTICES.md as $SOURCE.
+
+    python3 tools/bake_portraits.py "$SOURCE/makehuman/data" /tmp/portraits.bin
+    godot --headless --path game --script "$PWD/tools/pack_portraits.gd" -- /tmp/portraits.bin
+    godot --headless --path game --script res://tests/test_anatomy.gd
+"""
+from collections import defaultdict
+from pathlib import Path
+import struct
+import sys
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+# Portrait order matches survivor_rig.gd. Dimensions below are millimetres.
+# Shape blend, age blend, jaw width, complexion, hair, iris, parting.
+ROSTER = [
+    ((.70, .25, .05), .20, .95, "bc896c", "35251e", "567168", -.52),
+    ((.62, .08, .30), .27, 1.06, "985e42", "211a18", "78542e", .10),
+    ((.12, .08, .80), .10, .96, "784735", "231916", "523723", .27),
+    ((.81, .14, .05), .46, 1.03, "c89279", "533a31", "688386", .65),
+    ((.61, .10, .29), .36, 1.11, "a96d51", "302821", "886544", .24),
+    ((.90, .09, .01), .47, 1.0, "bd8561", "695340", "526d71", -.2),
+    ((.14, .16, .70), .26, 1.08, "845539", "30231d", "503723", -.16),
+    ((.65, .31, .04), .72, 1., "ac785b", "595149", "596957", .50),
+]
+
+
+def read_base(data):
+    groups = defaultdict(list)
+    vertices = []
+    with (data / '3dobjs/base.obj').open() as source:
+        for line in source:
+            words = line.split()
+            if not words:
+                continue
+            if words[0] == 'v':
+                vertices.append(words[1:4])
+            elif words[0] == 'g':
+                group = words[1]
+            elif words[0] == 'f':
+                groups[group].append([int(k.split('/')[0])-1 for k in words[1:]])
+    neutral = np.array(vertices, dtype=float)
+    shapes = {}
+    for sex in ['female', 'male']:
+        for age in ['young', 'old']:
+            for key in ['caucasian', 'asian', 'african']:
+                shape = neutral.copy()
+                delta = np.loadtxt(data / f'targets/macrodetails/{key}-{sex}-{age}.target')
+                shape[delta[:, 0].astype(int)] += delta[:, 1:]
+                shapes[key, age, sex] = shape
+    return groups, shapes
+
+
+def smooth(start, end, x):
+    u = np.clip((x-start)/(end-start), 0., 1.)
+    return u*u*(3.-2.*u)
+
+
+def normals(v, f):
+    a, b, c = v[f].transpose((1, 0, 2))
+    n = np.cross(b-a, c-a)
+    out = np.zeros_like(v)
+    for indices in f.T:
+        np.add.at(out, indices, n)
+    return out / np.maximum(1e-10, np.linalg.norm(out, axis=1, keepdims=True))
+
+
+def triangles(quads):
+    return quads[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)
+
+
+def grid(h, w):
+    rows = (np.arange(h-1)*w)[:, None]+np.arange(w-1)
+    return triangles(rows.reshape(-1, 1)+np.array([0, 1, 1+w, w]))
+
+
+def rgb(code):
+    return np.array(list(bytes.fromhex(code)), dtype=float)/255.
+
+
+def reduce_mesh(v, f, cell):
+    # Cluster only at distance. Keep one winding and discard degenerate faces.
+    _, ids, counts = np.unique(np.rint(v/cell), axis=0, return_inverse=True, return_counts=True)
+    ids = ids.ravel()
+    points = np.zeros((len(counts), 3))
+    np.add.at(points, ids, v)
+    faces = ids[f]
+    valid = np.all(faces != np.roll(faces, 1, axis=1), axis=1)
+    faces = faces[valid]
+    order, count = np.unique(np.sort(faces, axis=1), axis=0, return_index=True, return_counts=True)[1:]
+    return points/counts[:, None], faces[order[count == 1]]
+
+
+class Portrait:
+    def __init__(self, index, groups, shapes):
+        self.id = index
+        mix, age, jaw, skin, hair, iris, self.part = ROSTER[index]
+        self.skin, self.hair, self.iris = map(rgb, (skin, hair, iris))
+        weights = zip(['caucasian', 'asian', 'african'], mix)
+        sex = "male" if index >= 4 else "female"
+        v = sum((shapes[k, 'young', sex]*(1-age) + shapes[k, 'old', sex]*age)*w for k, w in weights)
+        eyes = v[groups['joint-l-eye']].mean((0, 1))
+        v = (v-[0, eyes[1], eyes[2]])*[-100., 100., -100.] + [0, 9, -78]
+        self.eye = abs(v[groups['joint-l-eye']].mean((0, 1))[0])
+        self.mouth = v[493, 1]
+        self.lips = v[493, 2]
+        f = np.array(groups['body'])
+        f = f[v[f, 1].min(axis=1) > -156.]
+        selected, indices = np.unique(f, return_inverse=True)
+        self.faces = triangles(indices.reshape(f.shape))
+        self.v = v[selected]
+        self.v[:, 0] *= 1+(jaw-1)*smooth(-20, -86, self.v[:, 1])
+        self.v[:, 0] += .87*np.sin(.048*self.v[:, 1]+index)*smooth(-72, -102, self.v[:, 2])
+        # Blend the base of the neck into the collar. Keep all geometry
+        # below the collar inside the coat, also on the wider builds.
+        x, y, z = self.v.T
+        fade = smooth(-95., -127., y)
+        relative = np.hypot(x, z-16.)
+        squeeze = 1.-fade*np.maximum(0., 1.-54./np.maximum(54., relative))
+        self.v[:, 0] *= squeeze
+        self.v[:, 2] = 16.+(z-16.)*squeeze
+
+    def add(self, v, f, uv, color, surface, joint=0, weight=1., n=None):
+        size = len(v)
+        if n is None:
+            n = normals(v, f)
+        layer = np.broadcast_to(surface, (size, 1))
+        rgba = np.c_[np.broadcast_to(color, (size, 3)), layer]
+        binding = np.column_stack((np.broadcast_to(joint, size), np.broadcast_to(weight, size)))
+        coords = np.column_stack((v*.001, n, uv, rgba, binding))
+        assert np.isfinite(coords).all()
+        self.parts.append(coords)
+        self.tris.append(f[:, [0, 2, 1]]+self.total)  # clockwise in Godot
+        self.total += size
+
+    def face(self, lod):
+        v, f = self.v, self.faces
+        if lod:
+            v, f = reduce_mesh(v, f, (0, 3.8, 11.5)[lod])
+        n = normals(v, f)
+        # Mild cavity shading on folds and the backs of the ears.
+        dist, neighbours = cKDTree(v).query(v, k=15)
+        rays = v[neighbours[:, 1:]]-v[:, None]
+        above = np.einsum('ijk,ik->ij', rays, n)
+        occlusion = np.maximum(0., above/np.maximum(dist[:, 1:], .001)-.012).mean(axis=1)
+        x, y, z = v.T
+        ax = np.abs(x)
+        front = smooth(-43, -81, z)
+        dx = ax-self.eye
+        dy = y-8.
+        shadow = np.exp(-(dx/21.)**2 - (dy/11.)**2)*front
+        cheek = np.exp(-((ax-42)/22.)**2 - ((y+15.)/14.)**2)*front
+        blush = cheek + .72*np.exp(-(x/15.)**2 - ((y+22.)/12.)**2)*front
+        tone = self.skin*(1.-np.minimum(.5, 1.35*occlusion[:, None]))
+        tone *= 1.-shadow[:, None]*[.24, .33, .29]
+        tone *= 1.+blush[:, None]*[.06, -.06, -.055]
+        nostril = np.exp(-((ax-9.)/5.5)**2-((y+29.)/3.5)**2)*smooth(-98, -112, z)
+        tone *= 1-.64*nostril[:, None]
+        my = y-self.mouth-0.7*np.sin(ax*.4)
+        width = smooth(27., 14., ax)
+        lip = smooth(11., 5., abs(my)+ax*.19)*smooth(-85., self.lips, z)*width
+        tone *= 1.+lip[:, None]*[.015, -.31, -.21]
+        fold = smooth(2.4, .2, abs(my))*smooth(24., 13., ax)*front
+        tone *= 1-.49*fold[:, None]
+        # Only the mucosa facing inwards borders the mouth cavity. A hard
+        # depth cut also blackens the outer cheeks on narrower faces.
+        inside = smooth(15., 4., abs(my))*smooth(22., 14., ax)*front
+        inside *= smooth(-.15, .55, n[:, 2])
+        tone *= 1.-inside[:, None]*[.63, .78, .76]
+        chin = smooth(-32., -96., y)*smooth(-64., -30., z)
+        tone *= 1.-chin[:, None]*.22
+        # Subtle mauve lower lid and a broken lash line.
+        lash = np.exp(-((dy-4.1)/2.3)**2)*smooth(16., 9., abs(dx))*front
+        tone *= 1.-lash[:, None]*[.37, .44, .42]
+        if self.id >= 4:
+            beard = smooth(-20, -68, y)*smooth(30, -57, z)*(1-lip)
+            tone *= 1.-beard[:, None]*[.28, .23, .17]
+        # One moving influence and the rigid head suffice for each vertex.
+        lid = smooth(18., 11., abs(dx))*smooth(11., 6., abs(dy))*smooth(-78., -89., z)
+        arch = smooth(25., 11., abs(dx))*smooth(22., 3., abs(y-28.))*front
+        jaw = smooth(1., -2., my)*smooth(38., -36., z)*smooth(58., 26., ax)
+        neck = smooth(-35., -111., y)*smooth(-76., -29., z)
+        weights = np.stack((lid, arch, jaw, neck))
+        part = np.argmax(weights, axis=0)
+        bone = np.choose(part, [1+(x > 0).astype(int), 3+(x > 0).astype(int), 5, 8])
+        uv = np.column_stack((x, y))*.005
+        self.add(v, f, uv, np.clip(tone, .01, 1.), .10, bone, weights.max(axis=0), n)
+
+    def pupils(self, lod):
+        h, w = [(20, 32), (11, 16), (6, 9)][lod]
+        # Ocular axes point along -Z. Keep the convex cornea in front of the iris.
+        t, a = np.mgrid[.002:2.08:complex(h), 0:2*np.pi:complex(w)]
+        n = np.stack((np.sin(t)*np.cos(a), np.sin(t)*np.sin(a), -np.cos(t)), -1).reshape(-1, 3)
+        f = grid(h, w)
+        for side in (-1, 1):
+            v = n*[14.95, 14.45, 15.15]
+            v[:, 2] -= .68*smooth(7., 1.2, np.linalg.norm(v[:, :2], axis=1))
+            self.add(v+[self.eye*side, 8.6, -78.], f, v[:, :2]/6., self.iris, .30, 6+int(side > 0), n=n)
+
+    def scalp(self, lod):
+        # Trace ribbons across the actual scalp. Use a smoothed radius field
+        # so swept hair groups clear the skin without inheriting ear shapes.
+        centre = np.array([0., 18., -6.])
+        size = np.array([74., 103., 97.])
+        p = self.v
+        keep = (p[:, 1] > -53.) & ((p[:, 1] > 28.) | (p[:, 2] > -48.))
+        keep &= (np.abs(p[:, 0]) < 72) | (p[:, 1] > 24)
+        keep &= ~((np.abs(p[:, 0]) > 63) & (p[:, 1] < 21) & (np.abs(p[:, 2]) < 23))
+        unit = (p[keep]-centre)/size
+        radius = np.linalg.norm(unit, axis=1)
+        tree = cKDTree(unit/radius[:, None])
+        braided = self.id == 1
+        cropped = self.id in [0, 4, 5, 6, 7]
+        part = self.part
+        top = (12., 6., 6., 10., 9., 11., 6., 4.)[self.id]
+        recede = (0., 4., 2., 6., 4., 10., 1., 12.)[self.id]
+        locks = 22 if braided else (32 if cropped else 35)
+        h, w = [(28, locks*6+1), (12, locks*3+1), (8, 24)][lod]
+        length, u = np.mgrid[0.:1.:complex(h), -.5:.5:complex(w)]
+        phase = 2*np.pi*u
+        def ribbons(a, t, lift, strand):
+            hairline = np.interp(abs(a), [0., .45, .78, 1.04, 1.2, 1.52, 1.98, 2.4, np.pi],
+                                 [63., 65., 55., 44., 4., 24., -12., -35., -46.])
+            hairline += (recede+6.*np.cos(a*4+part))*smooth(1.6, .05, abs(a))
+            hairline += 2.*np.sin(a*19.)+1.6*np.cos(a*48.+self.id)
+            polar = np.arccos((hairline-centre[1])/size[1])
+            theta = np.maximum(.001, polar*t)
+            comb = a-(1-t)*(.7*np.sin(a-part)+part)
+            if braided:
+                comb += .085*np.sin(t*7.+a*.5)*np.sin(a)
+            normal = np.stack((np.sin(theta)*np.sin(comb), np.cos(theta),
+                              -np.sin(theta)*np.cos(comb)), -1).reshape(-1, 3)
+            d, i = tree.query(normal, k=8)
+            weights = np.exp(-48.*d*d)+1e-10
+            r = np.sum(radius[i]*weights, axis=1)/np.sum(weights, axis=1)
+            offset = 4.+top*(1.-t**2)*.94+lift
+            offset += strand*(1.9 if braided else 1.1)
+            v = centre+normal*(r[:, None]*size+np.asarray(offset).reshape(-1, 1))
+            return v, normal
+        locks_uv = u*locks
+        wave = np.cos(locks_uv*2*np.pi+.35*np.sin(length*12.+phase))
+        if braided:
+            wave *= 1.3+np.sin(length*60.+locks_uv*4.)
+        base, n = ribbons(phase, length, 0, wave)
+        shade = .95+.12*wave+.14*np.sin(phase*7+length*2)+.052*np.cos(phase*26-length*5)
+        roots = smooth(.92, 1., length)
+        color = self.hair*shade.reshape(-1, 1) + roots.reshape(-1, 1)*.025
+        self.add(base, grid(h, w), np.c_[locks_uv.ravel(), length.ravel()], color, .56,
+                 n=.73*n+.27*normals(base, grid(h, w)))
+        rng = np.random.default_rng(4130+self.id)
+        if lod < 2:
+            # Tapered flyaways break up the hairline, especially at the temples.
+            k = 13 if lod == 0 else 8
+            for j in range(92 if lod == 0 else 22):
+                a = rng.uniform(-2.2, 2.2)
+                flow = np.sign(a-part)*rng.uniform(.016, .16)
+                tail = rng.uniform(.94, 1.135)
+                if self.id == 0 and abs(a) < 1:
+                    tail += .22*rng.random()
+                    flow -= .25
+                if self.id in [3, 5] and -.78 < a < .1:
+                    tail += .23*(.5+.5*np.cos(a*4.))
+                    flow += .3
+                if self.id in [1, 2] and 1.01 < abs(a) < 1.23:
+                    tail += .21*rng.random()
+                t, width = np.mgrid[0.:1.:complex(k), -1:1:3j]
+                s = a + t*t*flow + width*(.004+.044*(1.-t))
+                s += np.sin(t*12.+j)*.021*t
+                v, n = ribbons(s, .56+t*(tail-.56), .7+2.6*np.sin(t*np.pi), (1.-abs(width))*1.6)
+                tone = self.hair*rng.uniform(.8, 1.6)
+                self.add(v, grid(k, 3), np.c_[width.ravel()*.32, t.ravel()], tone, .56, n=n)
+        if self.id in [1, 2, 3]:
+            # Bound hair, held well behind the collar.
+            h, w = [(20, 38), (11, 24), (6, 10)][lod]
+            t, a = np.mgrid[.001:np.pi-.001:complex(h), -np.pi:np.pi:complex(w)]
+            shape = np.stack((np.sin(t)*np.sin(a), np.cos(t), -np.sin(t)*np.cos(a)), -1)
+            centre = np.array([0., 50., 94.]) if self.id != 2 else np.array([0., 72., 83.])
+            volume = (1.+.048*np.cos(a*12.+t*9.))[:, :, None]
+            v = centre+shape*volume*[45., 43., 42.]
+            self.add(v.reshape(-1, 3), grid(h, w), np.c_[((a+t*.78)*2).ravel(), t.ravel()], self.hair, .56)
+
+    def bake(self, stream, lod):
+        self.parts, self.tris, self.total = [], [], 0
+        self.face(lod)
+        self.pupils(lod)
+        self.scalp(lod)
+        points = np.concatenate(self.parts).astype('<f4')
+        faces = np.concatenate(self.tris).astype('<i4')
+        stream.write(struct.pack('<II', len(points), faces.size))
+        stream.write(points.tobytes())
+        stream.write(faces.tobytes())
+        return len(faces)
+
+
+if __name__ == '__main__':
+    source = read_base(Path(sys.argv[1]))
+    with open(sys.argv[2], 'wb') as stream:
+        for identity in range(len(ROSTER)):
+            portrait = Portrait(identity, *source)
+            print(identity, [portrait.bake(stream, lod) for lod in range(3)])

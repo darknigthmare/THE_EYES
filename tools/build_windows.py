@@ -166,7 +166,7 @@ VERIFICATION AND CREDITS
 SHA256SUMS.txt lists package file hashes. BUILD_INFO.json records export/format
 checks. A PE header check does not prove execution on a Windows machine.
 This unsigned candidate is for testing. Consult the CI run for Windows startup results.
-See THIRD_PARTY_NOTICES.md and licenses/ for engine and font attributions.
+See THIRD_PARTY_NOTICES.md and licenses/ for engine, font and mesh attributions.
 Source: https://github.com/darknigthmare/THE_EYES
 """
 
@@ -308,7 +308,7 @@ VERIFICATION ET CREDITS
 SHA256SUMS.txt contient les empreintes des fichiers. BUILD_INFO.json décrit les
 contrôles d'export et de format. Un contrôle PE ne prouve pas une exécution Windows.
 Cette version de test est non signée. Les vérifications Windows figurent dans GitHub Actions.
-Les licences du moteur et des polices figurent dans THIRD_PARTY_NOTICES.md et licenses/.
+Les licences du moteur, des polices et des maillages figurent dans THIRD_PARTY_NOTICES.md et licenses/.
 Sources : https://github.com/darknigthmare/THE_EYES
 """
 
@@ -629,6 +629,7 @@ def main() -> int:
                 )
             pe = verify_pe(exe)
             shutil.copy2(ROOT / "THIRD_PARTY_NOTICES.md", package_dir / "THIRD_PARTY_NOTICES.md")
+            shutil.copy2(ROOT / "licenses" / "MAKEHUMAN_CC0.md", package_dir / "licenses")
             font_destination = package_dir / "licenses" / "fonts"
             font_destination.mkdir()
             for notice in sorted((GAME / "assets" / "fonts").glob("LICENSE_*.txt")):

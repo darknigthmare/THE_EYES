@@ -7,8 +7,6 @@ const LEG := 0.422
 # Primary and alternate roster from the survivor chapter.
 const PALETTE := {"Veil":"39494f","Tinker":"836039","Runner":"405847","Keeper":"344960"}
 const ALTERNATE := {"Veil":"2d3132","Tinker":"514438","Runner":"434849","Keeper":"603038"}
-const SKIN := ["bc896c","985e42","784735","c89279","a96d51","bd8561","845539","ac785b"]
-const HAIR := ["382821","211b19","201717","4f3932","302821","6d5744","3a2a23","595149"]
 
 # Only neutral geometry is shared. Each actor has its own joints and pose.
 static var _costumes: Dictionary = {}
@@ -23,8 +21,8 @@ var spine: Node3D
 var skull: Node3D
 var eyelids: Array[Node3D] = []
 var brows: Array[Node3D] = []
-var skin: StandardMaterial3D
-var hair: StandardMaterial3D
+var pupils: Array[Node3D] = []
+var jaw: Node3D
 var secondary := false
 var identity := 0
 var thighs: Array[Node3D] = []
@@ -133,8 +131,6 @@ func build(role: String, color: Color, alternate: bool) -> void:
 	secondary = alternate
 	identity = PALETTE.keys().find(role) + (4 if alternate else 0)
 	breath = 1.6*identity
-	skin = EyesArena.material(Color(SKIN[identity]),0.55)
-	hair = EyesArena.material(Color(HAIR[identity]),0.78)
 	cloth = EyesArena.material(Color(ALTERNATE[role] if alternate else PALETTE[role]),0.92)
 	trim = EyesArena.material(color.lerp(Color("715643"),0.46),0.76)
 	var key := role + ("_alt" if alternate else "") + color.to_html(false)
@@ -159,9 +155,8 @@ func build(role: String, color: Color, alternate: bool) -> void:
 	var collar := EyesArena.material(Color("782b23"),0.84) if alternate and role == "Veil" else dark
 	_sew(spine,[[0.467,0.113,0.103],[0.483,0.134,0.127],[0.501,0.131,0.123],
 			[0.513,0.113,0.111],[0.53,0.103,0.105],[0.545,0.094,0.099],
-			[0.559,0.082,0.087],[0.564,0.055,0.057]],collar,0.027)
-	_sew(spine,[[0.51,0.07,0.067],[0.551,0.056,0.052],[0.613,0.05,0.054]],skin,0.0)
-	_portrait(role,alternate)
+			[0.559,0.082,0.087],[0.564,0.055,0.057],[0.5575,0.037,0.036]],collar,0.027)
+	_portrait()
 	for side in [-1,1]:
 		_limb(side,role)
 		_harness(side,role)
@@ -232,32 +227,16 @@ func _kit(role: String) -> void:
 		_strip(hips,Vector3(0.123,0.037,-0.165),Vector3(0.139,0.071,0.012),edging)
 		_strip(hips,Vector3(0.123,0.001,-0.171),Vector3(0.028,0.042,0.011),brass)
 
-func _portrait(role: String, alternate: bool) -> void:
-	skull = _joint(spine,Vector3(0,0.668,-0.028))
-	var breadth: float = [1.01,1.06,0.98,1.025,1.13,1.04,1.105,1.08][identity]
-	var height: float = [0.98,0.975,1.0,1.025,1.02,1.045,1.0,1.05][identity]
-	skull.scale = Vector3(breadth,height,1.025 if alternate else 1.0)
-	var cartilage := EyesArena.material(skin.albedo_color.lerp(Color("762f2a"),0.54),0.56)
+func _portrait() -> void:
+	skull = _joint(spine,Vector3(0,0.669,-0.019))
 	for side in [-1,1]:
-		var ear := _joint(skull,Vector3(side*0.076,-0.009,0.005))
-		ear.rotation.z = -side*0.19
-		_oval(ear,Vector3.ZERO,Vector3(0.012,0.031,0.017),skin)
-		_oval(ear,Vector3(side*0.009,0,-0.002),Vector3(0.005,0.018,0.01),cartilage)
-		eyelids.append(_joint(skull,Vector3(side*0.033,0.009,-0.08)))
-		brows.append(_joint(skull,Vector3(side*0.033,0.028,-0.087)))
+		eyelids.append(_joint(skull,Vector3(side*0.03,0.008,-0.078)))
+		brows.append(_joint(skull,Vector3(side*0.034,0.028,-0.087)))
+		pupils.append(_joint(skull,Vector3(side*0.03,0.0086,-0.078)))
+	jaw = _joint(skull,Vector3(0,-0.023,0.01))
+	var pivots: Array[Node3D] = [skull,eyelids[0],eyelids[1],brows[0],brows[1],jaw,pupils[0],pupils[1],spine]
 	for builder in builders:
-		builder.head(skull,skin,hair,identity,brows,eyelids)
-	if alternate:
-		return
-	if role == "Tinker":
-		for side in [-1,1]:
-			for i in 7:
-				var a := i*0.34
-				_oval(skull,Vector3(side*0.059,0.029+cos(a)*0.094,sin(a)*0.091),Vector3(0.019,0.018,0.023),hair)
-	elif role == "Keeper" or role == "Runner":
-		_oval(skull,Vector3(0,0.049,0.115),Vector3(0.054,0.058,0.049),hair)
-		if role == "Runner":
-			_oval(skull,Vector3(0,-0.014,0.139),Vector3(0.034,0.084,0.028),hair,Vector3(-0.24,0,0))
+		builder.head(pivots,identity)
 
 func _harness(side: int, role: String) -> void:
 	var length := 0.42 if role == "Veil" else (0.27 if role == "Keeper" else 0.2)
@@ -300,7 +279,7 @@ func _limb(side: int, role: String) -> void:
 	_sew(arm,[[-0.318,0.05,0.05],[-0.265,0.058,0.06],[-0.24,0.069,0.071],
 			[-0.221,0.062,0.065],[-0.204,0.067,0.069],[-0.184,0.061,0.062],
 			[-0.09,0.071,0.075],[-0.061,0.068,0.071],[-0.02,0.08,0.083],
-			[0.032,0.067,0.071],[0.062,0.044,0.044],[0.073,0.005,0.005]],cloth)
+			[0.032,0.067,0.071],[0.062,0.044,0.044],[0.073,0.0002,0.0002]],cloth)
 	if role != "Runner" or side < 0:
 		_sew(arm,[[-0.171,0.074,0.076],[-0.121,0.075,0.078]],bone if role == "Runner" else trim)
 	var elbow := _joint(arm,Vector3(0,-0.286,0))
@@ -478,11 +457,22 @@ func _alarm(actor, delta: float, reduced: bool) -> float:
 	var threat := smoothstep(5.0,78.0,actor.gaze) if exposed else 0.0
 	fear = threat if reduced or actor.downed else move_toward(fear,threat,delta*(2.5 if exposed else 0.92))
 	var blink := 0.0 if reduced else smoothstep(0.986,1.0,sin(breath*0.91+0.41*sin(breath*0.53)))
+	var strain := 1.0-clampf(actor.stamina/float(actor.params.stamina),0.0,1.0)
+	var gasp := 0.0 if reduced else (strain+fear)*0.019*(1.+sin(breath))
+	jaw.rotation.x = -minf(0.14,fear*0.079+recoil*0.056+gasp)
+	var glance := 0.0 if reduced else 0.059*sin(1.7*breath)+0.029*sin(4.3*breath)
 	for i in 2:
 		var brow := brows[i]
 		var lid := eyelids[i]
 		brow.position.y = 0.028 + 0.005*fear + 0.003*flinch
-		lid.scale.y = maxf(0.09,1.0-0.9*blink-0.64*flinch+0.12*fear)
+		var side := -1.0 if i == 0 else 1.0
+		brow.rotation.z = -side*0.095*(fear+flinch)
+		pupils[i].rotation = Vector3(0.10*fear-0.04*strain,glance+side*0.014,0)
+		lid.scale.y = maxf(0.035,(1.-0.965*blink)*(1.0-0.81*flinch+0.13*fear))
+		lid.position.z = -0.078 - 0.002*(1.0-lid.scale.y)
+		pupils[i].position.z = -0.078 + 0.003*(1.0-minf(lid.scale.y,1.0))
+		skeleton.set_bone_pose_position(joints.find(pupils[i]),pupils[i].position)
+		skeleton.set_bone_pose_position(joints.find(lid),lid.position)
 		skeleton.set_bone_pose_position(joints.find(brow),brow.position)
 		skeleton.set_bone_pose_scale(joints.find(lid),lid.scale)
 	return 0.0 if reduced else 0.011*fear*sin(breath*19.0)
