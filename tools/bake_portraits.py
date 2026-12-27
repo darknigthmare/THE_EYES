@@ -205,6 +205,26 @@ class Portrait:
             v[:, 2] -= .68*smooth(7., 1.2, np.linalg.norm(v[:, :2], axis=1))
             self.add(v+[self.eye*side, 8.6, -78.], f, v[:, :2]/6., self.iris, .30, 6+int(side > 0), n=n)
 
+    def locks(self, path, outward, radius, sides, shade, twist=0.):
+        """Close a bundle of swept locks around a path on the scalp."""
+        count, height, _ = path.shape
+        def unit(v):
+            return v / np.maximum(1e-8, np.linalg.norm(v, axis=-1, keepdims=True))
+        tangent = unit(np.gradient(path, axis=1))
+        across = unit(np.cross(tangent, outward))
+        outward = np.cross(across, tangent)
+        t, a = np.mgrid[0.:1.:complex(height), -np.pi:np.pi:complex(sides+1)]
+        angle = a + t*twist
+        surface = outward[:, :, None]*np.cos(angle)[..., None] + across[:, :, None]*np.sin(angle)[..., None]
+        offsets = np.asarray(radius).reshape(count, height, 1, 1)*surface
+        positions = path[:, :, None] + offsets
+        uv = np.broadcast_to(np.stack((a*.42, t), -1), positions.shape[:-1]+(2,))
+        tone = (self.hair * shade.reshape(-1, 1))[:, None, None] * (1.-.24*t[..., None])
+        block = grid(height, sides+1)
+        faces = block[None] + np.arange(count)[:, None, None]*height*(sides+1)
+        self.add(positions.reshape(-1, 3), faces.reshape(-1, 3), uv.reshape(-1, 2),
+                 tone.reshape(-1, 3), .56, n=surface.reshape(-1, 3))
+
     def scalp(self, lod):
         # Trace ribbons across the actual scalp. Use a smoothed radius field
         # so swept hair groups clear the skin without inheriting ear shapes.
@@ -215,13 +235,14 @@ class Portrait:
         keep &= (np.abs(p[:, 0]) < 72) | (p[:, 1] > 24)
         keep &= ~((np.abs(p[:, 0]) > 63) & (p[:, 1] < 21) & (np.abs(p[:, 2]) < 23))
         unit = (p[keep]-centre)/size
-        radius = np.linalg.norm(unit, axis=1)
-        tree = cKDTree(unit/radius[:, None])
+        scalp_radius = np.linalg.norm(unit, axis=1)
+        tree = cKDTree(unit/scalp_radius[:, None])
         braided = self.id == 1
         cropped = self.id in [0, 4, 5, 6, 7]
         part = self.part
-        top = (12., 6., 6., 10., 9., 11., 6., 4.)[self.id]
-        recede = (0., 4., 2., 6., 4., 10., 1., 12.)[self.id]
+        short = self.id in [4, 6]
+        top = (15., 4., 13., 15., 2., 18., 5., 7.)[self.id]
+        recede = (0., 4., 1., 5., 9., 13., 3., 19.)[self.id]
         locks = 22 if braided else (32 if cropped else 35)
         h, w = [(28, locks*6+1), (12, locks*3+1), (8, 24)][lod]
         length, u = np.mgrid[0.:1.:complex(h), -.5:.5:complex(w)]
@@ -231,6 +252,10 @@ class Portrait:
                                  [63., 65., 55., 44., 4., 24., -12., -35., -46.])
             hairline += (recede+6.*np.cos(a*4+part))*smooth(1.6, .05, abs(a))
             hairline += 2.*np.sin(a*19.)+1.6*np.cos(a*48.+self.id)
+            if short:
+                hairline += 15.*smooth(.9, 1.65, abs(a))
+            if self.id in [5, 7]:
+                hairline += smooth(.02, .7, abs(a))*smooth(1.7, .8, abs(a))*10.
             polar = np.arccos((hairline-centre[1])/size[1])
             theta = np.maximum(.001, polar*t)
             comb = a-(1-t)*(.7*np.sin(a-part)+part)
@@ -240,33 +265,87 @@ class Portrait:
                               -np.sin(theta)*np.cos(comb)), -1).reshape(-1, 3)
             d, i = tree.query(normal, k=8)
             weights = np.exp(-48.*d*d)+1e-10
-            r = np.sum(radius[i]*weights, axis=1)/np.sum(weights, axis=1)
+            r = np.sum(scalp_radius[i]*weights, axis=1)/np.sum(weights, axis=1)
             offset = 4.+top*(1.-t**2)*.94+lift
-            offset += strand*(1.9 if braided else 1.1)
+            if short:
+                offset = 1.9+(offset-4.)*smooth(1., .50, t)
+            if self.id == 5:
+                offset += 9.*np.exp(-((a+.5)/.83)**2)*np.sin(np.pi*t)
+            offset += strand*(.46 if short else .91)
             v = centre+normal*(r[:, None]*size+np.asarray(offset).reshape(-1, 1))
             return v, normal
         locks_uv = u*locks
         wave = np.cos(locks_uv*2*np.pi+.35*np.sin(length*12.+phase))
         if braided:
             wave *= 1.3+np.sin(length*60.+locks_uv*4.)
+        if self.id in [2, 6]:
+            wave = 1.55*np.sin(phase*28.+length*11.)*np.cos(length*45.+phase*6.)
         base, n = ribbons(phase, length, 0, wave)
         shade = .95+.12*wave+.14*np.sin(phase*7+length*2)+.052*np.cos(phase*26-length*5)
         roots = smooth(.92, 1., length)
         color = self.hair*shade.reshape(-1, 1) + roots.reshape(-1, 1)*.025
+        if short:
+            fade = smooth(.5, 1., length).reshape(-1, 1)*.55
+            color = color*(1.-fade) + .57*self.skin*fade
         self.add(base, grid(h, w), np.c_[locks_uv.ravel(), length.ravel()], color, .56,
                  n=.73*n+.27*normals(base, grid(h, w)))
         rng = np.random.default_rng(4130+self.id)
-        if lod < 2:
+        if braided:
+            # Three wound strands to a row, with the channels visible from
+            # the temples all the way to the knot at the back.
+            count, k, sides = [(19, 40, 4), (19, 21, 4), (19, 8, 3)][lod]
+            fibres = 3 if lod == 0 else 1
+            azimuth = np.linspace(-np.pi, np.pi, count, endpoint=False)
+            t = np.linspace(.075, .99, k)
+            angle = np.repeat(azimuth, fibres)[:, None] + t*.06
+            twist = np.arange(count*fibres)[:, None]*2.*np.pi/3.+t*48.
+            if fibres > 1:
+                angle = angle + .049*np.sin(twist)
+            length = t*np.ones_like(angle)
+            v, n = ribbons(angle, length, 1.5+1.23*np.cos(twist), 0.)
+            scale = (.92 - .84*smooth(.85,1.,t))*smooth(0.,.34,t)
+            radius = np.ones_like(angle)*scale*(3.25 if fibres > 1 else 5.2)
+            self.locks(v.reshape(-1,k,3), n.reshape(-1,k,3), radius, sides, rng.uniform(.72,1.42,len(angle)))
+        if self.id in [2, 6] and lod < 2:
+            # Each curl is a short arc with its tips set back into the scalp.
+            count, k, sides = [(300, 8, 4), (108, 6, 3)][lod]
+            a = rng.uniform(-np.pi, np.pi, size=(count,1))
+            b = .13+.83*np.sqrt(rng.random((count,1)))
+            t = np.linspace(0.,1.,k)
+            phase = rng.random((count,1))*np.pi + t*np.pi*1.67
+            scale = rng.uniform(.52,1.3,size=(count,1))*(1. if self.id == 2 else .48)
+            angle = a + np.sin(phase)*.1*scale
+            length = b + .06*np.cos(phase)*scale
+            lift = scale*(14.*np.sin(np.pi*t)-3.)
+            v, n = ribbons(angle, length, lift, 0.)
+            self.locks(v.reshape(-1,k,3), n.reshape(-1,k,3),
+                       (2.8+1.62*np.sin(np.pi*t))*scale, sides, rng.uniform(.61,1.33,count))
+        if self.id in [0, 3, 5, 7]:
+            # Vary the part, temple length and the sweep of the fringe.
+            count, k, sides = [(42, 17, 5), (24, 10, 4), (10, 7, 3)][lod]
+            t = np.linspace(0.,1.,k)
+            a = rng.uniform(-1.3,1.3, size=(count,1))
+            flow = {0:-.61, 3:.65, 5:-.78, 7:.37}[self.id]
+            end = {0:1.13, 3:1.03, 5:.94, 7:.98}[self.id]
+            fall = rng.uniform(-.11,.06,size=(count,1))
+            angle = a + flow*t**1.66 + .061*np.sin(t*7.+a*4.)
+            length = .31+(end+fall-.31)*t
+            lift = rng.uniform(4.,12.,size=(count,1))*np.sin(t*np.pi)
+            v, n = ribbons(angle, length, lift, 0.)
+            radius = rng.uniform(2.4,6.1,size=(count,1))*np.maximum(.05,np.sin(t*np.pi))**.61
+            self.locks(v.reshape(-1,k,3), n.reshape(-1,k,3), radius, sides,
+                       rng.uniform(.71,1.42,count), twist=.88)
+        if lod < 2 and not short:
             # Tapered flyaways break up the hairline, especially at the temples.
             k = 13 if lod == 0 else 8
-            for j in range(92 if lod == 0 else 22):
+            for j in range((38 if lod == 0 else 14) if self.id != 1 else 11):
                 a = rng.uniform(-2.2, 2.2)
                 flow = np.sign(a-part)*rng.uniform(.016, .16)
-                tail = rng.uniform(.94, 1.135)
+                tail = rng.uniform(.9, 1.11 if self.id not in [1,5,7] else 1.02)
                 if self.id == 0 and abs(a) < 1:
                     tail += .22*rng.random()
                     flow -= .25
-                if self.id in [3, 5] and -.78 < a < .1:
+                if self.id == 3 and -.78 < a < .1:
                     tail += .23*(.5+.5*np.cos(a*4.))
                     flow += .3
                 if self.id in [1, 2] and 1.01 < abs(a) < 1.23:
@@ -282,9 +361,11 @@ class Portrait:
             h, w = [(20, 38), (11, 24), (6, 10)][lod]
             t, a = np.mgrid[.001:np.pi-.001:complex(h), -np.pi:np.pi:complex(w)]
             shape = np.stack((np.sin(t)*np.sin(a), np.cos(t), -np.sin(t)*np.cos(a)), -1)
-            centre = np.array([0., 50., 94.]) if self.id != 2 else np.array([0., 72., 83.])
+            centre = np.array([0., 50., 94.]) if self.id != 2 else np.array([0., 99., 67.])
             volume = (1.+.048*np.cos(a*12.+t*9.))[:, :, None]
-            v = centre+shape*volume*[45., 43., 42.]
+            if self.id == 2:
+                volume += (.054*np.sin(a*23.+t*9)*np.cos(t*17))[...,None]
+            v = centre+shape*volume*([60., 55., 51.] if self.id == 2 else [45., 43., 42.])
             self.add(v.reshape(-1, 3), grid(h, w), np.c_[((a+t*.78)*2).ravel(), t.ravel()], self.hair, .56)
 
     def bake(self, stream, lod):
