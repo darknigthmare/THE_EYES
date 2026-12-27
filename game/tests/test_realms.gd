@@ -102,6 +102,21 @@ func _check_stage_sight(hall) -> void:
 	_check(game._summon_status(cue,false) == "blocked","the northern playbill hides a summon site")
 	game._set_socket(2,true)
 	_check(game._summon_status(cue,false) == "ready","the southern socket sees under the sign")
+	# A sliver of each ramp can be seen through either doorway. Read the
+	# actual camera hit for both grades, then reject positions above/below.
+	for socket in [0,2]:
+		game._set_socket(socket,true)
+		for side in [-1,1]:
+			var ramp: Vector3 = hall.to_global(Vector3(side*21.5,-side*0.442105,(socket-1)*6.25))
+			var target: Vector3 = ramp-game.socket_points[socket]
+			game.eye_yaw = atan2(-target.x,-target.z)
+			game.eye_pitch = atan2(target.y,Vector2(target.x,target.z).length())
+			game._update_eye_rotation()
+			var hit: Dictionary = game._aimed_floor()
+			_check(not hit.is_empty() and hit.position.distance_to(ramp) < 0.01,"the ramp surface is in sight")
+			if not hit.is_empty():
+				_check(game._summon_status(hit.position,true) == "ready" and game._summon_status(hit.position,false) == "ready","visible grade admits the same preview and command")
+			_check(game._summon_status(ramp.slide(Vector3.UP),false) == "range","reject floating and buried summons on an incline")
 	game._set_socket(0,true)
 
 

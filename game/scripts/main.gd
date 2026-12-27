@@ -947,7 +947,10 @@ func _eye_summon_input() -> void:
 func _summon_status(point: Vector3, preview: bool) -> String:
 	if shadows.size() >= 2:
 		return "limit"
-	if absf(point.y) > 0.3 or (inspection == null and (absf(point.x) > 24 or absf(point.z) > 21)):
+	var ground := 0.0
+	if hall != null and hall.passage != null:
+		ground = hall.passage.floor_height(point)
+	if absf(point.y-ground) > 0.3 or (inspection == null and (absf(point.x) > 24 or absf(point.z) > 21)):
 		return "range"
 	var cell = Vector2i(roundi(point.x),roundi(point.z))
 	if not navigation.is_in_boundsv(cell) or navigation.is_point_solid(cell):

@@ -125,6 +125,16 @@ func _mark_wall(grid: AStarGrid2D, centre: Vector2i, wall: Rect2, solid: bool) -
 				grid.set_point_solid(cell,solid)
 
 
+# The floor of a wing has a single elevation at each map cell. This is
+# also the reference for an AI cast that has no camera ray to snap to.
+func floor_height(world: Vector3) -> float:
+	var point := to_local(world)
+	if absf(point.x) < Plan.WIDTH[id]:
+		return 0.0
+	var fraction := clampf(inverse_lerp(Plan.RUN,Plan.LANDING,absf(point.z)),0.0,1.0)
+	return -signf(point.x)*Plan.HEIGHT*fraction
+
+
 func can_break(actor: EyesSurvivor) -> bool:
 	if index != 1 or shortcut or targets.is_empty() or get_tree().paused:
 		return false
