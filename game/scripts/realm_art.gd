@@ -24,6 +24,64 @@ static func build(parent: Node3D, arena: EyesArena, realm: String) -> void:
 	kit._assemble(parent,arena,realm)
 
 
+# The three jaws face the moving brakes. One low mesh keeps the centre of
+# the walking lane open and avoids a separate instance per tooth or bolt.
+static func carousel_drive(parent: Node3D, iron: StandardMaterial3D) -> MeshInstance3D:
+	var kit := new()
+	var skin: StandardMaterial3D = iron.duplicate()
+	skin.albedo_color = Color.WHITE
+	skin.vertex_color_use_as_albedo = true
+	skin.vertex_color_is_srgb = true
+	skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+	kit._metal.begin(Mesh.PRIMITIVE_TRIANGLES)
+	kit._wheelwork()
+	var drive := MeshInstance3D.new()
+	drive.name = "BrakeDrive"
+	drive.mesh = kit._metal.commit()
+	drive.material_override = skin
+	parent.add_child(drive)
+	return drive
+
+
+func _wheelwork() -> void:
+	_wall = Transform3D(Basis(Vector3.RIGHT,-PI*0.5),Vector3.ZERO)
+	var steel := Color("928b78")
+	var oil := Color("433631")
+	var rust := Color("985137")
+	# Raised rims around an oil-dark race and a central ratchet.
+	var rims := [[1.05,0.043,oil],[0.92,0.083,steel],[0.88,0.088,INK],[0.73,0.112,rust],
+			[0.65,0.119,BRASS],[0.59,0.125,oil],[0.37,0.168,steel],[0.27,0.185,BRASS],[0.19,0.196,INK]]
+	var base := Vector3.ZERO
+	for index in rims.size():
+		var rim: Array = rims[index]
+		var inner: float = rims[index+1][0] if index+1 < rims.size() else 0.001
+		var outer: float = rim[0]
+		var h: float = rim[1]
+		var hub := Vector3.BACK*h
+		_arc(_metal,hub,inner,outer,rim[2])
+		var a := Vector3.RIGHT*outer
+		for i in 48:
+			var b := _radial((i+1)*TAU/48.0)*outer
+			_quad(_metal,a+base,b+base,b+hub,a+hub,rim[2])
+			a = b
+		base = hub
+	for i in 36:
+		var angle := TAU*i/36.0 - PI*0.5
+		var spoke := _radial(angle)
+		var frame := Basis(Vector3.BACK,angle)
+		_box(_metal,spoke*0.757+Vector3.BACK*0.08,Vector3(0.109,0.067,0.067),steel,frame)
+		if i%3 == 0:
+			_box(_metal,spoke*0.477+Vector3.BACK*0.138,Vector3(0.071,0.062,0.03),BRASS,frame)
+			_box(_metal,spoke*0.975+Vector3.BACK*0.053,Vector3(0.108,0.053,0.032),rust,frame)
+		if i%12 == 0:
+			_box(_metal,spoke*0.827+Vector3.BACK*0.142,Vector3(0.94,0.18,0.065),rust,frame)
+			for d in [-1,1]:
+				_box(_metal,spoke*0.89+frame.y*0.087*d+Vector3.BACK*0.169,Vector3(0.85,0.025,0.058),BRASS,frame)
+			_box(_metal,spoke*1.17+Vector3.BACK*0.18,Vector3(0.083,0.235,0.057),steel,frame)
+	_box(_metal,Vector3.BACK*0.2,Vector3(0.194,0.194,0.089),rust,Basis(Vector3.BACK,PI/4))
+	_box(_metal,Vector3.BACK*0.25,Vector3(0.138,0.041,0.026),steel)
+
+
 func _assemble(parent: Node3D, arena: EyesArena, realm: String) -> void:
 	_rng.seed = 1903
 	for surface in [_paint,_metal,_lit,_sky]:

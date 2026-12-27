@@ -17,6 +17,7 @@ var previous_stage := 0
 var previous_errors := 0
 var previous_feedback := ""
 var last_kinds: Array[String] = []
+var drive: MeshInstance3D
 var sled: Node3D
 var layout: Node3D
 var cover: Array[Rect2] = []
@@ -36,6 +37,7 @@ func start_layout() -> void:
 		rules.cue.disconnect(_cue)
 		remove_child(layout)
 		layout.queue_free()
+		drive = null
 		sled = null
 		banks.clear()
 		previous_stage = 0
@@ -125,9 +127,11 @@ func _build_layout(m: Dictionary) -> void:
 				arena.box(Vector3(x,3.3,z),Vector3(2.4,0.12,3.35),m.iron,false,layout)
 	if rules.trial_id in ["spiral","carousel"]:
 		arena.ring(Vector3(0,0.03,0),6.89,7.05,m.brass,layout)
-		arena.cylinder(Vector3(0,0.42,0),0.66,0.84,m.iron,layout)
 		if rules.trial_id == "carousel":
+			drive = preload("res://scripts/realm_art.gd").carousel_drive(layout,m.iron)
 			arena.box(Vector3(0,0.02,5),Vector3(10,0.025,0.08),m.amber,false,layout)
+		else:
+			arena.cylinder(Vector3(0,0.42,0),0.66,0.84,m.iron,layout)
 
 
 # Glass Symphony. The open and glazed frames pass sight. A real screen
@@ -284,6 +288,9 @@ func _refresh() -> void:
 	if sled != null:
 		sled.position = rules.sled_position()
 	points = rules.stations()
+	if drive != null and not points.is_empty():
+		var arm: Vector3 = points[0].position
+		drive.rotation.y = atan2(arm.x,arm.z)
 	var kinds: Array[String] = []
 	for point in points:
 		kinds.append(str(point.panel)+str(point.lit) if point.kind == "shield" else point.kind)

@@ -153,6 +153,10 @@ func _visit(index: int) -> void:
 	_place(station.position)
 	# The previous movement sample may have just activated another row.
 	game.hall.advance(0.0)
+	if rules.trial_id == "carousel":
+		var jaw := Vector3.BACK.rotated(Vector3.UP,index*TAU/3.0)
+		var drive: MeshInstance3D = game.hall.drive
+		_check(drive != null and (drive.basis*jaw).dot(station.position.normalized()) > 0.999,"drive jaw follows brake %d" % index)
 	_check(game.hall.points[index].position.is_equal_approx(station.position), rules.trial_id + " displayed station follows the current row")
 	game._interact_player()
 	visits += 1

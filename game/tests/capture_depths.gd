@@ -42,8 +42,8 @@ func _run() -> void:
 			cam.look_at(hall.to_global(Vector3(6.18,3.0,-15.08)))
 			await _capture("cabinet")
 		if id == "carnival":
-			cam.global_position = hall.to_global(Vector3(-0.2,1.21,4.0))
-			cam.look_at(hall.to_global(Vector3(0,3.01,-7.5)))
+			cam.global_position = hall.to_global(Vector3(-0.26,1.81,3.8))
+			cam.look_at(hall.to_global(Vector3(0,1.10,-7.5)))
 			await _capture("playbills")
 			game.director.annex.completed = true
 			game.director.settle_annex()
