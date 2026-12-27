@@ -128,14 +128,22 @@ func _test_lighting(game) -> void:
 	_check(arena.mats.brass.albedo_color.is_equal_approx(Color("ad8c53")), "trim and iris ray albedo")
 	var env: Environment = worlds[0].environment
 	_check(env.sky.sky_material is PhysicalSkyMaterial and env.fog_enabled and env.fog_sun_scatter > 0, "sky and atmospheric scattering")
+	for key in ["floor","stone","dark","iron","brass","enamel"]:
+		var surface: StandardMaterial3D = arena.mats[key]
+		_check(surface.albedo_texture != null and surface.uv1_world_triplanar, key + " uses world aligned colour")
+		_check(surface.normal_enabled and surface.normal_texture != null, key + " has surface relief")
+		_check(surface.ao_enabled and surface.ao_texture != null and surface.ao_texture == surface.roughness_texture and surface.roughness_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_GREEN, key + " uses packed occlusion and roughness")
+	_check(arena.mats.iron.metallic_texture == arena.mats.iron.ao_texture and arena.mats.iron.metallic_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_BLUE, "oxide masks metallic reflection")
+	_check(env.reflected_light_source == Environment.REFLECTION_SOURCE_SKY, "sky feeds specular reflections")
 	var shafts := 0
 	for node in arena.find_children("*","MeshInstance3D",false,false):
-		var mat = node.mesh.material
+		var mat = node.mesh.surface_get_material(0)
 		if mat is ShaderMaterial and mat.shader == EyesArena.SHAFT_SHADER:
 			shafts += 1
 			_check(node.basis.y.normalized().is_equal_approx(moons[0].basis.z), "shaft follows moon direction")
 	_check(shafts == 3, "three bounded shafts")
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		_check(env.ssr_enabled and env.ssao_enabled, "Forward+ adds contact shading and local reflections")
 		_check(arena.mats.sclera.subsurf_scatter_enabled, "sclera uses native SSS")
 	else:
 		_check(arena.mats.sclera.backlight_enabled and not arena.mats.bone.backlight_enabled, "transmission fallback is local to the sclera")

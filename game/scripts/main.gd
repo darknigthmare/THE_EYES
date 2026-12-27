@@ -68,6 +68,9 @@ var mute_requested: bool = false
 var qa_trial: String = "silent"
 var practice_records = PracticeRecords.new()
 var practice_journal: Dictionary = {}
+var practice_entry: Dictionary = {}
+var hall: InspectionHall
+const InspectionHall = preload("res://scripts/inspection_hall.gd")
 var last_practice_trial: String = "silent"
 var last_practice_archetype: String = "Veil"
 var last_practice_seed: int = 271126
@@ -185,10 +188,12 @@ func _block_rect(center: Vector2, size_value: Vector2) -> void:
 				navigation.set_point_solid(Vector2i(x,z))
 
 func start_match(requested_mode: String, archetype: String, difficulty: String, match_seed: int, selected_contract: String = "first", practice_trial: String = "") -> void:
-	if not practice_trial.is_empty() and (PracticeState.entry(practice_trial).is_empty() or archetype not in PracticeRecords.ARCHETYPES or not TrialSet.valid_practice_seed(match_seed)):
+	var entry := PracticeState.entry(practice_trial) if not practice_trial.is_empty() else {}
+	if not practice_trial.is_empty() and (entry.is_empty() or archetype not in PracticeRecords.ARCHETYPES or not TrialSet.valid_practice_seed(match_seed)):
 		return
 	get_tree().paused = false
 	_cleanup_match()
+	practice_entry = entry
 	session_mode = "practice" if not practice_trial.is_empty() else (requested_mode if requested_mode in ["survivor","eye","squad"] else "survivor")
 	mode = "survivor" if session_mode in ["squad","practice"] else session_mode
 	seed_value = match_seed
@@ -227,7 +232,16 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	sight_memory = 0.0
 	marked_until.clear()
 	if mode == "survivor":
-		player.reset_body(EyesArena.SPAWN,archetype,false)
+		if director.annex != null:
+			hall = InspectionHall.new()
+			add_child(hall)
+			hall.configure(self)
+			soundscape.set_hall(true)
+			arena.hide()
+			apparatus.hide()
+			player.reset_body(hall.to_global(TrialSet.Annex.SPAWN),archetype,false)
+		else:
+			player.reset_body(EyesArena.SPAWN,archetype,false)
 		actors.append(player)
 		if not player.footstep.is_connected(_player_step):
 			player.footstep.connect(_player_step)
@@ -262,13 +276,16 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	ui.set_trial_names(director.trial_set.slot_trials,contract)
 	if session_mode == "practice":
 		ui.show_practice_game(EyesPracticeGuide.snapshot(self,practice_journal))
-		ui.toast("One trial, at your own pace. F1 opens the field manual.",6.0)
+		if hall != null:
+			ui.toast("",0)
+		else:
+			ui.toast("One trial, at your own pace. F1 opens the field manual.",6.0)
 	else:
 		ui.toast("Eight seconds of grace. Learn the chamber.",6.0)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func start_practice(trial_id: String, archetype: String, match_seed: int) -> bool:
-	if PracticeState.entry(trial_id).is_empty() or archetype not in PracticeRecords.ARCHETYPES or not TrialSet.valid_practice_seed(match_seed):
+	if trial_id not in PracticeState.TRIAL_IDS or archetype not in PracticeRecords.ARCHETYPES or not TrialSet.valid_practice_seed(match_seed):
 		return false
 	last_practice_trial = trial_id
 	last_practice_archetype = archetype
@@ -319,6 +336,7 @@ func _release_gameplay_input() -> void:
 
 func _cleanup_match() -> void:
 	_release_gameplay_input()
+	soundscape.set_hall(false)
 	soundscape.clear_effects()
 	arena.clear_bursts()
 	for i in range(traps.size()):
@@ -327,6 +345,12 @@ func _cleanup_match() -> void:
 	pressure_second = 0
 	socket_warning_left = 0.0
 	active_hint = ""
+	if hall != null:
+		hall.hide()
+		hall.queue_free()
+		hall = null
+		arena.show()
+		apparatus.show()
 	practice_records.abandon_attempt()
 	if director != null:
 		director.trial_set.set_live(false)
@@ -446,6 +470,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif event.physical_keycode == KEY_E:
 					_close_echo()
 			return
+		if hall != null:
+			if event.is_action_pressed("interact"):
+				_interact_player()
+			elif event.is_action_pressed("ability") and player.use_ability():
+				soundscape.play("recover")
+			return
 		if event.is_action_pressed("drop"):
 			if player.carrying >= 0 or trial_world.has_cargo(player):
 				soundscape.play("drop")
@@ -465,12 +495,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if mode == "menu" or director == null or director.phase == "ended" or get_tree().paused:
 		return
+	soundscape.set_exertion(1.0-player.stamina/player.params.stamina if mode == "survivor" and player.active and not player.downed and not player.eliminated else 0.0)
 	elapsed += delta
 	director.step(delta)
 	if director.phase == "ended":
 		return
 	if squad_world != null:
 		squad_world.state.set_live(director.phase in ["hunt","escape"])
+	if hall != null:
+		hall.advance(delta)
+		return
 	noise_memory = maxf(0.0,noise_memory-delta)
 	sight_memory = maxf(0.0,sight_memory-delta)
 	socket_warning_left = maxf(0.0,socket_warning_left-delta)
@@ -961,6 +995,9 @@ func _drop_mote(actor: EyesSurvivor) -> void:
 func _interact_player() -> void:
 	if get_tree().paused or director == null or not director.is_live() or player.eliminated or player.downed:
 		return
+	if hall != null:
+		hall.interact()
+		return
 	if squad_world != null and squad_world.nearby_downed(player) != null:
 		return
 	if director.phase == "preparation":
@@ -1381,6 +1418,8 @@ func _update_spectator() -> void:
 	var actor = _spectator_actor()
 	if actor == null:
 		return
+	for entry in bots:
+		entry.actor.body_mesh.visible = entry.actor != actor
 	spectator_camera.global_position = actor.head.global_position-actor.global_basis.z*0.24
 	spectator_camera.global_rotation = Vector3(actor.head.rotation.x,actor.global_rotation.y,0)
 	spectator_camera.current = true
@@ -1469,6 +1508,7 @@ func _third_trial_feedback(kind: String, payload: Dictionary) -> void:
 			soundscape.play("blink",0.8,-20)
 
 func _end_practice(payload: Dictionary) -> void:
+	soundscape.set_exertion(0.0)
 	for actor in actors:
 		actor.active = false
 		actor.velocity = Vector3.ZERO
@@ -1484,6 +1524,7 @@ func _end_practice(payload: Dictionary) -> void:
 	ui.show_practice_result(EyesPracticeGuide.snapshot(self,practice_journal))
 
 func _end_match(payload: Dictionary) -> void:
+	soundscape.set_exertion(0.0)
 	if squad_world != null:
 		squad_world.state.set_live(false)
 	for a in actors:
@@ -1595,7 +1636,12 @@ func _update_hud() -> void:
 	var facing := eye_camera.rotation_degrees.y if eye_mode else hud_actor.rotation_degrees.y
 	var angle := fposmod(facing+45,360)
 	var direction = ["NORTH  /  THE UNSEEN DOOR","WEST  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("silent"),"INACTIVE BAY")),"SOUTH  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("relay"),"INACTIVE BAY")),"EAST  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("echoes"),"INACTIVE BAY"))][int(angle/90)%4]
+	if hall != null:
+		direction = ["NORTH","WEST","SOUTH","EAST"][int(angle/90)%4] + "  /  INSPECTION HALL"
+		hint = hall.prompt()
+		objective = director.annex.hint()
 	ui.update_hud({
+		"annex":hall != null, "stations":hall.points if hall != null else [],
 		"time":display_time, "phase":phase_text, "eye_commands":eye_commands, "trap_alert":_trap_alert(hud_actor),
 		"health_text":"ENERGY  %d / 100" % int(director.energy) if eye_mode else "%s  /  VITALITY  %d" % [hud_actor.archetype.to_upper(),int(hud_actor.health)],
 		"health":director.energy if eye_mode else hud_actor.health,
@@ -1604,7 +1650,7 @@ func _update_hud() -> void:
 		"ability":ability, "objective":objective, "hint":hint, "socket":director.eye_socket, "compass":direction,
 		"socket_warning":socket_warning_left,
 		"seals":director.seals, "progress":{"silent":director.progress_for_slot("silent"),"echoes":director.progress_for_slot("echoes"),"relay":director.progress_for_slot("relay")},
-		"position":hud_actor.global_position, "bots":bot_positions,
+		"position":hall.to_local(hud_actor.global_position) if hall != null else hud_actor.global_position,"bots":bot_positions,
 	})
 	var mark_left := float(marked_until.get(hud_actor.get_instance_id(),0.0)) - elapsed
 	ui.flash_label.text = "DOWNED" if player.downed else ("MARKED  /  %d s" % ceili(mark_left) if mark_left > 0 and not eye_mode else "")
@@ -1620,6 +1666,8 @@ func _apply_settings(values: Dictionary, save: bool = true) -> void:
 	player.mouse_sensitivity = 0.0022*values.sensitivity
 	player.invert_y = values.invert_y
 	player.motion_reduced = values.reduced_motion
+	for entry in bots:
+		entry.actor.motion_reduced = values.reduced_motion
 	player.camera.fov = values.fov
 	spectator_camera.fov = values.fov
 	if save:

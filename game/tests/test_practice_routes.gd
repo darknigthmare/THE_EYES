@@ -14,7 +14,7 @@ func _run() -> void:
 	game.qa_done = true
 	var failures: int = 0
 	var results: Array[Dictionary] = []
-	for trial_id: String in PracticeState.TRIAL_IDS:
+	for trial_id: String in PracticeState.OBSERVATORY_IDS:
 		frames = 0
 		previous_health = 100.0
 		route_failures.clear()

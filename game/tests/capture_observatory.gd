@@ -86,6 +86,16 @@ func _run() -> void:
 	game.ui.minimap.show()
 	game.ui.toast("",0)
 	await _capture("escape")
+	# Lock the camera for unobstructed material and anatomy comparisons.
+	game.ui.root.hide()
+	game.menu_camera.current = true
+	game.menu_camera.fov = 70
+	game.menu_camera.position = Vector3(-3.7,6,-14)
+	game.menu_camera.look_at(EyesArena.SOCKETS[0])
+	await _capture("anatomy")
+	game.menu_camera.position = Vector3(19,3,7)
+	game.menu_camera.look_at(Vector3(-2,4,-21))
+	await _capture("trusses")
 	game.soundscape.stop_all()
 	game.queue_free()
 	await process_frame

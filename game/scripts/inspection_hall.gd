@@ -1,0 +1,243 @@
+extends Node3D
+## The inspection hall is isolated from competitive geometry. All rule positions
+## are local. Only the player and physics rays use world coordinates.
+const Rules = preload("res://scripts/annex_trials.gd")
+const REACH := 1.9
+const STEP_HEIGHT := 0.075
+
+var game
+var arena: EyesArena
+var rules: Rules
+var points: Array[Dictionary] = []
+var fixtures: Array[Dictionary] = []
+var rails: Array[MeshInstance3D] = []
+var previous_stage := 0
+var previous_errors := 0
+var previous_feedback := ""
+var last_kinds: Array[String] = []
+var banks: Array[MeshInstance3D] = []
+
+
+func configure(controller) -> void:
+	game = controller
+	arena = game.arena
+	rules = game.director.annex
+	position = Vector3(96,0,0)
+	_shell()
+	_refresh()
+
+
+func _shell() -> void:
+	var m := arena.mats
+	arena.box(Vector3(0,-0.5,0),Vector3(23,1,32),m.floor,true,self)
+	arena.box(Vector3(0,7,0),Vector3(23,0.4,32),m.dark,false,self)
+	for signum: int in [-1,1]:
+		arena.box(Vector3(11.45*signum,3.5,0),Vector3(0.9,7,32),m.stone,true,self)
+		arena.box(Vector3(0,3.5,15.95*signum),Vector3(23,7,0.9),m.dark,true,self)
+		for z in range(-12,13,6):
+			arena.box(Vector3(signum*10.91,3.4,z),Vector3(0.16,6.8,0.52),m.iron,false,self)
+		arena.box(Vector3(signum*9.7,0.012,0),Vector3(0.08,0.022,31),m.brass,false,self)
+	var tube := arena.material(Color("b7c7b1"),0.54,0.12,1.35)
+	for z in [-11,-4,4,11]:
+		arena.box(Vector3(0,6.4,z),Vector3(22,0.48,0.58),m.iron,false,self)
+		arena.box(Vector3(0,6.12,z),Vector3(3.2,0.12,0.24),tube,false,self)
+		var lamp := arena.light(Vector3(0,5.55,z),Color("b1bdb5"),3.45,13,self)
+		lamp.shadow_enabled = z == 4
+	arena.inscription("NORTH  /  04",Vector3(0,4.7,-15.35),Color("bdab88"),32,self).billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	for i in range(4 if rules.trial_id in ["labyrinth","glass"] else 3):
+		banks.append(arena.sphere(Vector3(i*0.68-0.8,3.7,-15.21),0.17,m.iron,self))
+	if rules.trial_id == "labyrinth":
+		for x in [-3,3]:
+			for z in [-7,0,7]:
+				arena.box(Vector3(x,1.64,z),Vector3(2.4,3.28,3.35),m.stone,true,self)
+				arena.box(Vector3(x,3.3,z),Vector3(2.4,0.12,3.35),m.iron,false,self)
+	if rules.trial_id in ["spiral","carousel"]:
+		arena.ring(Vector3(0,0.03,0),6.89,7.05,m.brass,self)
+		arena.cylinder(Vector3(0,0.42,0),0.66,0.84,m.iron,self)
+		if rules.trial_id == "carousel":
+			arena.box(Vector3(0,0.02,5),Vector3(10,0.025,0.08),m.amber,false,self)
+	preload("res://scripts/service_works.gd").build(arena,self,Vector2(11,15.5))
+
+
+func _build_fixture(kind: String) -> Dictionary:
+	var root := Node3D.new()
+	add_child(root)
+	var m := arena.mats
+	var height := 1.75
+	var marker := arena.ring(Vector3(0,STEP_HEIGHT,0),0.91,0.932,m.amber,root)
+	match kind:
+		"gate":
+			for x in [-1.52,1.52]:
+				arena.box(Vector3(x,1.6,0),Vector3(0.22,3.2,0.36),m.iron,false,root)
+				arena.box(Vector3(x,2.4,0),Vector3(0.3,0.22,0.45),m.brass,false,root)
+			arena.box(Vector3(0,3.2,0),Vector3(3.34,0.36,0.38),m.iron,false,root)
+			height = 2.85
+		"mirror","shield":
+			var pane: StandardMaterial3D = m.iron
+			if kind == "mirror":
+				pane = arena.material(Color("869692"),0.085,0.88)
+			arena.box(Vector3(0,1.1,-0.8),Vector3(1.8,2.2,0.23),m.brass,false,root)
+			arena.box(Vector3(0,1.1,-0.8),Vector3(1.66,2.03,0.26),pane,false,root)
+			height = 2.55
+		"plate":
+			arena.cylinder(Vector3(0,0.023,0),1.2,0.045,m.iron,root)
+			for i in range(-2,3):
+				arena.box(Vector3(i*0.28,0.052,0),Vector3(0.11,0.014,1.32),m.brass,false,root)
+			height = 1.12
+		"beam":
+			for x in [-0.36,0.36]:
+				arena.box(Vector3(x,0.28,0),Vector3(0.18,0.56,1.6),m.iron,false,root)
+			height = 1.24
+		"block":
+			arena.box(Vector3(0,0.42,0),Vector3(1.26,0.84,1.12),m.stone,false,root)
+			for x in [-0.46,0.46]:
+				arena.box(Vector3(x,0.43,0),Vector3(0.1,0.87,1.14),m.brass,false,root)
+		_:
+			arena.cylinder(Vector3(0,0.41,0),0.28,0.82,m.iron,root)
+			arena.cylinder(Vector3(0,0.84,0),0.38,0.08,m.brass,root)
+			match kind:
+				"mask":
+					_death_mask(root)
+					height = 2.0
+				"bell":
+					var bell := arena.cylinder(Vector3(0,1.22,0),0.45,0.64,m.brass,root)
+					(bell.mesh as CylinderMesh).top_radius = 0.15
+					arena.ring(Vector3(0,0.91,0),0.43,0.5,m.iron,root)
+					height = 2.0
+				"lever":
+					arena.cylinder(Vector3(0,1.14,0),0.065,0.62,m.brass,root).rotation.x = 0.54
+					arena.sphere(Vector3(0,1.42,0.16),0.125,m.enamel,root)
+				_:
+					arena.ring(Vector3(0,1.22,0),0.26,0.35,m.brass,root).rotation.x = PI/2
+					arena.box(Vector3(0,1.22,0),Vector3(0.57,0.07,0.06),m.iron,false,root)
+	var title := arena.inscription("",Vector3(0,height,0),Color.WHITE,22,root)
+	return {"root":root,"title":title,"marker":marker}
+
+
+# Worn funerary plaster, cracked lips and recessed black eye cups.
+func _death_mask(parent: Node3D) -> void:
+	var m := arena.mats
+	var plaster: StandardMaterial3D = m.enamel.duplicate()
+	plaster.uv1_scale = Vector3.ONE*1.52
+	var socket := arena.material(Color("090505"),0.84)
+	arena.cylinder(Vector3(0,1.0,0),0.095,0.32,m.iron,parent)
+	arena.sphere(Vector3(0,1.38,0),0.32,plaster,parent).scale = Vector3(0.96,1.03,0.53)
+	arena.sphere(Vector3(0,1.18,0.04),0.24,plaster,parent).scale = Vector3(0.85,1.04,0.5)
+	arena.sphere(Vector3(0,1.32,0.17),0.067,plaster,parent).scale = Vector3(0.72,1.94,1.1)
+	for side: int in [-1,1]:
+		var brow := arena.sphere(Vector3(side*0.126,1.46,0.147),0.11,plaster,parent)
+		brow.scale = Vector3(1.17,0.37,0.36)
+		brow.rotation.z = -side*0.15
+		var cup := arena.sphere(Vector3(side*0.125,1.38,0.15),0.087,socket,parent)
+		cup.scale = Vector3(1.1,0.68,0.32)
+		cup.rotation.y = side*0.25
+		arena.sphere(Vector3(side*0.032,1.228,0.201),0.018,socket,parent)
+		var rivet := arena.sphere(Vector3(side*0.267,1.4,0.088),0.034,m.brass,parent)
+		rivet.scale.z = 0.61
+	arena.sphere(Vector3(0,1.12,0.152),0.107,socket,parent).scale = Vector3(1,0.3,0.17)
+	for i in range(-2,3):
+		arena.cylinder(Vector3(i*0.036,1.124,0.168),0.008,0.095-absf(i)*0.012,m.iron,parent).rotation.z = i*0.12
+
+
+func _refresh() -> void:
+	points = rules.stations()
+	var kinds: Array[String] = []
+	for point in points:
+		kinds.append(point.kind)
+	if kinds != last_kinds:
+		for fixture in fixtures:
+			fixture.root.hide()
+			fixture.root.queue_free()
+		fixtures.clear()
+		for kind in kinds:
+			fixtures.append(_build_fixture(kind))
+		last_kinds = kinds
+	for i in range(points.size()):
+		var f := fixtures[i]
+		var point := points[i]
+		f.root.position = point.position
+		f.title.text = point.label
+		f.title.modulate = Color("fc9078") if point.danger else (Color("aed8cc") if point.lit else Color("e6cc98"))
+		f.marker.material_override = arena.mats.red if point.danger else (arena.mats.cyan if point.lit else arena.mats.amber)
+	for i in range(banks.size()):
+		banks[i].material_override = arena.mats.cyan if i < rules.stage else arena.mats.iron
+	var lines := rules.segments()
+	while rails.size() < lines.size():
+		var rail := arena.box(Vector3.ZERO,Vector3.ONE,arena.mats.brass,false,self)
+		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rails.append(rail)
+	for i in range(rails.size()):
+		var rail := rails[i]
+		rail.visible = i < lines.size()
+		if rail.visible:
+			var line := lines[i]
+			var delta: Vector3 = line.b-line.a
+			var height := 0.14
+			if rules.trial_id in ["time","threads","chains","glass"]:
+				height = 0.64
+			elif rules.trial_id == "gauntlet" and rules.stage == 2:
+				height = 1.38
+			rail.position = (line.a+line.b)*0.5+Vector3.UP*height
+			rail.rotation.y = atan2(-delta.z,delta.x)
+			rail.scale = Vector3(maxf(0.02,delta.length()),0.054,0.066)
+			rail.material_override = arena.mats.red if line.danger else arena.mats.cyan
+
+
+func _nearest() -> int:
+	var feet := to_local(game.player.global_position)
+	var distance := REACH
+	var index := -1
+	for i in range(points.size()):
+		var at: Vector3 = points[i].position
+		if feet.distance_to(at) <= distance and game.has_sight(game.player.target_point(),to_global(at+Vector3.UP*0.75)):
+			index = i
+			distance = feet.distance_to(at)
+	return index
+
+
+func prompt() -> String:
+	var index := _nearest()
+	if index < 0:
+		return "TAB   /   Locate the apparatus"
+	return "[ E ]   " + str(points[index].label)
+
+
+func interact() -> void:
+	if not game.director.practice.active or get_tree().paused:
+		return
+	# Timed platforms can move between an input event and the previous physics tick.
+	points = rules.stations()
+	var index := _nearest()
+	if index < 0:
+		game.ui.toast("Move closer to a marked station in clear sight.",1.8)
+		return
+	rules.interact(index)
+	_present(true)
+
+
+func advance(delta: float) -> void:
+	if not game.director.practice.active or get_tree().paused:
+		return
+	var actor: EyesSurvivor = game.player
+	var speed := Vector2(actor.velocity.x,actor.velocity.z).length()
+	rules.step(delta,to_local(actor.global_position),actor.crouching,speed,Input.is_action_pressed("interact"))
+	_present(false)
+
+
+func _present(used: bool) -> void:
+	_refresh()
+	if rules.completed:
+		game.soundscape.play("seal")
+		game.director.settle_annex()
+		return
+	if rules.errors != previous_errors:
+		game.soundscape.play("fail")
+	elif rules.stage > previous_stage:
+		game.soundscape.play("checkpoint")
+	elif used:
+		game.soundscape.play("pickup",0.76,-15)
+	if not rules.feedback.is_empty() and (rules.feedback != previous_feedback or rules.errors != previous_errors):
+		game.ui.toast(rules.feedback,2.0)
+	previous_stage = rules.stage
+	previous_errors = rules.errors
+	previous_feedback = rules.feedback

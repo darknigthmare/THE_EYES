@@ -94,6 +94,61 @@ def generate_effects():
         + .34 * strike(t-.32, 73, 4) + .23 * strike(t-.65, 58, 6))
 
 
+def generate_environment():
+    """Finite gusts, resonating masonry, joint friction and an exertion cycle."""
+    def band(hz, width):
+        # A damped resonator driven by turbulence. Normalize the excitation
+        # so a narrow pipe resonance doesn't swamp the other frequency bands.
+        decay = math.exp(-math.tau * width / RATE)
+        c = decay * math.cos(math.tau * hz / RATE)
+        s = decay * math.sin(math.tau * hz / RATE)
+        gain = math.sqrt(1 - decay**2)
+        x = y = 0.0
+
+        def resonate(noise):
+            nonlocal x, y
+            x, y = x*c - y*s + gain*noise, x*s + y*c
+            return x
+        return resonate
+
+    def pulse(t, start, duration):
+        if not start < t < start + duration:
+            return 0.0
+        return math.sin(math.pi * (t - start) / duration)**2
+
+    stone, cavity, grit = band(51, 5), band(83, 9), band(155, 41)
+    def rumble(t, d, rng):
+        pressure = .68*pulse(t, 0, d) + .58*pulse(t, 1, 2.3) + .52*pulse(t, 4.2, 2.6)
+        noise = rng.uniform(-1, 1)
+        return pressure * (.32*stone(noise) + .21*cavity(noise) + .085*grit(noise))
+    write("rumble", 8.4, rumble)
+
+    pipe, vent, wind = band(188, 21), band(395, 36), band(1450, 675)
+    def duct(t, d, rng):
+        draft = .67*pulse(t, 0, d) + .44*pulse(t, .55, 2.1) + .53*pulse(t, 3.2, 2.4)
+        noise = rng.uniform(-1, 1)
+        return draft * (.23*pipe(noise) + .16*vent(noise) + .19*draft*wind(noise))
+    write("duct", 6.7, duct)
+
+    timber, iron, joint = band(142, 12), band(562, 17), band(1209, 85)
+    def creak(t, d, rng):
+        # The joint sticks and slips more quickly as the load builds up.
+        slip = (14*t + 30*t*t + .035*math.sin(109*t)) % 1
+        pressure = pulse(t, 0, .74) + .8*pulse(t, .72, .46) + .6*pulse(t, 1.24, .12)
+        noise = pressure * rng.uniform(-1, 1) * (.14 + 1.9*math.exp(-8*slip))
+        return (.36*timber(noise) + .22*iron(noise) + .11*joint(noise)) * min(1, (d-t)*30)
+    write("creak", 1.52, creak)
+
+    throat, mouth, air = band(295, 101), band(875, 180), band(2540, 935)
+    def breath(t, d, rng):
+        inhale = pulse(t, 0, .43)
+        exhale = pulse(t, .46, d-.46)
+        noise = rng.uniform(-1, 1)
+        return (.36*exhale*throat(noise) + (.16*exhale + .22*inhale)*mouth(noise)
+                + (.20*inhale + .09*exhale)*air(noise))
+    write("breath", 1.22, breath)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -107,7 +162,8 @@ def main():
     write("blink", .85, lambda t, d, r: (.3*math.sin(math.tau*(240*t-80*t*t))+.1*sine(60,t))*math.sin(math.pi*t/d)**2)
     write("heartbeat", .45, lambda t, d, r: .6*sine(65,t)*math.exp(-t*16)*min(1,t*120))
     generate_effects()
-    print(f"Generated 25 original PCM WAV files in {DEST}")
+    generate_environment()
+    print(f"Generated 29 original PCM WAV files in {DEST}")
 
 
 if __name__ == "__main__":

@@ -65,16 +65,16 @@ func _test_catalogue() -> void:
 	cases += 1
 	var catalogue: Array[Dictionary] = Practice.catalogue()
 	var ids: Array[String] = []
-	_check(catalogue.size() == 9, "catalogue contains all nine current trials")
+	_check(catalogue.size() == 25, "catalogue contains all 25 drills")
 	for item: Dictionary in catalogue:
 		var id: String = str(item.trial_id)
 		ids.append(id)
 		_check(str(item.slot_id) == Rules.slot_for_trial(id), "catalogue bay matches domain " + id)
-		_check(str(item.title) == str(Rules.TRIAL_NAMES[id]), "catalogue keeps existing trial title " + id)
+		_check((not str(item.title).is_empty() if id in Rules.Annex.IDS else str(item.title) == str(Rules.TRIAL_NAMES[id])), "catalogue keeps existing trial title " + id)
 		_check(not str(item.summary).is_empty() and not str(item.controls).is_empty() and not str(item.checkpoints).is_empty(), "catalogue explains purpose, controls and checkpoints " + id)
 		_check(item.instructions is Array and item.instructions.size() >= 3 and item.instructions.size() <= 5, "catalogue gives a bounded readable guide " + id)
 		_check(item.size() == 7, "catalogue contains only public guide fields " + id)
-	_check(ids == ["silent", "echoes", "relay", "vault", "ritual", "clock", "light", "strings", "chimes"], "catalogue order groups the three Observances")
+	_check(ids == Practice.TRIAL_IDS and ids.slice(0,9) == ["silent", "echoes", "relay", "vault", "ritual", "clock", "light", "strings", "chimes"], "catalogue order groups the three Observances")
 	catalogue[0].title = "Changed"
 	catalogue[0].instructions.clear()
 	_check(str(Practice.entry("silent").title) == "Silent Countdown" and Practice.entry("silent").instructions.size() >= 3, "catalogue values cannot be mutated through a previous response")
@@ -129,7 +129,7 @@ func _test_elapsed_bounds() -> void:
 
 func _test_single_bay() -> void:
 	cases += 1
-	for id: String in Practice.TRIAL_IDS:
+	for id: String in Practice.OBSERVATORY_IDS:
 		var director: Director = _practice(id)
 		var slot: String = Rules.slot_for_trial(id)
 		_check(director.phase == "practice" and director.is_practice() and director.is_live(), "workshop starts immediately live " + id)
@@ -199,7 +199,7 @@ func _test_puzzle_parity() -> void:
 		var match_director: Director = Director.new()
 		match_director.configure("survivor", "standard", seed_value, 1, "third")
 		var expected: Rules = match_director.trial_set
-		for id: String in Practice.TRIAL_IDS:
+		for id: String in Practice.OBSERVATORY_IDS:
 			var practice: Director = _practice(id, seed_value)
 			var actual: Rules = practice.trial_set
 			_check(practice.echo_sequence == match_director.echo_sequence, "practice preserves Echoes RNG stream " + id)
@@ -211,7 +211,7 @@ func _test_puzzle_parity() -> void:
 
 func _test_all_nine_completions() -> void:
 	cases += 1
-	for id: String in Practice.TRIAL_IDS:
+	for id: String in Practice.OBSERVATORY_IDS:
 		var director: Director = _practice(id)
 		var events: Array[Dictionary] = _events(director)
 		director.step(1.25)

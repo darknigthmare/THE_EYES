@@ -7,6 +7,7 @@ signal event_raised(kind: String, payload: Dictionary)
 signal trial_completed(slot: String, trial_id: String)
 
 const ThirdRules = preload("res://scripts/third_trials.gd")
+const Annex = preload("res://scripts/annex_trials.gd")
 const RELIC_NAMES: Array[String] = ["Orb", "Spire", "Cube", "Ring", "Crown", "Diamond"]
 const TRIAL_NAMES: Dictionary = {
 	"silent": "Silent Countdown", "vault": "The Memory Vault",
@@ -64,6 +65,8 @@ func configure_practice(trial_id: String, p_seed: int) -> bool:
 
 
 static func slot_for_trial(trial_id: String) -> String:
+	if trial_id in Annex.IDS:
+		return "annex"
 	for slot: String in SLOT_VARIANTS:
 		if SLOT_VARIANTS[slot].has(trial_id):
 			return slot

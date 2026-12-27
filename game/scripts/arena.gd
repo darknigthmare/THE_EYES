@@ -1,6 +1,6 @@
 class_name EyesArena
 extends Node3D
-## Original, reproducible greybox art. All playable geometry has real collision.
+## Physical observatory and its shared inspection-hall materials.
 
 const SOCKETS: Array[Vector3] = [Vector3(0,8,-21),Vector3(23,8,0),Vector3(0,8,21),Vector3(-23,8,0)]
 const STATIONS: Dictionary = {"silent":Vector3(-17,0,-13),"echoes":Vector3(17,0,-13),"relay":Vector3(0,0,14)}
@@ -14,8 +14,6 @@ const SHAFT_SHADER := preload("res://assets/materials/moonshaft.gdshader")
 
 var mats: Dictionary = {}
 var eyes: Array[Node3D] = []
-var iris_materials: Array[StandardMaterial3D] = []
-var iris_pulse: Tween
 var stations: Dictionary = {}
 var motes: Array[Node3D] = []
 var trap_meshes: Array[MeshInstance3D] = []
@@ -50,6 +48,7 @@ func _ready() -> void:
 	_build_traps()
 	_build_motes()
 	_build_exit()
+	preload("res://scripts/service_works.gd").build(self,self,Vector2(26.0,23.0))
 	set_socket(0)
 
 func _materials() -> void:
@@ -71,10 +70,42 @@ func _materials() -> void:
 		mats.sclera.backlight = Color("703b29")
 	mats.brass = material(Color("ad8c53"),0.28,0.65)
 	mats.black = material(Color("090e13"),0.15)
-	mats.cyan = material(Color("6bd9c5"),0.28,0.2,1.5)
-	mats.amber = material(Color("e0ac5a"),0.35,0.2,1.2)
-	mats.red = material(Color("ed7869"),0.45,0.1,1.0)
-	mats.violet = material(Color("ad99cf"),0.4,0.2,1.2)
+	mats.cyan = material(Color("86bbae"),0.38,0.2,0.58)
+	mats.amber = material(Color("d28b44"),0.35,0.2,0.58)
+	mats.red = material(Color("c24d37"),0.45,0.1,0.78)
+	mats.violet = material(Color("ad97bc"),0.4,0.2,0.58)
+	mats.iron = material(Color("6c6260"),0.89,0.94)
+	mats.enamel = material(Color("b2a693"),0.92,0.06)
+	for m: StandardMaterial3D in [mats.stone,mats.floor,mats.dark,mats.enamel]:
+		_weather(m,false)
+	for m: StandardMaterial3D in [mats.iron,mats.brass]:
+		_weather(m,true)
+	mats.sclera.roughness = 0.21
+	mats.sclera.clearcoat_enabled = true
+	mats.sclera.clearcoat = 0.54
+	mats.sclera.clearcoat_roughness = 0.23
+
+
+func _weather(m: StandardMaterial3D, metal: bool) -> void:
+	# Two shared, seamless sets. World coordinates keep adjoining panels continuous.
+	var orm := preload("res://assets/materials/oxide_orm.png") if metal else preload("res://assets/materials/concrete_orm.png")
+	m.albedo_texture = preload("res://assets/materials/oxide_base.png") if metal else preload("res://assets/materials/concrete_base.png")
+	m.normal_texture = preload("res://assets/materials/oxide_normal.png") if metal else preload("res://assets/materials/concrete_normal.png")
+	m.normal_enabled = true
+	m.normal_scale = 0.48 if metal else 0.39
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE*(0.38 if metal else 0.215)
+	m.ao_enabled = true
+	m.ao_texture = orm
+	m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	m.ao_light_affect = 0.34
+	m.roughness_texture = orm
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	if metal:
+		m.metallic_texture = orm
+		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+		m.roughness = 1.0
 
 static func material(color: Color, roughness: float = 0.7, metallic: float = 0.0, emission: float = 0.0) -> StandardMaterial3D:
 	var m = StandardMaterial3D.new()
@@ -98,30 +129,36 @@ func _environment() -> void:
 	env.sky = Sky.new()
 	env.sky.sky_material = atmosphere
 	env.background_mode = Environment.BG_SKY
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		env.ssao_enabled = true
+		env.ssao_radius = 1.15
+		env.ssao_intensity = 1.7
+		env.ssr_enabled = true
+		env.ssr_max_steps = 32
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("8bafbd")
-	env.ambient_light_energy = 0.58
+	env.ambient_light_color = Color("82928f")
+	env.ambient_light_energy = 0.42
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
-	env.fog_light_color = Color("15252d")
+	env.fog_light_color = Color("253231")
 	env.fog_light_energy = 0.5
-	env.fog_density = 0.008
+	env.fog_density = 0.016
 	env.fog_sun_scatter = 0.18
 	env.fog_sky_affect = 0.32
 	world.environment = env
 	add_child(world)
 	var moon = DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-55,-28,0)
-	moon.light_color = Color("96b4cb")
-	moon.light_energy = 0.85
+	moon.light_color = Color("9fb3bb")
+	moon.light_energy = 0.55
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 65.0
 	add_child(moon)
 	_moonshafts(moon)
 	for p in [Vector3(-17,4,-13),Vector3(17,4,-13),Vector3(0,4,14)]:
-		light(p,Color("60c8b8"),3.4,13)
-	light(Vector3(0,7,0),Color("bd7b46"),2.4,24)
+		light(p,Color("8caa99"),2.4,12)
+	light(Vector3(0,7,0),Color("ce8351"),1.8,19)
 
 func _moonshafts(moon: DirectionalLight3D) -> void:
 	var volume := BoxMesh.new()
@@ -291,6 +328,8 @@ func _architecture() -> void:
 	for z in [-2.7,2.7]:
 		box(Vector3(0,3.3,z),Vector3(3.4,4.8,0.07),mats.brass)
 	observance_mark = inscription("THE FIRST\nOBSERVANCE",Vector3(0,4.5,2.78),Color("dfd0ae"),38)
+	observance_mark.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	observance_mark.pixel_size = 0.01
 	# Four high partitions; side openings maintain one connected circulation ring.
 	for x in [-9,9]:
 		for z in [-6.5,6.5]:
@@ -366,7 +405,7 @@ func _build_eyes() -> void:
 		rays.append(Transform3D(Basis.from_euler(Vector3(0,0,angle-PI/2)), pos))
 	var iris_rays := _box_batch(Vector3(0.035,0.45,0.05), rays)
 	for i in range(4):
-		var eye = Node3D.new()
+		var eye := preload("res://scripts/eye_anatomy.gd").new()
 		eye.position = SOCKETS[i]
 		add_child(eye)
 		eye.look_at(Vector3(0,1.5,0))
@@ -374,19 +413,8 @@ func _build_eyes() -> void:
 		base.rotation_degrees.x = 90
 		var outer = ring(Vector3(0,0,0.9),3.25,3.35,mats.brass,eye)
 		outer.rotation_degrees.x = 90
-		var globe = sphere(Vector3.ZERO,2.5,mats.sclera,eye)
-		globe.scale = Vector3(1,0.85,0.55)
-		var im = material(Color("b78d4c"),0.3,0.35,0.4)
-		iris_materials.append(im)
-		var iris = sphere(Vector3(0,0,-1.21),1.35,im,eye)
-		iris.scale = Vector3(1,1,0.21)
-		var pupil = sphere(Vector3(0,0,-1.52),0.66,mats.black,eye)
-		pupil.scale = Vector3(0.46,1.68,0.13)
+		eye.build(self,i)
 		_place_batch(eye, "IrisRays", Vector3.ZERO, iris_rays, mats.brass)
-		var lid = ring(Vector3(0,0,-0.9),2.05,2.25,mats.dark,eye)
-		lid.rotation_degrees.x = 90
-		lid.scale = Vector3(1,1,0.82)
-		light(Vector3(0,0,-2),Color("e6b270"),1.6,14,eye)
 		eyes.append(eye)
 		inscription("%02d" % (i+1),SOCKETS[i]+Vector3(0,-3.8,0),Color("b5a68a"),30)
 
@@ -396,7 +424,7 @@ func _build_traps() -> void:
 		var turn := Basis(Vector3.UP, -TAU*i/12.0)
 		ticks.append(Transform3D(turn,turn * Vector3.FORWARD*(TRAP_RADIUS-0.1)))
 	for p in TRAP_POSITIONS:
-		var tm = material(Color("4b4442"),0.55,0.4,0.0)
+		var tm = mats.iron.duplicate()
 		trap_materials.append(tm)
 		var mesh = cylinder(p+Vector3(0,0.06,0),1.65,0.1,tm)
 		trap_meshes.append(mesh)
@@ -453,19 +481,12 @@ func configure_trials(mapping: Dictionary, names: Dictionary) -> void:
 		receiver.material_override = mats.brass
 
 func set_socket(index: int) -> void:
-	if iris_pulse != null:
-		iris_pulse.kill()
 	for i in range(eyes.size()):
-		iris_materials[i].emission_energy_multiplier = 2.8 if i == index else 0.1
-		iris_materials[i].albedo_color = Color("edb864") if i == index else Color("6c695d")
+		eyes[i].select_socket(i == index,reduced_motion)
 
 func pulse_iris(index: int) -> void:
-	if reduced_motion:
-		return
-	var iris := iris_materials[index]
-	iris_pulse = create_tween().set_trans(Tween.TRANS_SINE)
-	iris_pulse.tween_property(iris,"emission_energy_multiplier",4.1,0.18)
-	iris_pulse.tween_property(iris,"emission_energy_multiplier",2.8,0.45)
+	if not reduced_motion:
+		eyes[index].contraction = 1.0
 
 func open_exit(opened: bool) -> void:
 	for strip in door_trim:
@@ -542,6 +563,9 @@ func spray(at: Vector3, tint: Color, radius: float = 0.25) -> void:
 	sparks.emitting = true
 
 func _process(delta: float) -> void:
+	for eye in eyes:
+		if eye.visible:
+			eye.animate(delta,reduced_motion)
 	if reduced_motion:
 		return
 	elapsed += delta

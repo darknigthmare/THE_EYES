@@ -76,6 +76,8 @@ var map_positions: Array[Vector3] = []
 var map_route := PackedVector2Array()
 var map_actor: Vector3 = Vector3.ZERO
 var map_eye: int = 0
+var map_annex := false
+var map_stations: Array = []
 var is_eye_mode: bool = false
 var squad_enabled: bool = false
 var squad_panel: Panel
@@ -234,7 +236,7 @@ func _build_menu() -> void:
 	label(menu,"THE TRIAL WORKSHOP",Vector2(68,300),Vector2(650,37),19,GOLD,mono_font)
 	var description = label(menu,"It cannot follow you.\nIt only needs to see you.",Vector2(68,359),Vector2(610,84),29,PAPER,title_font)
 	description.add_theme_constant_override("line_spacing",8)
-	label(menu,"Nine trials. Three seals. Survive together.",Vector2(68,451),Vector2(620,32),17,MUTED)
+	label(menu,"Three seals. One way out. Stay together.",Vector2(68,451),Vector2(620,32),17,MUTED)
 	button(menu,"PLAY SOLO AS A SURVIVOR     →",Vector2(68,488),Vector2(570,50)).pressed.connect(_start.bind("survivor"))
 	button(menu,"LEAD A LOCAL SQUAD  ·  YOU + 4 AI    →",Vector2(68,550),Vector2(570,54),true).pressed.connect(_start.bind("squad"))
 	button(menu,"TAKE THE EYE'S SEAT       →",Vector2(68,616),Vector2(570,50)).pressed.connect(_start.bind("eye"))
@@ -257,7 +259,7 @@ func _build_menu() -> void:
 	label(menu,"PLAYABLE GODOT PROTOTYPE  /  0.5.0  /  ENGLISH",Vector2(68,853),Vector2(760,25),11,MUTED,mono_font)
 	var workshop = panel(menu,Vector2(875,295),Vector2(502,207),Color(0.03,0.07,0.09,0.92),Color("658675"))
 	label(workshop,"FIRST TIME IN THE CHAMBER?",Vector2(24,18),Vector2(454,24),12,MINT,mono_font)
-	var workshop_copy = label(workshop,"Learn all nine trials at your own pace.\nNo Eye. No countdown. A local notebook.",Vector2(24,58),Vector2(454,58),18,PAPER)
+	var workshop_copy = label(workshop,"Practise all 25 trials at your own pace.\nNo Eye. No countdown. A local notebook.",Vector2(24,58),Vector2(454,58),18,PAPER)
 	workshop_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button(workshop,"ENTER THE TRIAL WORKSHOP   →",Vector2(24,137),Vector2(454,46),true).pressed.connect(func(): practice_catalog_requested.emit())
 	var contract_panel = panel(menu,Vector2(875,538),Vector2(502,282),Color(0.03,0.07,0.09,0.92),Color("54635c"))
@@ -728,7 +730,7 @@ func _build_help() -> void:
 	columns.add_theme_constant_override("separation",56)
 	body.add_child(columns)
 	var left = "THE TRIAL WORKSHOP
-Choose any of the nine trials from the main menu. Practise its real interactions with no Eye and no countdown. Only that trial is active; complete it to finish the exercise. H hides or restores the right-hand guide; a small H reminder stays visible while it is hidden. Each new exercise opens the guide again. ESC offers a same-seed restart or another trial. Your local notebook records completions and keeps best times separately for each survivor role. Workshop exercises do not count as match victories.
+Choose one of 25 trials from the workshop. Nine take place in the observatory. Turn the page for 16 solo drills in the inspection hall. Practise its real interactions with no Eye and no countdown. Only that trial is active; complete it to finish the exercise. H hides or restores the right-hand guide; a small H reminder stays visible while it is hidden. Each new exercise opens the guide again. ESC offers a same-seed restart or another trial. Your local notebook records completions and keeps best times separately for each survivor role. Workshop exercises do not count as match victories.
 
 THREE ACTIVE TRIALS PER MATCH
 First keeps the original trials. Second and Third each replace all three. Seeded Mix selects one of three in each bay: 27 combinations. Seeds reproduce selection and puzzles within this version.
@@ -892,6 +894,8 @@ func show_practice_game(snapshot: Dictionary) -> void:
 	phase_label.text = "ONE TRIAL / NO EYE / YOUR OWN PACE"
 	timer_label.text = "NO TIME LIMIT"
 	practice_view.show_drill(snapshot)
+	if snapshot.get("slot_id","") == "annex":
+		controls_label.text = "WASD / ZQSD  Move    SHIFT  Sprint    CTRL  Crouch    SPACE  Jump    E  Use    TAB  Map    H  Guide    F1  Manual    ESC  Pause"
 
 func update_practice(snapshot: Dictionary) -> void:
 	if practice_enabled:
@@ -963,6 +967,8 @@ func update_hud(info: Dictionary) -> void:
 	if is_eye_mode and not settings.reduced_motion:
 		blink = smoothstep(0.55,0.82,info.get("socket_warning",0.0))
 	overlay_material.set_shader_parameter("blink",blink)
+	map_annex = info.get("annex",false)
+	map_stations = info.get("stations",[])
 	map_actor = info.position
 	map_positions = info.bots
 	map_eye = info.socket
@@ -977,6 +983,16 @@ func _draw_map() -> void:
 		minimap.draw_string(mono_font,Vector2(204,29),"SURVIVOR",HORIZONTAL_ALIGNMENT_LEFT,-1,10,PAPER)
 		minimap.draw_rect(Rect2(269,20,10,10),GOLD,false,2)
 		minimap.draw_string(mono_font,Vector2(286,29),"TRIAL",HORIZONTAL_ALIGNMENT_LEFT,-1,10,PAPER)
+	if map_annex:
+		var centre := Vector2(172,182)
+		minimap.draw_rect(Rect2(73,47,198,270),Color("526568"),false,1)
+		for point in map_stations:
+			var station: Vector3 = point.position
+			var at := centre + Vector2(station.x,station.z)*9
+			minimap.draw_rect(Rect2(at-Vector2(4,4),Vector2(8,8)),ROSE if point.danger else GOLD,point.lit,2)
+		minimap.draw_circle(centre+Vector2(map_actor.x,map_actor.z)*9,5,PAPER)
+		minimap.draw_string(mono_font,Vector2(20,336),"NORTH ↑    □ STATION    ● YOU    TAB  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,11,MUTED)
+		return
 	var origin = Vector2(172,191)
 	var sc = 5.2
 	minimap.draw_rect(Rect2(origin+Vector2(-27,-24)*sc,Vector2(54,48)*sc),Color("40545b"),false,1)

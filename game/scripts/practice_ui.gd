@@ -14,6 +14,9 @@ var catalog_intro: Label
 var catalog_warning_panel: Control
 var catalog_warning_message: Label
 var catalog_cards: Dictionary = {}
+var page_label: Label
+var page := 0
+const PAGE_SIZE := 9
 var catalog_title: Label
 var catalog_summary: Label
 var catalog_instructions: Label
@@ -66,7 +69,7 @@ func _build_catalog() -> void:
 	catalog_panel.name = "TrialWorkshopCatalog"
 	host.label(catalog_panel,"THE TRIAL WORKSHOP",Vector2(62,38),Vector2(1190,65),46,host.PAPER,host.title_font)
 	catalog_intro = _paragraph(catalog_panel,"One trial at a time. Learn its real controls with no Eye and no countdown.",Vector2(66,111),Vector2(1190,36),18,host.MUTED)
-	notebook_label = host.label(catalog_panel,"LOCAL NOTEBOOK  /  0 OF 9 TRIALS COMPLETED",Vector2(68,157),Vector2(870,24),12,host.GOLD,host.mono_font)
+	notebook_label = host.label(catalog_panel,"",Vector2(68,157),Vector2(870,24),12,host.GOLD,host.mono_font)
 	catalog_warning_panel = host.panel(catalog_panel,Vector2(66,105),Vector2(1308,77),Color("33251f"),host.ROSE)
 	catalog_warning_panel.name = "NotebookCatalogWarning"
 	host.label(catalog_warning_panel,"SESSION ONLY / NOTEBOOK NOT SAVED",Vector2(16,7),Vector2(1276,22),12,host.ROSE,host.mono_font)
@@ -110,7 +113,19 @@ func _build_catalog() -> void:
 	start_button.pressed.connect(_start_selected)
 	host.button(catalog_panel,"MAIN MENU",Vector2(66,832),Vector2(210,42)).pressed.connect(func(): host.menu_requested.emit())
 	host.button(catalog_panel,"F1  FIELD MANUAL",Vector2(297,832),Vector2(255,42)).pressed.connect(func(): host.guide_requested.emit())
-	host.label(catalog_panel,"Workshop completions stay in this local notebook, separate from matches.",Vector2(584,842),Vector2(790,25),12,host.MUTED)
+	host.button(catalog_panel,"← PREVIOUS",Vector2(650,832),Vector2(160,42)).pressed.connect(_turn_page.bind(-1))
+	page_label = host.label(catalog_panel,"",Vector2(818,842),Vector2(380,25),13,host.GOLD,host.mono_font)
+	page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	host.button(catalog_panel,"NEXT →",Vector2(1206,832),Vector2(168,42)).pressed.connect(_turn_page.bind(1))
+
+
+func _turn_page(direction: int) -> void:
+	if catalogue.is_empty():
+		return
+	var pages := ceili(float(catalogue.size()) / PAGE_SIZE)
+	var index := posmod(page+direction,pages) * PAGE_SIZE
+	_select_trial(catalogue[index].trial_id)
+	catalog_cards[selected_trial].button.grab_focus()
 
 
 func _build_cards() -> void:
@@ -122,7 +137,8 @@ func _build_cards() -> void:
 		var id: String = str(item.get("trial_id",""))
 		if id.is_empty():
 			continue
-		var at := Vector2(66+(index%3)*299,194+(index/3)*176)
+		var slot := index % PAGE_SIZE
+		var at := Vector2(66+(slot%3)*299,194+(slot/3)*176)
 		var card: Button = host.button(catalog_panel,"",at,Vector2(280,160))
 		card.name = "PracticeCard_"+id
 		var title: Label = _paragraph(card,str(item.get("title",id)),Vector2(17,13),Vector2(246,51),20,host.PAPER)
@@ -130,7 +146,7 @@ func _build_cards() -> void:
 		_paragraph(card,str(item.get("summary","")),Vector2(17,69),Vector2(246,51),13,host.MUTED)
 		var state: Label = host.label(card,"NOT YET COMPLETED",Vector2(17,132),Vector2(246,19),10,host.MUTED,host.mono_font)
 		card.pressed.connect(_select_trial.bind(id))
-		catalog_cards[id] = {"button":card,"state":state}
+		catalog_cards[id] = {"button":card,"state":state,"page":index / PAGE_SIZE}
 
 
 func _build_drill() -> void:
@@ -262,6 +278,8 @@ func _item(id: String) -> Dictionary:
 
 func _select_trial(id: String) -> void:
 	selected_trial = id
+	page = catalog_cards[id].page if catalog_cards.has(id) else 0
+	page_label.text = "%s   /   %d OF %d" % ["OBSERVATORY" if page == 0 else "INSPECTION HALL",page+1,ceili(float(catalogue.size())/PAGE_SIZE)]
 	var item: Dictionary = _item(id)
 	catalog_title.text = str(item.get("title","CHOOSE A TRIAL"))
 	catalog_summary.text = str(item.get("summary",""))
@@ -274,6 +292,7 @@ func _select_trial(id: String) -> void:
 	catalog_controls.text = str(item.get("controls",""))
 	start_button.disabled = item.is_empty()
 	for key in catalog_cards:
+		catalog_cards[key].button.visible = catalog_cards[key].page == page
 		var chosen: bool = key == id
 		catalog_cards[key].button.add_theme_stylebox_override("normal",host.style(Color("254139") if chosen else Color("14272d"),host.MINT if chosen else Color("405357"),2 if chosen else 1))
 	_refresh_record()
@@ -314,7 +333,9 @@ func show_drill(snapshot: Dictionary) -> void:
 
 
 func update_drill(snapshot: Dictionary) -> void:
-	current_snapshot = snapshot.duplicate(true)
+	# Live HUD updates only need the drill state. The bounded notebook is read at completion.
+	current_snapshot = snapshot.duplicate()
+	current_snapshot.erase("records")
 	selected_trial = str(snapshot.get("trial_id",selected_trial))
 	var amount: float = clampf(float(snapshot.get("progress",0.0)),0.0,1.0)
 	trial_title.text = str(snapshot.get("title",_item(selected_trial).get("title",selected_trial)))

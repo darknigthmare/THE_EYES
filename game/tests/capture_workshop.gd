@@ -76,4 +76,5 @@ func _run() -> void:
 	print("THE_EYES_VISUAL_FIXTURE view=%s contract=practice physics_frozen=true; staged inspection, not playthrough" % view)
 	scene.qa_capture = capture_path
 	scene.qa_done = false
-	scene.qa_age = 0.0
+	# The stage is already frozen. Allow six rendered frames for layout.
+	scene.qa_age = 2.4

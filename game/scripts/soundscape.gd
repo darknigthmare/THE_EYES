@@ -5,24 +5,55 @@ extends Node
 const CUES = [
 	"step","warning","seal","fail","echo","pickup","blink","heartbeat",
 	"tension","trap","retract","mark","shadow","checkpoint","deposit","drop",
-	"cut","exit","sight","hidden","hurt","recover","victory","defeat"
+	"cut","exit","sight","hidden","hurt","recover","victory","defeat",
+	"rumble","duct","creak","breath"
 ]
 const VOICES = {"echo":4, "pickup":2, "step":2, "warning":2, "seal":3, "deposit":2}
 const COOLDOWN_MS = {"step":75, "pickup":80, "hurt":120, "fail":120, "warning":100}
+const FOREGROUND = ["warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
+const ROOM_SOUNDS = {
+	"rumble": {"interval":Vector2(12,21), "gain":-18.0},
+	"duct": {"interval":Vector2(9,16), "gain":-19.0},
+	"creak": {"interval":Vector2(8,19), "gain":-16.0}
+}
+const FIRST_SOUND = {"rumble":1.3, "duct":3.8, "creak":8.4}
+# Sources sit just in front of the grilles and pipe joints in service_works.gd.
+const VENTS = [Vector3(-9,3.2,22.5), Vector3(9,3.2,-22.5), Vector3(-9,3.2,-22.5), Vector3(9,3.2,22.5)]
+const HALL_CENTER := Vector3(96,0,0)
+const HALL_VENTS = [Vector3(-10.6,5.4,8.82), Vector3(10.6,5.4,-8.82), Vector3(-10.6,5.4,-8.82), Vector3(10.6,5.4,8.82)]
+const PROBE_BUDGET := 5
 
 var enabled: bool = true
 var ambience: AudioStreamPlayer
 var sounds: Dictionary = {}
 var _voices: Dictionary = {}
 var _last_played: Dictionary = {}
+var _room_bus: StringName
+var _blocked_bus: StringName
+var _reverb: AudioEffectReverb
+var _hall := false
+var _spatial: Array[AudioStreamPlayer3D] = []
+var _probe_left := 0.0
+var _probe_index := 0
+var _room_timers := FIRST_SOUND.duplicate()
+var _rng := RandomNumberGenerator.new()
+var _bed_levels: Dictionary = {}
+var _duck_db := 0.0
+var _duck_left := 0.0
+var _effort := 0.0
+var _breath_left := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	set_physics_process(false)
 	if DisplayServer.get_name() == "headless":
 		return
 	_load_palette()
 
 func _load_palette() -> void:
+	if not sounds.is_empty():
+		return
+	_create_room_buses()
 	for key in CUES:
 		sounds[key] = load("res://assets/audio/"+key+".wav")
 	ambience = AudioStreamPlayer.new()
@@ -30,14 +61,121 @@ func _load_palette() -> void:
 	if ambience.stream is AudioStreamWAV:
 		ambience.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		ambience.stream.loop_end = 44100*12
-	ambience.volume_db = -22
+	ambience.volume_db = -31
+	ambience.bus = _room_bus
+	_bed_levels[ambience] = ambience.volume_db
 	add_child(ambience)
+	set_physics_process(enabled)
 	# The main scene reads the player's settings and --mute later in _ready.
 	_start_ambience.call_deferred()
 
 func _start_ambience() -> void:
 	if enabled and is_instance_valid(ambience) and ambience.stream != null and not ambience.playing:
 		ambience.play()
+
+func _create_room_buses() -> void:
+	# Only sounds in this chamber enter its reverb. Keep puzzle tones dry.
+	_room_bus = "EyesRoom_%d" % get_instance_id()
+	_blocked_bus = "EyesBlocked_%d" % get_instance_id()
+	var room := AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(room,_room_bus)
+	_reverb = AudioEffectReverb.new()
+	_reverb.predelay_feedback = 0.12
+	_reverb.damping = 0.63
+	_reverb.wet = 0.17
+	set_hall(_hall)
+	AudioServer.add_bus_effect(room,_reverb)
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(room+1,_blocked_bus)
+	AudioServer.set_bus_send(room+1,_room_bus)
+	AudioServer.set_bus_volume_db(room+1,-4.0)
+	var low_pass := AudioEffectLowPassFilter.new()
+	low_pass.cutoff_hz = 2200
+	AudioServer.add_bus_effect(room+1,low_pass)
+	_mute_room(not enabled or get_tree().paused)
+
+func _mute_room(muted: bool) -> void:
+	var index := AudioServer.get_bus_index(_room_bus)
+	if index > 0:
+		AudioServer.set_bus_mute(index,muted)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_UNPAUSED:
+		_mute_room(not enabled or what == NOTIFICATION_PAUSED)
+
+func set_hall(active: bool) -> void:
+	if active != _hall:
+		_hall = active
+		for key in ROOM_SOUNDS:
+			for voice in _voices.get(key + "_world",[]):
+				voice.stop()
+		_room_timers = FIRST_SOUND.duplicate()
+	if _reverb != null:
+		_reverb.room_size = 0.56 if active else 0.78
+		_reverb.predelay_msec = 18.0 if active else 36.0
+
+func set_exertion(fraction: float) -> void:
+	if not enabled or sounds.is_empty():
+		return
+	var effort := clampf(fraction,0.0,1.0)
+	if effort == 0.0 and _effort > 0.0:
+		for voice in _voices.get("breath",[]):
+			voice.stop()
+		_breath_left = 0.0
+	_effort = effort
+
+func _physics_process(delta: float) -> void:
+	_duck_left = maxf(0.0,_duck_left-delta)
+	var target := -12.0 if _duck_left > 0 else 0.0
+	if _duck_db != target:
+		_duck_db = move_toward(_duck_db,target,delta*(240.0 if target < 0 else 15.0))
+		for bed in _bed_levels:
+			bed.volume_db = _bed_levels[bed] + _duck_db
+
+	# These timers use simulation time and an independent RNG. Ambience never
+	# advances a trial seed, consumes AI noise or keeps playing through pause.
+	for key in ROOM_SOUNDS:
+		_room_timers[key] -= delta
+		if _room_timers[key] <= 0.0:
+			var interval: Vector2 = ROOM_SOUNDS[key].interval
+			_room_timers[key] = _rng.randf_range(interval.x,interval.y)
+			var vents := HALL_VENTS if _hall else VENTS
+			var source: Vector3 = vents[_rng.randi_range(0,vents.size()-1)]
+			if _hall:
+				source += HALL_CENTER
+			play_at(key,source,_rng.randf_range(0.88,1.09),ROOM_SOUNDS[key].gain)
+
+	_breath_left = maxf(0.0,_breath_left-delta)
+	if _effort > 0.17 and _breath_left == 0.0:
+		play("breath",lerpf(0.91,1.19,_effort),lerpf(-28.0,-14.0,_effort))
+		_breath_left = lerpf(2.6,1.1,_effort)
+
+	_probe_left -= delta
+	if _probe_left <= 0.0 and not _spatial.is_empty():
+		_probe_left = 0.125
+		_probe_sources()
+
+func _probe_sources() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var space := camera.get_world_3d().direct_space_state
+	var budget := PROBE_BUDGET
+	for i in range(_spatial.size()):
+		var source := _spatial[_probe_index]
+		_probe_index = (_probe_index + 1) % _spatial.size()
+		if not source.playing:
+			continue
+		# Layer 1 is architecture. A small lift avoids counting the floor as
+		# an obstacle for vents, floor traps and low summon anchors.
+		var ray := PhysicsRayQueryParameters3D.create(camera.global_position,source.global_position + Vector3.UP*0.15,1)
+		var bus := _room_bus if space.intersect_ray(ray).is_empty() else _blocked_bus
+		if source.bus != bus:
+			source.bus = bus
+		budget -= 1
+		if budget == 0:
+			break
 
 func play(key: String, pitch: float = 1.0, volume: float = -10.0) -> void:
 	_play(key,Vector3.INF,pitch,volume)
@@ -67,6 +205,7 @@ func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
 			# Linear attenuation across the observatory keeps nearby warnings legible.
 			voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 			voice.max_distance = 65.0
+			_spatial.append(voice)
 		else:
 			voice = AudioStreamPlayer.new()
 		voice.stream = sounds[key]
@@ -75,6 +214,13 @@ func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
 		_voices[channel] = pool
 	if spatial:
 		voice.global_position = point
+	if spatial or key in ["step","cut","checkpoint","deposit","drop","exit"]:
+		voice.bus = _room_bus
+	if key in FOREGROUND:
+		_duck_left = maxf(_duck_left,voice.stream.get_length()/pitch)
+	if key in ROOM_SOUNDS or key == "breath":
+		_bed_levels[voice] = volume
+		volume += _duck_db
 	voice.pitch_scale = pitch
 	voice.volume_db = volume
 	voice.play()
@@ -82,6 +228,8 @@ func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
 
 func set_enabled(value: bool) -> void:
 	enabled = value
+	set_physics_process(enabled and not sounds.is_empty())
+	_mute_room(not enabled or (is_inside_tree() and get_tree().paused))
 	if enabled:
 		_start_ambience.call_deferred()
 	else:
@@ -94,15 +242,33 @@ func clear_effects() -> void:
 		for voice in pool:
 			voice.stop()
 	_last_played.clear()
+	_room_timers = FIRST_SOUND.duplicate()
+	_breath_left = 0.0
+	_effort = 0.0
+	_probe_left = 0.0
+	_duck_left = 0.0
+	_duck_db = 0.0
+	for bed in _bed_levels:
+		bed.volume_db = _bed_levels[bed]
 
 func _exit_tree() -> void:
 	stop_all()
 
 func stop_all() -> void:
+	set_physics_process(false)
 	for child in get_children():
 		if child is AudioStreamPlayer or child is AudioStreamPlayer3D:
 			child.stop()
 			child.stream = null
 	_voices.clear()
 	_last_played.clear()
+	_spatial.clear()
+	_probe_index = 0
+	_reverb = null
+	_bed_levels.clear()
 	sounds.clear()
+	# Resolve by name again, since another scene can change bus indices.
+	for bus in [_blocked_bus,_room_bus]:
+		var index := AudioServer.get_bus_index(bus)
+		if index > 0:
+			AudioServer.remove_bus(index)

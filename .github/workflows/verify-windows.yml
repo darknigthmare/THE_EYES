@@ -1,0 +1,148 @@
+name: Verify the observatory on Windows
+
+'on':
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: python {0}
+    env:
+      PYTHONUTF8: '1'
+      GODOT: Godot_v4.7.2-stable_win64
+      GODOT_SHA512: 83decd58fdf67b9d657958a1ae6bf1929c20785315a81effe245874cdc57acb709bf868e00778a96984338c1b29dafdb453c6847747694621c6ecf5da2259993
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify the official Windows editor before extraction
+        run: |
+          import hashlib, os, subprocess, zipfile
+          from pathlib import Path
+          temp = Path(os.environ["RUNNER_TEMP"])
+          archive = temp / "godot.zip"
+          url = "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/" + os.environ["GODOT"] + ".exe.zip"
+          subprocess.run(["curl.exe", "--fail", "--location", "--retry", "3", url, "--output", str(archive)], check=True)
+          if hashlib.sha512(archive.read_bytes()).hexdigest() != os.environ["GODOT_SHA512"]:
+              raise SystemExit("Godot archive SHA-512 mismatch")
+          with zipfile.ZipFile(archive) as source:
+              source.extractall(temp / "godot")
+
+      - name: Import, verify 37 Windows startups, run presentation and sound tests, and profile simulation
+        run: |
+          import json, os, re, subprocess
+          from pathlib import Path
+          temp = Path(os.environ["RUNNER_TEMP"])
+          exe = temp / "godot" / (os.environ["GODOT"] + "_console.exe")
+          logs = temp / "eyes-windows"
+          logs.mkdir()
+          common = [exe, "--path", "game", "--headless", "--audio-driver", "Dummy"]
+          errors = re.compile(r"(?im)^\s*(?:(?:SCRIPT|SHADER|USER)\s+)?ERROR\s*:|\bParse Error\s*:|\bFailed to load\b")
+
+          def run(name, *args):
+              print("Running", name, flush=True)
+              console = logs / (name + ".log")
+              engine = logs / (name + ".engine.log")
+              with console.open("wb") as stream:
+                  result = subprocess.run([*common, "--log-file", engine, *args], stdout=stream,
+                                          stderr=subprocess.STDOUT, timeout=180)
+              text = "\n".join(p.read_text(encoding="utf-8", errors="replace")
+                               for p in (console, engine) if p.exists())
+              clean = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text)
+              if result.returncode or errors.search(clean):
+                  raise RuntimeError(f"{name} exited with {result.returncode}\n{clean[-3000:]}")
+              return clean.splitlines()
+
+          run("import", "--editor", "--import")
+          trials = ["silent", "echoes", "relay", "vault", "ritual", "clock", "light", "strings", "chimes"]
+          annex = Path("game/scripts/annex_trials.gd").read_text(encoding="utf-8")
+          trials += json.loads(re.search(r"^const IDS\s*=\s*(\[.*?\])", annex, re.M | re.S)[1])
+          if len(trials) != 25 or len(set(trials)) != 25 or not all(re.fullmatch("[a-z_]+", t) for t in trials):
+              raise SystemExit("Expected 25 unique Workshop IDs")
+          scenarios = [(r, c, "") for c in ("first", "second", "third", "mix") for r in ("survivor", "eye", "squad")]
+          scenarios += [("practice", "practice", t) for t in trials]
+          passed = []
+          for role, contract, trial in scenarios:
+              label = f"{contract}-{trial or role}"
+              args = ["--fixed-fps", "60", "--quit-after", "240", "--", "--mute",
+                      f"--qa-view={role}", f"--contract={contract}"]
+              marker = f"THE_EYES_QA_READY role={role} contract={contract} session_mode={role}"
+              if trial:
+                  args.append(f"--trial={trial}")
+                  marker += f" trial_id={trial}"
+              if marker not in run(label, *args):
+                  raise RuntimeError(f"{label} did not confirm {marker}")
+              passed.append(label)
+
+          def script(name, *args):
+              return run(name, "--fixed-fps", "60", "--script", f"res://tests/{name}.gd", *args)
+
+          suites = []
+          for name, title in [("test_presentation", "Presentation"), ("test_soundscape", "Soundscape")]:
+              summary = next((line for line in script(name)
+                              if re.fullmatch(title + r": [1-9]\d* cases, [1-9]\d* assertions, 0 failures", line)), None)
+              if not summary:
+                  raise RuntimeError(f"{name} did not confirm a passing non-empty suite")
+              print(summary)
+              suites.append(summary)
+
+          # The console and --log-file contain the same profile lines.
+          lines = script("profile_chamber", "--disable-vsync", "--max-fps", "0", "--", "120")
+          profiles = [json.loads(line[8:]) for line in dict.fromkeys(lines) if line.startswith("PROFILE ")]
+          expected = {(mode, run) for mode in ("eye", "practice") for run in (1, 2, 3)}
+          if len(profiles) != 6 or {(p["mode"], p["run"]) for p in profiles} != expected or any(
+                  p["frames"] != 120 or p["display"] != "headless" for p in profiles):
+              raise RuntimeError("Incomplete simulation profile")
+          report = {"commit": os.environ["GITHUB_SHA"], "engine": os.environ["GODOT"],
+                    "archive_sha512": os.environ["GODOT_SHA512"], "mode": "Windows headless from source",
+                    "startups": passed, "suites": suites, "simulation_profiles": profiles}
+          (logs / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
+              print(f"Passed {len(passed)} Windows headless startups from source and both suites. "
+                    "Six simulation profiles are included. These timings exclude graphics.", file=file)
+
+      - name: Attempt native Windows captures with ANGLE when a display is available
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          import os, subprocess
+          from pathlib import Path
+          temp = Path(os.environ["RUNNER_TEMP"])
+          exe = temp / "godot" / (os.environ["GODOT"] + "_console.exe")
+          output = temp / "eyes-windows" / "angle"
+          output.mkdir()
+          log = output / "capture.log"
+          with log.open("wb") as stream:
+              subprocess.run([exe, "--path", "game", "--rendering-method", "gl_compatibility",
+                              "--rendering-driver", "opengl3_angle", "--audio-driver", "Dummy",
+                              "--fixed-fps", "60", "--script", "res://tests/capture_observatory.gd",
+                              "--", output.as_posix()], stdout=stream, stderr=subprocess.STDOUT,
+                             timeout=220, check=True)
+          text = log.read_text(encoding="utf-8", errors="replace")
+          if "ERROR:" in text or "Failed to load" in text:
+              raise RuntimeError("Rendering diagnostics in capture.log")
+          for view in ["menu", "eye", "arena", "iris", "warning", "active", "escape", "anatomy", "trusses"]:
+              image = output / f"{view}.png"
+              if f"QA_CAPTURE {image.as_posix()} " not in text or not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+                  raise RuntimeError(f"Missing native capture for {view}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
+              print("Nine staged Windows views rendered. Consult capture.log for the actual adapter.", file=file)
+
+      - name: Keep verification traces and any native captures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-verification-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/eyes-windows/
+          if-no-files-found: warn
+          retention-days: 14

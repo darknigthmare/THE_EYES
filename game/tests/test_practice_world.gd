@@ -39,7 +39,7 @@ func _practice_start(trial_id: String, role: String = "Keeper", seed_value: int 
 	await physics_frame
 
 func _test_single_bays() -> void:
-	for trial_id: String in PracticeState.TRIAL_IDS:
+	for trial_id: String in PracticeState.OBSERVATORY_IDS:
 		cases += 1
 		await _practice_start(trial_id)
 		var selection: Dictionary = game.director.trial_set.slot_trials
@@ -47,7 +47,7 @@ func _test_single_bays() -> void:
 		_check(game.session_mode == "practice" and game.contract == "practice" and game.director.phase == "practice","dedicated session and authority: " + trial_id)
 		_check(game.actors.size() == 1 and game.bots.is_empty() and game.squad_world == null,"single real survivor: " + trial_id)
 		_check(game.director.seals.values().count(true) == 0,"inactive bays are not pre-completed: " + trial_id)
-		_check(game.ui.practice_enabled and game.ui.practice_view.catalogue.size() == 9,"direct start supplies workshop UI: " + trial_id)
+		_check(game.ui.practice_enabled and game.ui.practice_view.catalogue.size() == 25,"direct start supplies workshop UI: " + trial_id)
 		for slot: String in selection:
 			if str(selection[slot]).is_empty():
 				_check(game.arena.station_titles[slot].text.contains("INACTIVE BAY"),"inactive station retains visible geometry and label")

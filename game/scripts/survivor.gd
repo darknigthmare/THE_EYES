@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 signal footstep(loudness: float)
 
+const SurvivorRig = preload("res://scripts/survivor_rig.gd")
 const ARCHETYPES: Dictionary = {
 	"Veil":{"name":"Mara Vale","speed":4.4,"sprint":7.0,"noise":0.55,"stamina":100.0,"color":Color("7bcbbd")},
 	"Tinker":{"name":"Nadiya Sayegh","speed":4.2,"sprint":6.6,"noise":0.9,"stamina":100.0,"color":Color("d4ad68")},
@@ -44,8 +45,9 @@ var pitch: float = 0.0
 var step_accumulator: float = 0.0
 var bob_time: float = 0.0
 var params: Dictionary = ARCHETYPES.Veil
-var wardrobe: Node3D
-var arm_pivots: Array[Node3D] = []
+var rig: SurvivorRig
+var marker: MeshInstance3D
+var tag: Label3D
 
 func _ready() -> void:
 	collision_layer = 2
@@ -70,147 +72,30 @@ func _ready() -> void:
 func _visual_body() -> void:
 	body_mesh = Node3D.new()
 	add_child(body_mesh)
-	var torso = MeshInstance3D.new()
-	var capsule = CapsuleMesh.new()
-	capsule.radius = 0.3
-	capsule.height = 1.05
-	torso.mesh = capsule
-	torso.position.y = 1.0
-	torso.material_override = EyesArena.material(Color("29444e"),0.8)
-	body_mesh.add_child(torso)
-	var face = MeshInstance3D.new()
-	var mask_mesh = SphereMesh.new()
-	mask_mesh.radius = 0.23
-	mask_mesh.height = 0.46
-	face.mesh = mask_mesh
-	face.position.y = 1.69
-	face.scale = Vector3(0.84,1.05,0.85)
-	face.material_override = EyesArena.material(Color("c7c0a8"),0.6)
-	body_mesh.add_child(face)
-	for x in [-0.16,0.16]:
-		var leg = MeshInstance3D.new()
-		var leg_mesh = CapsuleMesh.new()
-		leg_mesh.radius = 0.11
-		leg_mesh.height = 0.65
-		leg.mesh = leg_mesh
-		leg.position = Vector3(x,0.33,0)
-		leg.material_override = EyesArena.material(Color("17252e"))
-		body_mesh.add_child(leg)
-	var marker = MeshInstance3D.new()
-	var marker_mesh = TorusMesh.new()
-	marker_mesh.inner_radius = 0.39
-	marker_mesh.outer_radius = 0.44
-	marker_mesh.rings = 24
-	marker_mesh.ring_segments = 6
-	marker.mesh = marker_mesh
-	marker.position.y = 0.045
-	marker.material_override = EyesArena.material(params.color,0.4,0.2,1.2)
+	marker = MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.34
+	ring.outer_radius = 0.36
+	ring.rings = 24
+	ring.ring_segments = 6
+	marker.mesh = ring
+	marker.position.y = 0.025
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body_mesh.add_child(marker)
-	var label = Label3D.new()
-	label.name = "NameTag"
-	label.text = archetype.to_upper()
-	label.font_size = 24
-	label.pixel_size = 0.0025
-	label.outline_size = 4
-	label.position.y = 2.12
-	label.visibility_range_end = 22.0
-	label.visibility_range_end_margin = 3.0
-	label.modulate = params.color
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	body_mesh.add_child(label)
-	_build_wardrobe()
-
-func _wardrobe_box(parent: Node3D, at: Vector3, dimensions: Vector3, material: Material) -> MeshInstance3D:
-	var node = MeshInstance3D.new()
-	var box = BoxMesh.new()
-	box.size = dimensions
-	node.mesh = box
-	node.material_override = material
-	node.position = at
-	parent.add_child(node)
-	return node
-
-func _wardrobe_capsule(parent: Node3D, at: Vector3, radius: float, height: float, material: Material) -> MeshInstance3D:
-	var node = MeshInstance3D.new()
-	var mesh = CapsuleMesh.new()
-	mesh.radius = radius
-	mesh.height = height
-	mesh.radial_segments = 10
-	mesh.rings = 3
-	node.mesh = mesh
-	node.material_override = material
-	node.position = at
-	parent.add_child(node)
-	return node
-
-func _build_wardrobe() -> void:
-	# Cosmetic geometry only: no body, collider, camera or gameplay dimensions
-	# depend on these original prototype silhouettes.
-	if is_instance_valid(wardrobe):
-		body_mesh.remove_child(wardrobe)
-		wardrobe.queue_free()
-	wardrobe = Node3D.new()
-	wardrobe.name = "Wardrobe"
-	body_mesh.add_child(wardrobe)
-	arm_pivots.clear()
-	var cloth = EyesArena.material(params.color.darkened(0.64),0.88)
-	var leather = EyesArena.material(Color("18272e"),0.9)
-	var bone = EyesArena.material(Color("c7c0a8"),0.7)
-	var accent = EyesArena.material(params.color,0.55,0.15,0.15)
-	var brass = EyesArena.material(Color("b2925b"),0.5,0.5)
-	# A readable collar, mask eye slit and coat fastening replace a blank capsule.
-	_wardrobe_box(wardrobe,Vector3(0,1.44,0),Vector3(0.44,0.12,0.38),leather)
-	_wardrobe_box(wardrobe,Vector3(0,1.70,-0.191),Vector3(0.26,0.045,0.02),leather)
-	_wardrobe_box(wardrobe,Vector3(0,0.86,-0.277),Vector3(0.50,0.07,0.055),leather)
-	_wardrobe_box(wardrobe,Vector3(0,0.86,-0.314),Vector3(0.10,0.09,0.025),brass)
-	for y in [1.05,1.19,1.33]:
-		_wardrobe_box(wardrobe,Vector3(0,y,-0.28),Vector3(0.035,0.035,0.025),brass)
-	for side in [-1.0,1.0]:
-		var pivot = Node3D.new()
-		pivot.position = Vector3(side*0.32,1.37,0.0)
-		wardrobe.add_child(pivot)
-		arm_pivots.append(pivot)
-		_wardrobe_capsule(pivot,Vector3(side*0.05,-0.20,0),0.09,0.44,cloth)
-		_wardrobe_capsule(pivot,Vector3(side*0.08,-0.46,-0.015),0.073,0.28,leather)
-		_wardrobe_capsule(pivot,Vector3(side*0.08,-0.61,-0.025),0.065,0.14,bone)
-		_wardrobe_box(pivot,Vector3(side*0.05,-0.15,-0.075),Vector3(0.13,0.065,0.035),accent)
-		_wardrobe_box(wardrobe,Vector3(side*0.16,0.09,-0.06),Vector3(0.22,0.18,0.35),leather)
-	match archetype:
-		"Veil":
-			var hood = _wardrobe_capsule(wardrobe,Vector3(0,1.71,0.075),0.25,0.53,cloth)
-			hood.scale = Vector3(1.05,1.0,0.72)
-			for side in [-1.0,1.0]:
-				var tail = _wardrobe_box(wardrobe,Vector3(side*0.18,0.72,0.20),Vector3(0.25,0.65,0.09),cloth)
-				tail.rotation.z = side*0.08
-		"Tinker":
-			_wardrobe_box(wardrobe,Vector3(0,1.10,0.31),Vector3(0.44,0.53,0.24),leather)
-			_wardrobe_box(wardrobe,Vector3(0,1.10,0.443),Vector3(0.33,0.065,0.025),brass)
-			for x in [-0.12,0.0,0.12]:
-				_wardrobe_box(wardrobe,Vector3(x,1.34,0.445),Vector3(0.065,0.16,0.035),brass)
-			_wardrobe_box(wardrobe,Vector3(-0.25,0.82,-0.20),Vector3(0.18,0.25,0.19),accent)
-		"Runner":
-			for side in [-1.0,1.0]:
-				var strap = _wardrobe_box(wardrobe,Vector3(side*0.11,1.18,-0.26),Vector3(0.06,0.45,0.06),accent)
-				strap.rotation.z = side*0.34
-				_wardrobe_box(wardrobe,Vector3(side*0.16,0.41,-0.10),Vector3(0.15,0.17,0.075),accent)
-			_wardrobe_box(wardrobe,Vector3(-0.22,1.32,0.22),Vector3(0.13,0.42,0.08),accent)
-		"Keeper":
-			_wardrobe_box(wardrobe,Vector3(0.25,0.88,0.16),Vector3(0.26,0.36,0.24),bone)
-			_wardrobe_box(wardrobe,Vector3(0.25,0.88,0.287),Vector3(0.13,0.04,0.02),accent)
-			_wardrobe_box(wardrobe,Vector3(0.25,0.88,0.289),Vector3(0.04,0.14,0.02),accent)
-			_wardrobe_capsule(wardrobe,Vector3(-0.25,0.9,0.16),0.07,0.30,brass)
+	tag = Label3D.new()
+	tag.name = "NameTag"
+	tag.font_size = 24
+	tag.pixel_size = 0.0025
+	tag.outline_size = 5
+	tag.position.y = 1.94
+	tag.visibility_range_end = 22.0
+	tag.visibility_range_end_margin = 3.0
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	body_mesh.add_child(tag)
 
 func _process(delta: float) -> void:
-	if not is_instance_valid(body_mesh) or not body_mesh.visible or eliminated:
-		return
-	var speed = Vector2(velocity.x,velocity.z).length()
-	var stride = sin(bob_time)*minf(speed/7.0,0.6) if active and not downed and speed > 0.2 else 0.0
-	for index in range(2):
-		var sign_value = -1.0 if index == 0 else 1.0
-		var leg = body_mesh.get_child(2+index) as MeshInstance3D
-		leg.rotation.x = lerpf(leg.rotation.x,stride*sign_value,minf(1.0,delta*12.0))
-		if index < arm_pivots.size():
-			arm_pivots[index].rotation.x = lerpf(arm_pivots[index].rotation.x,-stride*sign_value,minf(1.0,delta*12.0))
+	if rig != null and body_mesh.visible and not eliminated:
+		tag.position.y = rig.pose(self,delta)
 
 func reset_body(at: Vector3, role: String, bot: bool) -> void:
 	global_position = at
@@ -235,11 +120,8 @@ func reset_body(at: Vector3, role: String, bot: bool) -> void:
 	rotation.y = 0.0
 	body_mesh.visible = bot
 	body_mesh.scale = Vector3.ONE
-	(body_mesh.get_node("NameTag") as Label3D).text = archetype.to_upper()
-	(body_mesh.get_node("NameTag") as Label3D).modulate = params.color
-	(body_mesh.get_child(0) as MeshInstance3D).material_override = EyesArena.material(params.color.darkened(0.65),0.8)
-	(body_mesh.get_child(4) as MeshInstance3D).material_override = EyesArena.material(params.color,0.4,0.2,1.2)
-	_build_wardrobe()
+	tag.modulate = params.color
+	marker.material_override = EyesArena.material(params.color.darkened(0.25),0.4,0.2,0.26)
 	camera.current = not bot
 	controls_locked = false
 	active = true
@@ -248,7 +130,15 @@ func reset_body(at: Vector3, role: String, bot: bool) -> void:
 
 func set_character_name(value: String) -> void:
 	display_name = value
-	(body_mesh.get_node("NameTag") as Label3D).text = display_name
+	tag.text = display_name
+	if is_bot:
+		if rig != null:
+			body_mesh.remove_child(rig)
+			rig.queue_free()
+		rig = SurvivorRig.new()
+		body_mesh.add_child(rig)
+		rig.build(archetype,params.color,value != params.name)
+		tag.position.y = rig.pose(self,0.0)
 
 func set_downed(value: bool) -> void:
 	downed = value
@@ -257,10 +147,9 @@ func set_downed(value: bool) -> void:
 	noise = 0.0
 	gaze = 0.0
 	controls_locked = false
-	var tag = body_mesh.get_node("NameTag") as Label3D
 	tag.text = "%s\nDOWNED" % display_name if downed else display_name
 	tag.modulate = Color("e3a46c") if downed else params.color
-	(body_mesh.get_child(4) as MeshInstance3D).material_override = EyesArena.material(Color("e3a46c") if downed else params.color,0.4,0.2,1.2)
+	marker.material_override = EyesArena.material(tag.modulate.darkened(0.25),0.4,0.2,0.26)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not active or is_bot or eliminated or controls_locked:
@@ -286,7 +175,6 @@ func _physics_process(delta: float) -> void:
 		(collider.shape as CapsuleShape3D).height = 0.7
 		collider.position.y = 0.35
 		head.position.y = lerpf(head.position.y,0.55,minf(1.0,delta*10.0))
-		body_mesh.scale.y = lerpf(body_mesh.scale.y,0.35,minf(1.0,delta*10.0))
 		noise = 0.0
 		return
 	var movement = Vector3.ZERO
@@ -344,8 +232,6 @@ func _physics_process(delta: float) -> void:
 	bob_time += delta*actual_speed*1.8
 	var bob = sin(bob_time)*0.025 if not motion_reduced and is_on_floor() else 0.0
 	head.position.y = lerpf(head.position.y,(0.9 if crouching else 1.6)+bob,delta*10.0)
-	if is_bot:
-		body_mesh.scale.y = lerpf(body_mesh.scale.y,0.67 if crouching else 1.0,delta*10)
 
 func target_point() -> Vector3:
 	return global_position+Vector3(0,0.45 if downed else (0.65 if crouching else 1.2),0)

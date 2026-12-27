@@ -46,7 +46,6 @@ func _run() -> void:
 					scene.bots[index].actor.global_position = Vector3(-6+index*4,0,16.5)
 				victim.respawn_shield = 0.0
 				scene._hurt(victim,100.0,"Presentation fixture")
-				victim.body_mesh.scale.y = 0.35
 				scene.player.head.look_at(victim.target_point())
 				scene.squad_world._hold_rescue(scene.player,victim,3.0)
 				scene._update_player_objectives(0.0,false)

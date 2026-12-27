@@ -48,6 +48,7 @@ var alive_count: int = 1
 var escaped_count: int = 0
 var trial_set: TrialSetRules = TrialSetRules.new()
 var practice: PracticeRules = PracticeRules.new()
+var annex: TrialSetRules.Annex
 
 var _relay_checkpoint: float = 0.0
 var _escape_duration: float = 65.0
@@ -106,11 +107,15 @@ func _configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_coun
 		trial_set.trial_completed.disconnect(_on_trial_completed)
 	trial_set = TrialSetRules.new()
 	practice = PracticeRules.new()
+	annex = null
 	if practice_trial.is_empty():
 		trial_set.configure(p_seed, p_contract)
 	else:
 		practice.configure(practice_trial, p_seed)
 		trial_set.configure_practice(practice_trial, p_seed)
+		if practice.slot_id == "annex":
+			annex = TrialSetRules.Annex.new()
+			annex.configure(practice_trial,p_seed)
 		phase = "practice"
 		grace_left = 0.0
 		time_left = 0.0
@@ -268,14 +273,23 @@ func _complete_seal(seal_id: String) -> void:
 	trial_set.mark_slot_complete(seal_id)
 	event_raised.emit("seal", {"seal": seal_id, "completed": seals.values().count(true), "required": 1 if is_practice() else 3})
 	if is_practice():
-		var completion: Dictionary = practice.complete(trial_for_slot(seal_id))
-		if not completion.is_empty():
-			_change_phase("ended")
-			event_raised.emit("practice_completed", completion)
+		_finish_drill(trial_for_slot(seal_id))
 		return
 	if bool(seals["silent"]) and bool(seals["echoes"]) and bool(seals["relay"]):
 		escape_left = _escape_duration
 		_change_phase("escape")
+
+
+func settle_annex() -> void:
+	if phase == "practice" and annex != null and annex.completed:
+		_finish_drill(annex.trial_id)
+
+
+func _finish_drill(id: String) -> void:
+	var completion := practice.complete(id)
+	if not completion.is_empty():
+		_change_phase("ended")
+		event_raised.emit("practice_completed", completion)
 
 
 func _change_phase(next_phase: String) -> void:
@@ -292,6 +306,8 @@ func trial_for_slot(slot: String) -> String:
 
 
 func progress_for_slot(slot: String) -> float:
+	if slot == "annex" and annex != null:
+		return annex.progress()
 	if not seals.has(slot):
 		return 0.0
 	if bool(seals[slot]):

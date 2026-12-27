@@ -28,7 +28,7 @@ jobs:
           printf '%s  %s\n' cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4 "$RUNNER_TEMP/eyes-godot.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/eyes-godot.zip" -d "$RUNNER_TEMP/eyes-godot"
           chmod +x "$RUNNER_TEMP/eyes-godot/Godot_v4.7.2-stable_linux.x86_64"
-      - name: Import and verify all seventeen gameplay suites
+      - name: Import and verify gameplay, sound and anatomy
         shell: bash
         run: |
           python3 - <<'PY'
@@ -48,7 +48,8 @@ jobs:
                     'test_squad_state.gd', 'test_squad_world.gd', 'test_squad_route.gd',
                     'test_third_trials.gd', 'test_third_world.gd', 'test_third_survivor_route.gd',
                     'test_practice_state.gd', 'test_practice_records.gd', 'test_practice_ui.gd',
-                    'test_practice_world.gd', 'test_practice_routes.gd']
+                    'test_practice_world.gd', 'test_practice_routes.gd',
+                    'test_annex_trials.gd', 'test_inspection_hall.gd', 'test_soundscape.gd', 'test_anatomy.gd']
           for suite in suites:
               cases.append((suite, [godot, '--headless', '--path', 'game', '--fixed-fps', '60',
                                     '--audio-driver', 'Dummy', '--script', f'res://tests/{suite}']))
@@ -89,7 +90,7 @@ jobs:
                          '--script', f'res://tests/{script}', '--', *args]
               logs = []
               try:
-                  result = check(command, logs, timeout=180)
+                  result = check(command, logs, timeout=480)
                   assert 'SHADER ERROR' not in result, result
                   return result
               finally:
@@ -106,10 +107,16 @@ jobs:
           assert 'Presentation: ' in result and 'assertions, 0 failures' in result
           chamber = output / 'observatory'
           result = native('observatory', 'capture_observatory.gd', str(chamber))
-          for view in ['menu', 'eye', 'arena', 'iris', 'warning', 'active', 'escape']:
+          for view in ['menu', 'eye', 'arena', 'iris', 'warning', 'active', 'escape', 'anatomy', 'trusses']:
               target = chamber / f'{view}.png'
               assert f'QA_CAPTURE {target} ' in result
               record(f'observatory_{view}', target)
+          hall = output / 'inspection'
+          result = native('inspection', 'capture_inspection.gd', str(hall))
+          for view in ['page2', 'page3', 'labyrinth', 'masks', 'carousel']:
+              target = hall / f'{view}.png'
+              assert f'QA_CAPTURE {target} ' in result
+              record(f'inspection_{view}', target)
           for view in ['menu', 'workshop', 'practice', 'practice_clear', 'manual', 'result', 'save_error', 'result_save_error']:
               target = output / f'{view}.png'
               result = native(view, 'capture_workshop.gd', f'--capture-view={view}', f'--capture-path={target}')

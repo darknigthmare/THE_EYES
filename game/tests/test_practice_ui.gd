@@ -93,7 +93,7 @@ func _test_direct_practice_start() -> void:
 	cases += 1
 	_check(ui.practice_view.catalogue.is_empty(),"UI fixture has not visited the catalog")
 	ui.show_practice_game(_snapshot())
-	_check(ui.practice_view.catalogue.size() == 9 and "align" in ui.practice_view.guide_controls.text,"a direct or command-line drill loads its own trial controls")
+	_check(ui.practice_view.catalogue.size() == 25 and "align" in ui.practice_view.guide_controls.text,"a direct or command-line drill loads its own trial controls")
 	ui.show_menu()
 
 
@@ -103,12 +103,18 @@ func _test_catalog_and_notebook() -> void:
 	ui.show_practice_catalog(PracticeState.catalogue(),original,"Tinker",543210)
 	var view = ui.practice_view
 	_check(view.catalog_panel.visible and not ui.menu.visible and not ui.hud.visible,"catalog is a dedicated screen")
-	_check(view.catalog_cards.size() == 9,"all nine shipped trials are selectable")
+	_check(view.catalog_cards.size() == 25,"all 25 drills are selectable")
 	var has_tooltip: bool = false
 	for card: Dictionary in view.catalog_cards.values():
 		has_tooltip = has_tooltip or not card.button.tooltip_text.is_empty()
 	_check(not has_tooltip,"catalog cards cannot cover the selected instructions with redundant tooltips")
-	_check("1 OF 9" in view.notebook_label.text,"notebook counts completed trials, not attempts or completions")
+	_check("1 OF 25" in view.notebook_label.text,"notebook counts completed trials, not attempts or completions")
+	view._turn_page(1)
+	_check(view.catalog_cards.labyrinth.button.visible and not view.catalog_cards.light.button.visible,"second page exposes the inspection hall")
+	view._turn_page(1)
+	_check(view.catalog_cards.whispers.button.visible,"last page contains the final trial")
+	view._turn_page(1)
+	_check(view.catalog_cards.light.button.visible and not view.catalog_cards.whispers.button.visible,"page navigation wraps to the observatory")
 	view.catalog_cards.light.button.pressed.emit()
 	_check(view.selected_trial == "light" and "LIGHT" in view.catalog_title.text.to_upper(),"a real card selects the corresponding instructions")
 	_check(not view.catalog_instructions.text.is_empty() and not view.catalog_controls.text.is_empty(),"selected trial provides steps and controls")

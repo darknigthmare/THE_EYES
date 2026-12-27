@@ -4,7 +4,8 @@ extends RefCounted
 ## the existing trial worlds; the workshop never substitutes solved puzzles.
 
 const TrialSetRules = preload("res://scripts/trial_set.gd")
-const TRIAL_IDS: Array[String] = ["silent", "echoes", "relay", "vault", "ritual", "clock", "light", "strings", "chimes"]
+const OBSERVATORY_IDS = ["silent", "echoes", "relay", "vault", "ritual", "clock", "light", "strings", "chimes"]
+const TRIAL_IDS = OBSERVATORY_IDS + TrialSetRules.Annex.IDS
 const MAX_SECONDS: float = 31536000.0
 
 var trial_id: String = ""
@@ -55,7 +56,7 @@ static func entry(p_trial_id: String) -> Dictionary:
 
 static func catalogue() -> Array[Dictionary]:
 	# Fresh values on every call keep UI edits from changing the shared catalogue.
-	return [
+	var entries: Array[Dictionary] = [
 		{
 			"trial_id": "silent", "slot_id": "silent", "title": "Silent Countdown",
 			"summary": "Carry three motes to the north-west altar, one at a time.",
@@ -165,3 +166,5 @@ static func catalogue() -> Array[Dictionary]:
 			"controls": "E strike bell · R toggle damper · Read score nearby",
 		},
 	]
+	entries.append_array(TrialSetRules.Annex.catalogue())
+	return entries

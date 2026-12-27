@@ -103,7 +103,7 @@ func _test_empty_notebook() -> void:
 	var notebook: Records = _new("empty")
 	var data: Dictionary = notebook.snapshot()
 	_check(int(data.schema_version) == 1 and data.size() == 2, "notebook has only version and trial summaries")
-	_check(data.trials.size() == 9 and not notebook.read_only and notebook.last_error.is_empty(), "fresh notebook contains nine writable summaries")
+	_check(data.trials.size() == 25 and not notebook.read_only and notebook.last_error.is_empty(), "fresh notebook contains 25 writable summaries")
 	for id: String in Practice.TRIAL_IDS:
 		var trial: Dictionary = data.trials[id]
 		_check(trial.size() == 3 and int(trial.attempts) == 0 and int(trial.completions) == 0, "empty trial summary " + id)
@@ -206,7 +206,7 @@ func _test_snapshot_isolation() -> void:
 	var data: Dictionary = notebook.snapshot()
 	data.trials.light.by_archetype.Runner.completions = 999
 	data.trials.erase("silent")
-	_check(int(_role(notebook, "light", "Runner").completions) == 1 and notebook.snapshot().trials.size() == 9, "nested snapshot edits cannot mutate notebook")
+	_check(int(_role(notebook, "light", "Runner").completions) == 1 and notebook.snapshot().trials.size() == 25, "nested snapshot edits cannot mutate notebook")
 
 
 func _test_sanitized_known_schema() -> void:
@@ -230,7 +230,7 @@ func _test_sanitized_known_schema() -> void:
 	var notebook: Records = Records.new(_path("sanitized"))
 	_check(notebook.load_records() and not notebook.read_only, "known schema with malformed fields loads bounded values")
 	var data: Dictionary = notebook.snapshot()
-	_check(data.size() == 2 and data.trials.size() == 9, "unknown roots and trial IDs are discarded")
+	_check(data.size() == 2 and data.trials.size() == 25, "unknown roots and trial IDs are discarded")
 	var trial: Dictionary = data.trials.relay
 	_check(trial.size() == 3 and trial.by_archetype.size() == 4, "only approved summary fields and four archetypes persist")
 	_check(int(trial.attempts) == 8 and int(trial.completions) == 7, "trial totals are recomputed from bounded role counts")

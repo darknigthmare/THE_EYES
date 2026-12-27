@@ -1,0 +1,757 @@
+extends RefCounted
+## Solo workshop rules. The arena owns reach and sight checks before interact().
+## Positions, captions and warnings come from the same state as admission.
+
+const IDS = ["labyrinth", "threads", "illusions", "glass", "babel", "mirrors", "abyss", "chains", "marionette", "spiral", "time", "gauntlet", "carousel", "masks", "bone", "whispers"]
+const RUNES = ["SUN", "STAR", "MOON"]
+const LANES = ["WEST", "MIDDLE", "EAST"]
+const FACES = ["STILL", "HOLLOW", "LANTERN"]
+const THREATS = ["NOISE", "SIGHT", "DARK"]
+const POSES = ["BOW", "JUMP", "FREEZE", "STEP"]
+const SPAWN = Vector3(0, 0, 13)
+
+var trial_id: String = ""
+var stage: int = 0
+var completed: bool = false
+var feedback: String = ""
+var errors: int = 0
+
+var _pattern: Array[int] = []
+var _feet := SPAWN
+var _sled := SPAWN
+var _elapsed := 0.0
+var _remaining := 0.0
+var _hold := 0.0
+var _angle := 0.0
+var _selected := -1
+var _active := false
+var _passed := false
+var _contact := false
+var _supports: Array[int] = []
+var _braked: Array[int] = []
+
+
+func configure(id: String, seed_value: int) -> bool:
+	if id not in IDS or seed_value < 1 or seed_value > 999999:
+		return false
+	trial_id = id
+	stage = 0
+	completed = false
+	errors = 0
+	feedback = ""
+	_feet = SPAWN
+	_sled = SPAWN
+	_angle = 0.0
+	_braked.clear()
+	_pattern.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	for i in range(12):
+		_pattern.append(rng.randi_range(0, 99999))
+	_reset_section()
+	return true
+
+
+func _reset_section() -> void:
+	_supports.clear()
+	_elapsed = 0.0
+	_remaining = 0.0
+	_hold = 0.0
+	_selected = -1
+	_active = false
+	_passed = false
+	_contact = false
+
+
+func _count() -> int:
+	return 4 if trial_id in ["labyrinth", "glass"] else 3
+
+
+func _bank() -> void:
+	stage += 1
+	completed = stage == _count()
+	_reset_section()
+	feedback = "Drill complete" if completed else "Checkpoint %d secured" % stage
+
+
+func _error(reason: String) -> void:
+	errors += 1
+	feedback = reason
+
+
+func _pick(offset: int = 0, choices: int = 3) -> int:
+	return _pattern[stage * 3 + offset] % choices
+
+
+func progress() -> float:
+	return float(stage) / _count()
+
+
+func _station(position: Vector3, label: String, kind: String, lit: bool = false, danger: bool = false) -> Dictionary:
+	return {"position": position, "label": label, "kind": kind, "lit": lit, "danger": danger}
+
+
+func _lane(index: int, z: float) -> Vector3:
+	return Vector3(6 * (index - 1), 0, z)
+
+
+func _z() -> float:
+	return 7.0 - 7.0 * stage
+
+
+func _open_lane() -> int:
+	return (_pick() + floori(_elapsed / 6.0)) % 3
+
+
+func _anchor(offset: int = 0) -> Vector3:
+	var band := stage + offset
+	var x := 0.0
+	if trial_id == "threads":
+		x = [0.0, -4.0, 4.0, 0.0][band]
+	elif trial_id == "abyss":
+		x = [0.0, 4.0, -2.0, 2.0][band]
+	return Vector3(x, 0, 11 - 7 * band)
+
+
+func _spiral(index: int) -> Vector3:
+	var angle := (stage * 2 + index) * PI / 3.0
+	var radius := 8.0 - 0.5 * (stage * 2 + index)
+	return Vector3(sin(angle), 0, cos(angle)) * radius
+
+
+func _brake(index: int) -> Vector3:
+	var angle := _angle + index * TAU / 3.0
+	return Vector3(sin(angle) * 7.0, 0, cos(angle) * 7.0)
+
+
+func _mirror(index: int) -> String:
+	var arrow := _pick(1, 2)
+	if index == (_pick() + 1) % 3:
+		arrow = 1 - arrow
+	return ["LEFT", "RIGHT"][arrow] + (" / smooth" if index == (_pick() + 2) % 3 else " / scratch")
+
+
+func _gust() -> bool:
+	return fmod(_elapsed, 5.0) >= 3.0
+
+
+func _grid_open() -> bool:
+	return fmod(_elapsed, 5.0) >= 2.0
+
+
+func _thread_endpoints() -> Array[Vector3]:
+	var side := 1.0 if _pick(0, 2) == 0 else -1.0
+	return [Vector3(-10 * side, 0, _z()), Vector3(3 * side, 0, _z())]
+
+
+func _load() -> int:
+	return 3 + (_pattern[0] + stage) % 3
+
+
+func _threat() -> int:
+	return (_pattern[0] + stage) % 3
+
+
+func _light_pin() -> int:
+	return _pick(0, 2)
+
+
+func stations() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if trial_id.is_empty() or completed:
+		return result
+	var z := _z()
+	match trial_id:
+		"labyrinth":
+			if stage == 3:
+				return [_station(Vector3(0, 0, -13), "EXIT", "gate", true)]
+			for i in range(3):
+				var open := i == _open_lane()
+				result.append(_station(_lane(i, z), "OPEN" if open else "CLOSED", "gate", open, not open))
+			result.append(_station(_lane(_pick(1), z - 4), "INDEX %d" % (stage + 1), "lever", _passed))
+		"threads":
+			result.append(_station(_anchor(), "TOW", "anchor", _active))
+			result.append(_station(_anchor(1), "SECURE", "anchor", _active and _sled.distance_to(_anchor(1)) <= 2.0))
+		"illusions":
+			for i in range(3):
+				var tested := _selected == i
+				var code: String = RUNES[i] if not tested else ("SOLID" if i == _pick() else "HOLLOW")
+				result.append(_station(_lane(i, z), code, "plate", tested and i == _pick(), tested and i != _pick()))
+		"glass":
+			if stage == 3:
+				return [_station(Vector3(0, 0, -13), "EMITTER", "lever", true)]
+			for i in range(3):
+				var label := "LOW SHIELD" if stage == 1 else "SHIELD"
+				if i != _pick():
+					label = "GLASS" if i == (_pick() + 1) % 3 else "OPEN FRAME"
+				result.append(_station(_lane(i, z), label, "shield", _active and i == _pick(), _active and i != _pick()))
+		"babel":
+			for i in range(3):
+				result.append(_station(_lane(i, 5), "LOAD %d" % (i + 1), "block", _supports.has(i)))
+			result.append(_station(Vector3(0, 0, -3), "TEST %d" % _load(), "lever"))
+		"mirrors":
+			for i in range(3):
+				result.append(_station(_lane(i, z), _mirror(i) if _selected == i else "FRAME %d" % (i + 1), "mirror", _selected == i))
+		"abyss":
+			result.append(_station(_anchor(), "START", "anchor", _active))
+			result.append(_station(_anchor(1), "HOLD E", "anchor", _active, _active and _gust()))
+		"chains":
+			for i in range(2):
+				result.append(_station(Vector3(-5 + 10 * i, 0, z), "LIGHT" if i == _light_pin() else "HEAVY", "lever", _passed or _selected == i))
+			result.append(_station(Vector3(0, 0, z - 3), "BRAKE", "brake", _passed))
+		"marionette":
+			result.append(_station(Vector3(0, 0, 4), "STAGE", "plate", _active))
+		"spiral":
+			result.append(_station(_spiral(0), "EXTEND", "lever", _active))
+			result.append(_station(_spiral(1), "TREAD", "plate", _passed, not _active))
+			result.append(_station(_spiral(2), "LOCK", "lever", _passed))
+		"time":
+			result.append(_station(_anchor(), "VESSEL", "anchor", _active))
+			result.append(_station(_thread_endpoints()[1], "CUTTER", "lever", _hold > 0.0))
+			result.append(_station(_anchor(1), "DELIVER", "gate", _active))
+		"gauntlet":
+			if stage == 1:
+				result.append(_station(Vector3(-5, 0, z + 2), "PRESS", "plate", _remaining > 0.0))
+			else:
+				var safe := _grid_open() if stage == 0 else _passed
+				var text := ("DARK" if safe else "BEAM") if stage == 0 else "DUCK"
+				result.append(_station(Vector3(0, 0, z), text, "beam", safe, not safe))
+			result.append(_station(Vector3(0, 0, z - 4), "DOOR", "gate", _passed))
+		"carousel":
+			for i in range(3):
+				var pos := _brake(i)
+				var locked := i in _braked
+				var open := pos.z > 5.0
+				result.append(_station(pos, "LOCKED" if locked else ("OPEN" if open else "WAIT"), "brake", locked or open, not open and not locked))
+		"masks":
+			for i in range(3):
+				result.append(_station(_lane(i, 7), FACES[i], "mask", _selected == i))
+			result.append(_station(Vector3(0, 0, -8), THREATS[_threat()], "gate", _passed))
+			result.append(_station(Vector3.ZERO, "BANK", "anchor", _passed))
+		"bone":
+			result.append(_station(Vector3(-6, 0, z + 4), "SHORT", "beam", _selected == 0))
+			result.append(_station(Vector3(6, 0, z + 4), "HEAVY", "beam", _selected == 1))
+			result.append(_station(Vector3(-6, 0, z), "NEAR", "anchor", _selected == 0 and _active))
+			result.append(_station(Vector3(6, 0, z - 3), "FAR", "anchor", _selected == 1 and _active))
+			result.append(_station(Vector3(-1, 0, z + 2), "BRACE", "block", _passed and _selected == 0))
+			result.append(_station(_anchor(1), "LOCK", "lever", _passed))
+		"whispers":
+			result.append(_station(Vector3(0, 0, z + 4), RUNES[_pick()] if _active else "BELL", "bell", _active))
+			for i in range(3):
+				var claim: String = LANES[(i + _pick(1)) % 3]
+				var caption: String = "%s > %s" % [RUNES[i], claim] if _active else LANES[i]
+				result.append(_station(_lane(i, z), caption, "gate"))
+	return result
+
+
+func _line(a: Vector3, b: Vector3, danger: bool = false) -> Dictionary:
+	return {"a": a, "b": b, "danger": danger}
+
+
+func segments() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if trial_id.is_empty() or completed:
+		return result
+	var z := _z()
+	match trial_id:
+		"labyrinth":
+			if stage < 3:
+				for i in range(3):
+					result.append(_line(_lane(i, z) + Vector3.LEFT * 1.8, _lane(i, z) + Vector3.RIGHT * 1.8, i != _open_lane()))
+		"threads":
+			if _active and _sled.distance_to(_feet) > 0.01:
+				result.append(_line(_sled, _feet, _sled.distance_to(_feet) > 3.5))
+		"glass":
+			if stage < 3:
+				var wave := z - (_remaining if _active else 4.0 - fmod(_elapsed, 4.0)) * 1.5
+				result.append(_line(Vector3(-9, 0, wave), Vector3(9, 0, wave), _active))
+		"abyss":
+			result.append(_line(_anchor(), _anchor(1), _active and _gust()))
+		"chains":
+			if _active:
+				result.append(_line(Vector3(0, 0, z - 3), Vector3(-5 + 10 * _light_pin(), 0, z)))
+			if _passed:
+				result.append(_line(Vector3(0, 0, z - 3), Vector3(5 - 10 * _light_pin(), 0, z)))
+		"spiral":
+			for i in range(2):
+				result.append(_line(_spiral(i), _spiral(i + 1), not _active))
+		"time":
+			var ends := _thread_endpoints()
+			result.append(_line(ends[0], ends[1], _hold <= 0.0))
+		"gauntlet":
+			var armed := (stage == 0 and not _grid_open()) or (stage == 1 and _remaining == 0.0) or stage == 2
+			result.append(_line(Vector3(-10, 0, z), Vector3(10, 0, z), armed and not _passed))
+		"carousel":
+			for i in range(3):
+				result.append(_line(Vector3.ZERO, _brake(i), i not in _braked and _brake(i).z <= 5.0))
+		"bone":
+			if _active:
+				var x := -6 if _selected == 0 else 6
+				result.append(_line(Vector3(x, 0, z + 4), Vector3(x, 0, z if _selected == 0 else z - 3), not _passed))
+	return result
+
+
+func interact(index: int) -> void:
+	if trial_id.is_empty() or completed or index < 0 or index >= stations().size():
+		return
+	match trial_id:
+		"labyrinth":
+			if stage == 3 or (index == 3 and _passed):
+				_bank()
+			elif index == 3:
+				_error("Walk through the open frame before using this index.")
+			elif index != _open_lane():
+				_error("Closed frame. Wait for the next shift.")
+		"threads":
+			if index == 0:
+				if not _active:
+					_active = true
+					_sled = _anchor()
+					feedback = "Tether attached. Move slowly."
+			elif _active and _sled.distance_to(_anchor(1)) <= 2.0:
+				_bank()
+			else:
+				_error("Both ends must reach this anchor.")
+		"illusions":
+			_selected = index
+			_hold = 0.0
+			feedback = "Solid support. Stand still on the tile." if index == _pick() else "Hollow return! Step away."
+		"glass":
+			if stage == 3:
+				_bank()
+			elif not _active:
+				_active = true
+				_remaining = 4.0
+				feedback = "Wave inbound. Find solid cover."
+		"babel":
+			if index == 3:
+				if _supports.size() == 2 and _supports[0] + _supports[1] + 2 == _load():
+					_bank()
+				else:
+					_error("Unbalanced. Change the pair to match load %d." % _load())
+			elif _supports.has(index):
+				_supports.erase(index)
+			elif _supports.size() == 2:
+				_error("Two clamps full. Release a support first.")
+			else:
+				_supports.append(index)
+		"mirrors":
+			if _remaining > 0.0:
+				return
+			if _selected != index:
+				_selected = index
+				feedback = _mirror(index)
+			elif index == _pick():
+				_bank()
+			else:
+				_error("False reflection. Wait for the phantom to fade.")
+				_remaining = 1.5
+				_selected = -1
+		"abyss":
+			if index == 0 and not _active:
+				_active = true
+				_elapsed = 0.0
+				feedback = "Beam engaged. Brace during gusts."
+			elif index == 1 and not _active:
+				_error("The near anchor is still open.")
+		"chains":
+			if index == 2 and _passed:
+				_bank()
+			elif index == _light_pin():
+				if not _active:
+					_active = true
+					_selected = index
+					_remaining = 8.0
+			elif index != 2 and _active:
+				_passed = true
+			else:
+				_error("Brake engaged. Pin the light weight first, then the heavy one.")
+		"marionette":
+			if not _active:
+				_active = true
+				_remaining = 12.0
+				_selected = 0
+		"spiral":
+			if index == 0 and not _active:
+				_active = true
+				_remaining = 10.0
+			elif index == 2 and _passed:
+				_bank()
+			elif index == 2:
+				_error("Extend the rail and step on its tread first.")
+		"time":
+			if index == 0 and not _active:
+				_active = true
+				_remaining = 12.0
+			elif index == 1 and _active:
+				_hold = 4.0
+				feedback = "Thread cut for four seconds."
+			elif index == 2:
+				if _active and _passed:
+					_bank()
+				else:
+					_error("Carry a charged vessel across this field first.")
+		"gauntlet":
+			if index == 1:
+				if _passed:
+					_bank()
+				else:
+					_error("Cross the marked line safely to open this door.")
+		"carousel":
+			if index in _braked:
+				return
+			if _brake(index).z > 5.0:
+				_braked.append(index)
+				_bank()
+			else:
+				_error("Outside the south arc. Wait for OPEN.")
+		"masks":
+			if index < 3 and not _passed:
+				_selected = index
+				feedback = "%s face equipped" % FACES[index]
+			elif index == 3 and not _passed:
+				if _selected == _threat():
+					_passed = true
+					feedback = "Seal recovered. Bring it to the central stand."
+				else:
+					_error("Unprotected. Match your face to the threat.")
+					_selected = -1
+			elif index == 4:
+				if _passed:
+					_bank()
+				else:
+					_error("Bring a seal from the phantom pedestal.")
+		"bone":
+			if index < 2 and not _active:
+				if _selected == -1:
+					_remaining = 18.0
+				_selected = index
+			elif index in [2, 3]:
+				if index - 2 == _selected:
+					_active = true
+					_passed = _selected == 1 or _passed
+				else:
+					_error("Short fits NEAR. Heavy fits FAR.")
+			elif index == 4:
+				if _active and _selected == 0:
+					_passed = true
+				else:
+					_error("Only an installed short beam needs a brace.")
+			elif index == 5:
+				if _passed:
+					_bank()
+				else:
+					_error("Unsupported span. Install a heavy beam or brace a short one.")
+		"whispers":
+			if index == 0:
+				_active = true
+				feedback = "Listen to the %s speaker." % RUNES[_pick()]
+			elif _active and index - 1 == (_pick() + _pick(1)) % 3:
+				_bank()
+			else:
+				_active = false
+				_error("Detour. Read the bell again.")
+
+
+func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: bool) -> void:
+	if trial_id.is_empty() or completed or not is_finite(delta) or delta <= 0.0 or not feet.is_finite() or not is_finite(speed):
+		return
+	_elapsed += delta
+	_remaining = maxf(0.0, _remaining - delta)
+	_feet = Vector3(feet.x, 0, feet.z)
+	var grounded := absf(feet.y) < 0.2
+	match trial_id:
+		"labyrinth":
+			if stage < 3 and not _passed:
+				var lane := clampi(roundi(_feet.x / 6.0) + 1, 0, 2)
+				var inside := grounded and _feet.distance_to(_lane(lane, _z())) < 1.8
+				if inside and lane == _open_lane():
+					_passed = true
+					feedback = "Passage locked. Activate the index."
+				elif inside and not _contact:
+					_error("That route is closed. Follow the open frame.")
+				_contact = inside
+		"threads":
+			if _active:
+				_sled = _sled.move_toward(_feet, 2.8 * delta)
+				if _sled.distance_to(_feet) > 5.0:
+					_active = false
+					_sled = _anchor()
+					_error("Tether released. Reattach at the last anchor.")
+		"illusions":
+			if _selected >= 0:
+				if grounded and _feet.distance_to(_lane(_selected, _z())) <= 1.6 and speed < 0.3:
+					_hold += delta
+					if _hold >= 1.0:
+						if _selected == _pick():
+							_bank()
+						else:
+							_selected = -1
+							_hold = 0.0
+							_error("Tile cracked. Try another support.")
+				else:
+					_hold = 0.0
+		"glass":
+			if _active and _remaining == 0.0:
+				if grounded and _feet.distance_to(_lane(_pick(), _z())) <= 1.9 and (stage != 1 or crouching):
+					_bank()
+				else:
+					_active = false
+					_error("Wave hit. Stay at a solid shield and duck if it is low.")
+		"abyss":
+			if _active:
+				var near := _feet.distance_to(_anchor()) <= 1.9
+				var far := _feet.distance_to(_anchor(1)) <= 1.9
+				var line := Geometry3D.get_closest_point_to_segment(_feet, _anchor(), _anchor(1))
+				if not near and not far and (_feet.distance_to(line) > 1.5 or (_gust() and not crouching)):
+					_active = false
+					_hold = 0.0
+					_error("Balance lost. Reconnect at START.")
+				elif far and grounded and holding and speed < 0.3:
+					_hold += delta
+					if _hold >= 1.0:
+						_bank()
+				else:
+					_hold = 0.0
+		"chains", "spiral":
+			if _active and _remaining == 0.0:
+				_reset_section()
+				_error("Latch expired. Start this section again.")
+			elif trial_id == "spiral" and _active and grounded and _feet.distance_to(_spiral(1)) < 1.7:
+				_passed = true
+		"marionette":
+			if _active:
+				_perform(grounded, feet.y, crouching, speed)
+		"time":
+			if _active:
+				_hold = maxf(0.0, _hold - delta)
+				var ends := _thread_endpoints()
+				var point := Geometry3D.get_closest_point_to_segment(_feet, ends[0], ends[1])
+				var touching := _feet.distance_to(point) < 0.45
+				if touching and not _contact and _hold == 0.0:
+					_remaining = maxf(0.0, _remaining - 4.0)
+					_error("Thread contact. Four seconds of charge lost.")
+				_contact = touching
+				if _remaining == 0.0:
+					_reset_section()
+					_error("Empty vessel. Return to this field's start.")
+				elif absf(_feet.z - _z()) <= 0.45:
+					_passed = true
+		"gauntlet":
+			if stage == 1 and grounded and _feet.distance_to(Vector3(-5, 0, _z() + 2)) < 1.5:
+				_remaining = 5.0
+			if stage == 1 and _remaining == 0.0:
+				_passed = false
+			var crossing := absf(_feet.z - _z()) < 0.5
+			if crossing and not _passed:
+				var safe: bool = [_grid_open(), _remaining > 0.0, crouching][stage]
+				if safe and grounded:
+					_passed = true
+					feedback = "Clear. Activate the door."
+				elif not _contact:
+					_error("Hazard active. Retry the crossing.")
+			_contact = crossing
+		"carousel":
+			_angle = fmod(_angle + delta * (0.65 - stage * 0.12), TAU)
+		"bone":
+			if _selected >= 0 and _remaining == 0.0:
+				_reset_section()
+				_error("The basin overheated. Take a replacement beam.")
+
+
+func _pose(beat: int) -> int:
+	return (_pick(0, 4) + beat * (1 + 2 * _pick(1, 2))) % 4
+
+
+func _perform(grounded: bool, height: float, crouching: bool, speed: float) -> void:
+	var beat := floori((12.0 - _remaining) / 3.0) - 1
+	if beat > _selected:
+		_reset_section()
+		_error("Missed beat. Press E on the stage to retry.")
+	elif beat == _selected and _feet.distance_to(Vector3(0, 0, 4)) < 3.0:
+		var correct := [grounded and crouching, height > 0.3,
+			grounded and speed < 0.3 and not crouching, grounded and speed > 1.0 and not crouching]
+		if correct[_pose(beat)]:
+			_selected += 1
+			feedback = "Beat %d matched" % _selected
+			if _selected == 3:
+				_bank()
+
+
+
+func hint() -> String:
+	if trial_id.is_empty() or completed:
+		return "Drill complete" if completed else ""
+	var wait := "%.1fs" % _remaining
+	match trial_id:
+		"labyrinth":
+			if stage == 3:
+				return "Three indices locked. Use E at the exit."
+			if _passed:
+				return "E at the %s index beyond the crossing." % LANES[_pick(1)]
+			return "Walk through %s · Shift in %.1fs\nNext opening: %s" % [LANES[_open_lane()], 6.0 - fmod(_elapsed, 6.0), LANES[(_open_lane() + 1) % 3]]
+		"threads":
+			if not _active:
+				return "Press E at TOW to attach the sled."
+			return "Tether %.1f / 5 m · Walk slowly or wait.\nE at SECURE when the sled is within 2 m." % _feet.distance_to(_sled)
+		"illusions":
+			if _selected == _pick():
+				return "Stand still on SOLID · %d%%" % int(_hold * 100)
+			return "Support mark: %s · E to probe\nStand on a solid tile for one second." % RUNES[_pick()]
+		"glass":
+			if stage == 3:
+				return "Use E at the emitter to stop the waves."
+			if not _active:
+				return "Watch the practice wave.\nPress E by a panel to start a real wave."
+			return "Wave in %s · %s" % [wait, "Crouch at LOW SHIELD" if stage == 1 else "Stay at SHIELD"]
+		"babel":
+			var load_total := 0
+			for i in _supports:
+				load_total += i + 1
+			return "Clamped %d/2 · Load %d / %d\nE to toggle a block or test at the press." % [_supports.size(), load_total, _load()]
+		"mirrors":
+			if _remaining > 0.0:
+				return "Phantom fading · %s" % wait
+			return "Look for %s plus a scratch.\nE inspect · E again to enter" % ["LEFT", "RIGHT"][_pick(1, 2)]
+		"abyss":
+			if not _active:
+				return "E at START, then follow the beam."
+			return "%s · Hold E at the far end %d%%" % ["GUST! Crouch" if _gust() else "Gust in %.1fs" % (3.0 - fmod(_elapsed, 5.0)), int(_hold * 100)]
+		"chains":
+			if not _active:
+				return "E pin LIGHT, then HEAVY.\nRelease the middle brake within 8s."
+			return "%s · %s" % [wait, "E at BRAKE" if _passed else "E pin HEAVY"]
+		"marionette":
+			if not _active:
+				return "E to begin · Stay near the stage.\nBow = crouch · Step = walk · Freeze = still"
+			if _remaining > 9.0:
+				return "Preview · %s  %s  %s\nFollow [ ] only. Ignore broken frames." % [POSES[_pose(0)], POSES[_pose(1)], POSES[_pose(2)]]
+			var beat := floori((12.0 - _remaining) / 3.0) - 1
+			if beat < _selected:
+				return "Matched · Next beat in %.1fs" % (_remaining - (2 - beat) * 3)
+			return "[ %s ]   / %s ...\nRespond within %.1fs" % [POSES[_pose(beat)], POSES[(_pose(beat) + 1) % 4], _remaining - (2 - beat) * 3]
+		"spiral":
+			if not _active:
+				return "E at EXTEND. Follow the winding rail."
+			return "%s · %s" % [wait, "E on the landing to lock" if _passed else "Step on the middle tread"]
+		"time":
+			if not _active:
+				return "E at VESSEL to pick up 12s of charge."
+			return "Charge %s · %s\nCross the line, then E at DELIVER." % [wait, "Cut %.1fs" % _hold if _hold > 0.0 else "Thread costs 4s · E cutter"]
+		"gauntlet":
+			if _passed:
+				return "E at DOOR" + (" · %s" % wait if stage == 1 else "")
+			if stage == 0:
+				return "Walk across now · Grid dark" if _grid_open() else "Beam active. Wait %.1fs" % (2.0 - fmod(_elapsed, 5.0))
+			if stage == 1:
+				return "Cross the line · %s" % wait if _remaining > 0.0 else "Stand on PRESS to open the latch."
+			return "Crouch across the sweep line."
+		"carousel":
+			return "Wait on the south arc near the entrance.\nE at a moving brake marked OPEN."
+		"masks":
+			if _passed:
+				return "E at the middle stand to bank your seal."
+			var worn: String = FACES[_selected] if _selected >= 0 else "none"
+			return "Threat %s · Worn %s\nStill/noise · Hollow/sight · Lantern/dark" % [THREATS[_threat()], worn]
+		"bone":
+			if _selected == -1:
+				return "E take SHORT for NEAR + brace\nor HEAVY for FAR without a brace."
+			if _active:
+				return "%s · E at %s" % [wait, "LOCK" if _passed else "BRACE"]
+			return "%s · Install at %s" % [wait, "NEAR" if _selected == 0 else "FAR"]
+		"whispers":
+			if not _active:
+				return "E at BELL to identify the honest speaker."
+			return "Trust %s · Read its gate claim.\nWest = left, middle = centre, east = right." % RUNES[_pick()]
+	return ""
+
+
+static func _entry(id: String, title: String, summary: String, instructions: Array, controls: String, checkpoints: String) -> Dictionary:
+	return {"trial_id": id, "slot_id": "annex", "title": title, "summary": summary,
+		"instructions": instructions, "controls": controls, "checkpoints": checkpoints}
+
+
+static func catalogue() -> Array[Dictionary]:
+	return [
+		_entry("labyrinth", "The Labyrinth of Shadows", "Navigate three shifting crossings and open the exit.", [
+			"Read the open lane and the six-second shift clock.",
+			"Walk through the open frame, then use the index lever beyond it.",
+			"A red lane rejects the crossing. Wait for it to reopen or change lanes.",
+			"Activate the far exit after all three switches.",
+		], "Walk through frame · E switch / exit", "Each index locks its crossing."),
+		_entry("threads", "Threads of Fate", "Tow a partner sled to three anchors without breaking the tether.", [
+			"Attach the sled at the start of each crossing.",
+			"Walk towards the next anchor. Stop to let the sled catch up before the tether stretches to five metres.",
+			"Secure both ends with E. A broken tether sends the sled back one stop.",
+		], "E attach / secure · Walk or crouch to tow", "Both ends lock at each anchor."),
+		_entry("illusions", "Bridge of Illusions", "Probe three banks of uncertain tiles and cross on stable supports.", [
+			"Match the bank engraving to a tile's symbol and test its support with E.",
+			"A hollow response warns of a fracture. Step away or probe another tile.",
+			"Stand still on a certified tile for one second to lock the span.",
+		], "E probe · Stand on tile", "Locked spans stay solid."),
+		_entry("glass", "Glass Symphony", "Shelter from three sound waves and silence the emitter.", [
+			"Inspect a panel with E to start a wave. Only a solid shield stops sound.",
+			"Stay close to the solid panel until the wave arrives. Crouch at a low shield.",
+			"Missed waves can be retried. Shut off the far emitter with E.",
+		], "E start wave / shut down · Ctrl crouch", "Each sheltered wave locks a shutter."),
+		_entry("babel", "The Tower of Babel", "Balance pairs of supports to raise three tower platforms.", [
+			"Read the load shown at the tower press.",
+			"Choose two different supports whose ratings add up to that load. Press E again to remove a choice.",
+			"Operate the press to test the pair. Replace any unsupported combination.",
+		], "E clamp / remove / test", "Each balanced platform stays braced."),
+		_entry("mirrors", "Mirrors of Deceit", "Inspect three galleries for a genuine reflection.", [
+			"Read the original arrow and look for the matching direction with a scratch.",
+			"Press E to inspect a mirror, then again to cross it.",
+			"Other mirrors can be inspected before you commit. False passages trigger a short warning.",
+		], "E inspect · E again enter", "True passages stay open."),
+		_entry("abyss", "The Abyss Walk", "Brace against gusts and secure three narrow beams.", [
+			"Use E on the near anchor to enter the marked lane.",
+			"Follow the line. Crouch to brace during gusts. Straying off the beam breaks balance.",
+			"Stand still by the far stabilizer and hold E for one second.",
+		], "E start · Ctrl brace · Hold E secure", "Each stabilized beam becomes a refuge."),
+		_entry("chains", "Warden’s Chains", "Move a locked carriage using two temporary counterweights.", [
+			"Start with the lighter weight. A pin buys eight seconds of slack.",
+			"Pin the heavier weight before the first latch expires.",
+			"Pull the middle brake to release the carriage while both pins are set.",
+		], "E pin / release brake", "Cleared locks stay open."),
+		_entry("marionette", "The Marionette’s Dance", "Perform three timed phrases while ignoring broken frames.", [
+			"Use E on the stage to preview the real sequence.",
+			"Copy only the action inside square brackets. Ignore broken frames.",
+			"Bow by crouching, jump, freeze upright or take a step during each response window.",
+		], "E begin · Ctrl bow · Space jump · Move / stop", "A miss restarts only the current phrase."),
+		_entry("spiral", "The Spiral Stairs", "Follow a winding rail through three timed landings.", [
+			"Use the starting lever to extend a section for ten seconds.",
+			"Walk over the middle tread before operating the landing lever.",
+			"Follow the new rail direction from the locked landing. Retry if the treads retract.",
+		], "E extend / lock · Walk over tread", "Each landing is a safe restart point."),
+		_entry("time", "Strings of Time", "Deliver a charged vessel through three fields of delay threads.", [
+			"Pick up a vessel. Its twelve seconds of charge begin immediately.",
+			"Walk through the gap or use E at the cutter to silence the thread for four seconds.",
+			"Contact costs four seconds. Deliver the vessel before its charge expires.",
+		], "E pick up / cut / deliver", "Each delivery supplies a fresh vessel."),
+		_entry("gauntlet", "The Gauntlet", "Pass a beam grid, a pressure latch and a sweep arm.", [
+			"Cross the first marked line when the grid is dark.",
+			"Stand on the plate to hold the second gate open for five seconds.",
+			"Crouch through the last sweep. Activate the door after each obstacle.",
+		], "Walk · Ctrl duck · E door", "Each door locks behind you."),
+		_entry("carousel", "The Infernal Carousel", "Catch three moving brakes at the southern access window.", [
+			"Wait near the south side of the rotating ring, towards the entrance.",
+			"Press E on a passing brake while its window reads OPEN.",
+			"Each secured brake slows the ring. Wait for another unlocked brake.",
+		], "E brake in open arc", "Engaged brakes stay locked."),
+		_entry("masks", "Masks of Fear", "Use three protective faces to recover phantom seals.", [
+			"Choose Still against noise, Hollow against sight or Lantern against darkness.",
+			"Wear the matching mask at the phantom pedestal and collect its seal.",
+			"Return it to the central stand before changing masks.",
+		], "E wear / retrieve / bank", "Each deposited seal is permanent."),
+		_entry("bone", "The Bone Bridge", "Build three supported spans before the basin overheats.", [
+			"Choose a short beam for the near rack or a reinforced beam for the far rack.",
+			"Install the beam in its matching socket. The short route also requires a brace.",
+			"Use the far anchor before the heat timer expires. Supplies replenish on a failed build.",
+		], "E carry / install / brace / anchor", "Anchored spans survive the heat."),
+		_entry("whispers", "Whispers of the Void", "Test competing testimony against the engraved bell at each gate.", [
+			"Inspect the bell to reveal the gate's engraving.",
+			"Read the three speakers. Trust only the speaker whose mark matches the bell.",
+			"Open the gate named by that speaker. A false route sends you back to the bell.",
+		], "E inspect bell / open gate", "Each correct gate remains unlocked."),
+	]

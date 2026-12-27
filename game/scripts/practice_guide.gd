@@ -6,19 +6,19 @@ const PracticeState = preload("res://scripts/practice_state.gd")
 
 
 static func entry(trial_id: String) -> Dictionary:
-	for row: Dictionary in PracticeState.catalogue():
-		if row.trial_id == trial_id:
-			return row.duplicate(true)
-	return {}
+	return PracticeState.entry(trial_id)
 
 
 static func snapshot(game, records: Dictionary) -> Dictionary:
 	var session = game.director.practice
-	var row: Dictionary = entry(session.trial_id)
+	var row: Dictionary = game.practice_entry
 	var state = game.director.trial_set
 	var actor_id: int = game.player.get_instance_id()
 	var heading: String = "READ THE STATION"
 	var text_value: String = row.get("summary", "")
+	if session.slot_id == "annex":
+		heading = "INSPECTION HALL"
+		text_value = str(row.summary) + "\n\n" + str(row.checkpoints)
 	match session.trial_id:
 		"silent":
 			heading = "DELIVER THE WHISPER" if game.player.carrying >= 0 else "FIND A WHISPER"
