@@ -207,7 +207,7 @@ func footfall(actor: EyesSurvivor, loudness: float, clock: float) -> void:
 
 
 func wet_step(actor: EyesSurvivor, loudness: float) -> bool:
-	if not is_instance_valid(_decay) or not _decay.wet_step(actor.global_position,loudness):
+	if not is_instance_valid(_decay) or not _decay.wet_step(actor.global_position,loudness,actor):
 		return false
 	var gain := -26.0+10.0*loudness
 	if actor.is_bot:

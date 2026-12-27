@@ -51,10 +51,12 @@ jobs:
           for suite in suites:
               cases.append((suite, [godot, '--headless', '--path', 'game', '--fixed-fps', '60',
                                     '--audio-driver', 'Dummy', '--script', f'res://tests/{suite}']))
-          for level in ('standard', 'ruthless'):
-              cases.append((f'realms-{level}', [godot, '--headless', '--path', 'game', '--fixed-fps', '60',
+          # Seed 2 reverses each gallery. Void 4 adds the remaining Spiral trial.
+          for label, args in [('standard', ['standard']), ('ruthless', ['ruthless']),
+                              ('reverse', ['story', 'all', '2']), ('spiral', ['story', 'void', '4'])]:
+              cases.append((f'realms-{label}', [godot, '--headless', '--path', 'game', '--fixed-fps', '60',
                   '--audio-driver', 'Dummy', '--script', 'res://tests/test_realm_pressure.gd',
-                  '--', 'both', level]))
+                  '--', 'both', *args]))
           cases.append(('listening', [godot, '--headless', '--path', 'game', '--fixed-fps', '60',
               '--audio-driver', 'Dummy', '--script', 'res://tests/capture_listening.gd',
               '--', str(logs_dir / 'listening')]))
@@ -137,7 +139,7 @@ jobs:
               record(f'realms_{view}', target)
           staged = {
               'depths': [f'{realm}-{floor}' for realm in ['carnival','archive','dollhouse','void']
-                         for floor in ['loft','cellar','plate']] + ['boards','breach','ascent','descent','splash','cabinet','playbills','shields'],
+                         for floor in ['loft','cellar','plate']] + ['boards','breach','ascent','descent','splash','tracks','cabinet','playbills','shields'],
               'hunters': ['stalk','windup','hollow','listener','reflection','seamstress','usher'],
               'portraits': ['survivors','alternates','vigil','alarm','guard'],
               'immersion': ['title','settings','danger','economy'],
@@ -156,7 +158,7 @@ jobs:
               assert f'THE_EYES_VISUAL_FIXTURE view={view} ' in result
               assert f'QA_CAPTURE {target} result=0' in result
               record(view, target)
-          assert len(images) == 68 and len({r['path'] for r in images}) == 68
+          assert len(images) == 69 and len({r['path'] for r in images}) == 69
           (output / 'VISUAL_PROVENANCE.json').write_text(json.dumps({
               'schema_version': 1, 'source_commit': os.environ['GITHUB_SHA'],
               'workflow_run': os.environ['GITHUB_RUN_ID'], 'engine': '4.7.2',

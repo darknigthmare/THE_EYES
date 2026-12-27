@@ -1,13 +1,31 @@
 extends "res://tests/test_inspection_routes.gd"
 ## Solo uses the Workshop input driver and the TAB grid, Squad issues Work.
 ## Run both roles against the actual Story Eye by default. To reproduce a
-## particular run, pass -- [survivor|squad|both] [difficulty] [realm].
+## particular run, pass -- [survivor|squad|both] [difficulty] [realm|all] [seed].
 var route_failures := 0
 var towing := false
 var difficulty := "story"
 
 
 func _run() -> void:
+	var roles := ["survivor","squad"]
+	var rooms := ["carnival","dollhouse","void","archive"]
+	var args := OS.get_cmdline_user_args()
+	var trial_seed := args[3].to_int() if args.size() == 4 else 1
+	if args.size() > 4 or (args.size() and args[0] not in roles and args[0] != "both") \
+			or (args.size() >= 2 and args[1] not in ["story","standard","ruthless"]) \
+			or (args.size() >= 3 and args[2] != "all" and args[2] not in rooms) \
+			or (args.size() == 4 and (not args[3].is_valid_int() or not TrialSet.valid_practice_seed(trial_seed))):
+		_reject("expected -- [survivor|squad|both] [story|standard|ruthless] [realm|all] [seed 1–999999]")
+		quit(1)
+		return
+	if args.size() >= 1 and args[0] != "both":
+		roles = [args[0]]
+	if args.size() >= 2:
+		difficulty = args[1]
+	if args.size() >= 3 and args[2] != "all":
+		rooms = [args[2]]
+
 	game = MAIN_SCENE.instantiate()
 	root.add_child(game)
 	await process_frame
@@ -16,25 +34,10 @@ func _run() -> void:
 	game.ui.settings.audio = false
 	var journal: Dictionary = game.practice_journal.duplicate(true)
 	var ledger := FileAccess.get_sha256("user://last_observance.json") if FileAccess.file_exists("user://last_observance.json") else ""
-	var roles := ["survivor","squad"]
-	var rooms := ["carnival","dollhouse","void","archive"]
-	var args := OS.get_cmdline_user_args()
-	if args.size() > 3 or (args.size() and args[0] not in roles and args[0] != "both") \
-			or (args.size() >= 2 and args[1] not in ["story","standard","ruthless"]) \
-			or (args.size() == 3 and args[2] not in rooms):
-		_reject("expected -- [survivor|squad|both] [story|standard|ruthless] [realm]")
-		quit(1)
-		return
-	if args.size() >= 1 and args[0] != "both":
-		roles = [args[0]]
-	if args.size() >= 2:
-		difficulty = args[1]
-	if args.size() == 3:
-		rooms = [args[2]]
-	print("PRESSURE ",difficulty," ",rooms," ",roles)
+	print("PRESSURE ",difficulty," ",rooms," ",roles," seed=",trial_seed)
 	for id: String in rooms:
 		for role: String in roles:
-			await _match(role,1,id)
+			await _match(role,trial_seed,id)
 	game.start_match("survivor","Keeper","story",271126,"first")
 	await physics_frame
 	if game.hall != null or game.inspection != null or game.arena.eyes[0].get_parent() != game.arena \

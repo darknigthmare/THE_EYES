@@ -84,9 +84,22 @@ func _test_instancing(game) -> void:
 	var spray: MultiMeshInstance3D = decay.get_node("Spray")
 	_check(batches.has(spray) and spray.multimesh.instance_count == 14 and not spray.visible, "one reusable batch for all droplets")
 	batches.erase(spray)
+	var tracks: MultiMeshInstance3D = decay.get_node("WetTracks")
+	_check(batches.has(tracks) and tracks.multimesh.instance_count == 20 and not tracks.visible,"one hidden footprint pool")
+	batches.erase(tracks)
 	_check(batches.size() - trap_ticks.size() == 21, "220 decorations use 21 local batches")
 	if DisplayServer.get_name() != "headless":
 		arena.reduced_motion = false
+		var slope := Vector3(0,1,-0.56).normalized()
+		var base := Transform3D(Basis.IDENTITY,Vector3(1,2,-3))
+		for step in 4:
+			tracks._stamp(base,slope,step)
+			var mark := tracks.global_transform * tracks.multimesh.get_instance_transform(step)
+			var stain := tracks.multimesh.get_instance_custom_data(step)
+			_check(mark.basis.y.is_equal_approx(slope) and absf((mark.origin-base.origin).dot(slope)-0.006)<0.001,"heel grounded on sloping floor")
+			_check((mark.origin.x>base.origin.x) == (step%2==0) and is_equal_approx(mark.basis.determinant(),1.0),"alternating foot and upright sole")
+			_check(stain.r > 0.99 and absf(stain.b-(1.0-0.18*step)) < 0.01,"wetness attenuates with distance")
+		tracks.clear()
 		_check(decay.wet_step(decay.to_global(decay._pools[0]),0.83), "contact over standing water")
 		decay._splash(0.1)
 		for index in spray.multimesh.instance_count:

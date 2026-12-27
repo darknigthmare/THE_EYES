@@ -39,6 +39,7 @@ var _radii: Array[Vector2] = []
 var _boot := STILL
 var _previous := STILL
 var _droplets: MultiMeshInstance3D
+var _tracks := preload("res://scripts/wet_tracks.gd").new()
 var _age := 0.0
 var _reduced := false
 
@@ -64,6 +65,9 @@ func build(arena, half_size: Vector2, has_portals: bool = false) -> void:
 	_wings.shader = preload("res://assets/materials/paper_moths.gdshader")
 	for mat: ShaderMaterial in [_film,_veil,_impression]:
 		mat.set_shader_parameter("grain",grain)
+
+	_tracks.build(grain)
+	add_child(_tracks)
 
 	var films := SurfaceTool.new()
 	var solids := SurfaceTool.new()
@@ -188,21 +192,33 @@ func _gallery_damage(films: SurfaceTool, solids: SurfaceTool, passage) -> void:
 			_roots(solids,stain+Vector3.DOWN*1.66-inward*0.012,-along)
 
 
-func wet_step(world: Vector3, loudness: float) -> bool:
-	var point := to_local(world)
+func _pool_index(point: Vector3) -> int:
 	for i in _pools.size():
 		var v := point-_pools[i]
-		if absf(v.y) > 0.21 or (Vector2(v.x,v.z)/_radii[i]).length_squared() > 1.0:
-			continue
-		if not _arena.reduced_motion:
-			if _boot.z >= 0.0:
-				_previous = _boot
-			_boot = Vector3(point.x,point.z,0.0)
-			_droplets.position = Vector3(point.x,_pools[i].y,point.z)
-			_droplets.scale = Vector3.ONE*clampf(0.39+loudness,0.4,1.0)
-			_splash(0.0)
-		return true
-	return false
+		if absf(v.y) <= 0.21 and (Vector2(v.x,v.z)/_radii[i]).length_squared() <= 1.0:
+			return i
+	return -1
+
+
+func contains_water(world: Vector3) -> bool:
+	return _pool_index(to_local(world)) >= 0
+
+
+func wet_step(world: Vector3, loudness: float, actor: EyesSurvivor = null) -> bool:
+	var point := to_local(world)
+	var pool := _pool_index(point)
+	if pool < 0:
+		return false
+	if not _arena.reduced_motion:
+		if actor != null:
+			_tracks.soak(actor)
+		if _boot.z >= 0.0:
+			_previous = _boot
+		_boot = Vector3(point.x,point.z,0.0)
+		_droplets.position = Vector3(point.x,_pools[pool].y,point.z)
+		_droplets.scale = Vector3.ONE*clampf(0.39+loudness,0.4,1.0)
+		_splash(0.0)
+	return true
 
 
 func _splash(delta: float) -> void:
@@ -376,6 +392,7 @@ func _reset_motion() -> void:
 	_boot = STILL
 	_previous = STILL
 	_droplets.hide()
+	_tracks.clear()
 	_film.set_shader_parameter("boot",STILL)
 	_film.set_shader_parameter("previous",STILL)
 	_drip_in = _rng.randf_range(0.5,3.8)
@@ -391,6 +408,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_tick_water(delta)
 	_splash(delta)
+	_tracks.advance(delta)
 	if _figure.visible:
 		_tick_illusion(delta)
 	elif _haunt_in > 0.0:

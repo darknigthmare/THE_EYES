@@ -81,6 +81,7 @@ func _run() -> void:
 			decay.wet_step(point,0.98)
 			decay._splash(0.164)
 			await _capture("splash")
+			await _track_shot(cam,decay)
 	game.start_match("survivor","Keeper","story",2,"carnival")
 	game.director.step(8.0)
 	game.ui.root.hide()
@@ -105,3 +106,28 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	quit(1 if failed else 0)
+
+
+# Walk from a puddle onto the incline using the live collision shape.
+func _track_shot(cam: Camera3D, decay) -> void:
+	var actor: EyesSurvivor = game.player
+	var basin: Vector3 = decay.to_global(decay._pools[-6])
+	actor.global_transform = Transform3D(Basis.IDENTITY,basin)
+	actor.velocity = Vector3.DOWN*4
+	await physics_frame
+	actor.move_and_slide()
+	game.soundscape.wet_step(actor,0.8)
+	for tick in 103:
+		actor.velocity = Vector3.FORWARD*3.0
+		actor.move_and_slide()
+		decay._tracks.advance(1.0/60)
+	if decay._tracks._next != 4:
+		push_error("Missing contacts on the upper landing")
+		failed = true
+		return
+	var original_fov := cam.fov
+	cam.fov = 49
+	cam.global_position = basin+Vector3(-0.81,1.32,-1.62)
+	cam.look_at(basin+Vector3(0,-0.23,-2.66))
+	await _capture("tracks")
+	cam.fov = original_fov

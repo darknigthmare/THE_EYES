@@ -28,6 +28,14 @@ func _run() -> void:
 	await physics_frame
 	game.ui.minimap.show()
 	game._update_hud()
+	var decay = game.hall.get_node("EnvironmentalDecay")
+	hidden.global_position = game.hall.to_global(decay._pools[0])
+	hidden.velocity = Vector3.DOWN*4
+	hidden.move_and_slide()
+	_check(hidden.is_on_floor(),"operator contacts water in Eye mode")
+	game._ally_step(0.8,hidden)
+	_check(decay._tracks._boots.is_empty() and not decay._tracks.visible,"no footprints reveal a survivor to the Eye")
+	hidden.global_position = game.hall.to_global(Vector3(15,0,-2.5))
 	_check(not game.hall.passage.arrow.visible,"Eye sees no route compass")
 	_check(not game.eye_sees(hidden.target_point()),"east wing hides the carrier")
 	_check(game.inspection.travelling and game.ui.map_route.is_empty(),"Eye cannot see the carrier's route")
@@ -50,6 +58,7 @@ func _selection() -> void:
 	cases += 1
 	var catalogue := {}
 	for id: String in Plan.NAMES:
+		var pressure_trials := {}
 		for n in range(1,17):
 			var a := TrialSet.new()
 			var b := TrialSet.new()
@@ -62,6 +71,10 @@ func _selection() -> void:
 			_check(Plan.signs(id,n)[0] == -Plan.signs(id,n+1)[0],"seed reverses crossing order")
 			for trial in draw:
 				catalogue[trial] = true
+				# The live route suite runs seed 2 in reverse, plus the spiral in seed 4.
+				if n in [1,2] or (id == "void" and n == 4):
+					pressure_trials[trial] = true
+		_check(Plan.POOLS[id].all(func(t): return pressure_trials.has(t)),"live routes cover the pool of "+id)
 	_check(Rules.IDS.all(func(t): return catalogue.has(t)),"every hall mechanism is selectable")
 
 
@@ -139,6 +152,59 @@ func _check_screens(hall) -> void:
 			_check(game.has_sight(hall.to_global(Vector3(lane*3,2.52,z-0.8)),hall.to_global(Vector3(lane*3,2.52,z+0.8))),"clear under end covers")
 
 
+func _check_tracks(hall) -> void:
+	var actor: EyesSurvivor = game.player
+	var initial := actor.global_transform
+	var decay = hall.get_node("EnvironmentalDecay")
+	var tracks = decay._tracks
+	var basin: Vector3 = hall.to_global(decay._pools[-6])
+	actor.global_position = basin
+	actor.velocity = Vector3.DOWN*4
+	actor.move_and_slide()
+	_check(actor.is_on_floor() and game.soundscape.wet_step(actor,0.8),"wet boot in upper gallery while muted")
+	tracks.advance(6.1)
+	_check(tracks._boots.has(actor) and not tracks.visible,"waiting in standing water keeps soles wet without stamping")
+	# Walk from a level landing down the north ramp under real collisions.
+	for tick in 103:
+		actor.velocity = Vector3.FORWARD*3.0
+		actor.move_and_slide()
+		tracks.advance(1.0/60)
+		if tick == 16:
+			_check(not tracks.visible,"no dry contact yet")
+		if tick == 45:
+			_check(tracks.visible and tracks._next == 1,"first step out leaves a single wet sole")
+	_check(tracks.visible and tracks._boots.is_empty() and tracks._next == 4,"a wet boot dries after four contacts")
+	_check(tracks._ink[0].r < tracks._ink[3].r and tracks._ink[0].b > tracks._ink[3].b,"separate drying time and contact strength")
+	tracks.advance(6.1)
+	_check(not tracks.visible and tracks._next == 0,"marks fade and release the batch")
+	actor.global_position = basin
+	actor.velocity = Vector3.DOWN*4
+	actor.move_and_slide()
+	game.soundscape.wet_step(actor,0.8)
+	for tick in 8:
+		actor.velocity = Vector3(6,5,0)
+		actor.move_and_slide()
+		tracks.advance(1.0/60)
+	_check(not actor.is_on_floor() and not tracks.visible,"airborne feet leave no marks")
+	actor.global_transform = initial
+	actor.velocity = Vector3.ZERO
+	tracks.advance(1.0/60)
+	_check(tracks._boots.is_empty(),"a teleport removes suspended tracks")
+	for i in 25:
+		tracks._stamp(initial,Vector3.UP,i%4)
+	_check(tracks._next == 5 and tracks.multimesh.visible_instance_count == 20,"recycle oldest stamps in a full squad")
+	game.arena.reduced_motion = true
+	decay._physics_process(1.0/60)
+	_check(not tracks.visible and tracks._boots.is_empty(),"reduced motion clears the batch")
+	_check(decay.wet_step(basin,0.8,actor) and tracks._boots.is_empty(),"reduced motion retains the wet sound")
+	game.arena.reduced_motion = false
+	decay._physics_process(1.0/60)
+	tracks.soak(actor)
+	decay.activate(null)
+	_check(not tracks.visible and tracks._boots.is_empty(),"changing rooms dries every boot")
+	decay.activate(game.soundscape)
+
+
 func _check_room(id: String) -> void:
 	cases += 1
 	game.start_match("survivor","Keeper","standard",1,id)
@@ -160,6 +226,7 @@ func _check_room(id: String) -> void:
 	_check(game.navigation.region.size.y == 31,id+" complete north-south area")
 	if id == "carnival":
 		_check_stage_sight(hall)
+		_check_tracks(hall)
 	if id == "dollhouse":
 		var casts := route.get_node("Porcelain") as MultiMeshInstance3D
 		_check(casts != null and casts.multimesh.instance_count == 14,"four cabinets and ten hanging casts share one batch")

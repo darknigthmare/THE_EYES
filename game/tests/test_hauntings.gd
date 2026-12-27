@@ -48,7 +48,7 @@ func _run() -> void:
 
 	cases += 1
 	for location in [observatory,hall]:
-		_check(location.get_child_count() == 5, "two surfaces, a reusable bead, a splash batch and a veil")
+		_check(location.get_child_count() == 6, "two surfaces, a reusable bead, splash and footprint batches and a veil")
 		_check(location.find_children("*","CollisionObject3D",true,false).is_empty(), "decay has no collisions")
 		_check(location._joints.size() == 12, "one pool per leaking coupling")
 		_check(not location.is_physics_processing(), "inactive room stays still")
