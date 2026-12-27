@@ -116,6 +116,7 @@ func _check_room(id: String) -> void:
 	game._update_hud()
 	_check(game.ui.map_route.size() > 4 and game.ui.map_width == route.width,"map displays local route")
 	_check(hall.points.size() == 1 and hall.points[0].position == route.station.position,"mapped plate is the physical target")
+	_check(not hall.occupies_floor(hall.to_global(route.station.position)),"route plate is clear of tall fixtures")
 	_place(route.targets[1])
 	game.inspection.step(1.0/60)
 	_check(route.index == 0,"second contact cannot skip the first")

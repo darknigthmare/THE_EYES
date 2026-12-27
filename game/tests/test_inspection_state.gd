@@ -75,6 +75,8 @@ func _powers() -> void:
 	_check(director.seals.values().count(true) == 1 and game.hall.rules == director.annex,"repeated settlement advances exactly once")
 	_check(game.shadows.is_empty() and game.traps[6].state == "idle","clear stale hazards")
 	_check(director.time_left == before and director.energy == 2.0 and director.cooldowns.blink > 0.0 and bot.eliminated,"carry costs across layouts")
+	match_room.open_exit()
+	_check(not game.hall.occupies_floor(match_room.exit_point),"exit marker is an open gate")
 
 
 func _delegation() -> void:

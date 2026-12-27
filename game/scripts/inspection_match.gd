@@ -172,7 +172,7 @@ func _escort(data: Dictionary, i: int, delta: float) -> void:
 func open_exit() -> void:
 	for bar in exit_trim:
 		bar.material_override = game.arena.mats.cyan
-	hall.points = [{"label":"EXIT","position":EXIT,"lit":true,"danger":false}]
+	hall.points = [{"kind":"gate","label":"EXIT","position":EXIT,"lit":true,"danger":false}]
 	hall.arena.inscription("EXIT   /   HOLD E",Vector3(0,2.2,-14.95),Color("b8f5de"),31,hall)
 	for data in game.bots:
 		data.repath = 0.0

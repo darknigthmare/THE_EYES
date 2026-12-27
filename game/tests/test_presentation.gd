@@ -80,7 +80,21 @@ func _test_instancing(game) -> void:
 	cases += 1
 	var batches := arena.find_children("*", "MultiMeshInstance3D", true, false)
 	var trap_ticks := arena.find_children("TrapTicks*", "MultiMeshInstance3D", true, false)
+	var decay = arena.get_node("EnvironmentalDecay")
+	var spray: MultiMeshInstance3D = decay.get_node("Spray")
+	_check(batches.has(spray) and spray.multimesh.instance_count == 14 and not spray.visible, "one reusable batch for all droplets")
+	batches.erase(spray)
 	_check(batches.size() - trap_ticks.size() == 21, "220 decorations use 21 local batches")
+	if DisplayServer.get_name() != "headless":
+		arena.reduced_motion = false
+		_check(decay.wet_step(decay.to_global(decay._pools[0]),0.83), "contact over standing water")
+		decay._splash(0.1)
+		for index in spray.multimesh.instance_count:
+			var drop := spray.multimesh.get_instance_transform(index)
+			_check(drop.is_finite() and drop.origin.y > 0.02 and drop.basis.determinant() > 0, "native splash %d lifts clear of water" % index)
+		decay._splash(1.0)
+		_check(not spray.visible, "the native spray settles")
+		print("Spray readback: 14 native transforms")
 	for x in range(-24, 25, 6):
 		var tiles: Array[Transform3D] = []
 		for z in range(-21, 22, 6):

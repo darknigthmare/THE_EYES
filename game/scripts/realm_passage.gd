@@ -179,7 +179,7 @@ func begin() -> void:
 func _mark() -> void:
 	station.position = targets[index]
 	plaque.text = [wing.to_upper()+"  /  N","BREACH" if shortcut else floor_name.to_upper(),wing.to_upper()+"  /  S","RETURN"][index]
-	hall.points.assign([{"label":plaque.text,"position":station.position,"lit":true,"danger":false}])
+	hall.points.assign([{"kind":"plate","label":plaque.text,"position":station.position,"lit":true,"danger":false}])
 	for i in lamps.size():
 		var on_route := index in [0,2] and i == (0 if side < 0 else 2)+(1 if index == 2 else 0)
 		lamps[i].light_energy = 4.3 if on_route else 2.1
