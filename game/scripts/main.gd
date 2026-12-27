@@ -1690,7 +1690,7 @@ func _update_hud() -> void:
 	if squad_world != null and player.downed:
 		var row = squad_world.state.member(player.get_instance_id())
 		hint = "DOWNED / %.0fs remaining / Rescue %.1f of 6s" % [float(row.bleed_left),float(row.revive_progress)]
-		ability = "WAIT FOR AN ALLY / One successful rescue allowed"
+		ability = "WAIT FOR AN ALLY / 1 RESCUE ONLY"
 	elif squad_world != null and player.eliminated:
 		ability = "WATCHING AN ALLY / 1–4 or wheel"
 	if eye_mode:

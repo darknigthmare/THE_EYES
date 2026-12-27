@@ -62,6 +62,11 @@ Dans [la séquence de 20 secondes](qa/beneath/sequence.mp4), observe la
 brèche à 12 s puis le cercle d’attaque du Hollow à 16 s. Le [test au
 casque](qa/beneath/headphones.wav) commence par un pas à gauche puis à droite.
 
+L’affichage adapte la taille des commandes et des messages de secours aux
+petites fenêtres. Tu peux réduire **3D RESOLUTION** pour alléger le rendu sans
+réduire le texte. Compare la même entrée dans la Maison de poupées sous
+[OpenGL](qa/beneath/squad-gl.png) et [Vulkan](qa/beneath/squad-vk.png).
+
 Sur une carte compatible, la commande `THE_EYES.exe --rendering-method forward_plus`
 active le brouillard volumétrique et la diffusion sous la surface de l’Œil.
 Un lancement normal utilise OpenGL. Les sauvegardes restent dans le même dossier.

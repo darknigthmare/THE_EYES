@@ -97,6 +97,7 @@ var is_eye_mode: bool = false
 var squad_enabled: bool = false
 var squad_panel: Panel
 var squad_order_label: Label
+var squad_keys_label: Label
 var squad_status_label: Label
 var squad_rescue_label: Label
 var squad_rows: Array[Dictionary] = []
@@ -168,6 +169,27 @@ func _fit_screen() -> void:
 		control.size = logical
 	top_band.position = -margin
 	top_band.size = Vector2(logical.x,142+margin.y)
+	_fit_hud_readouts(get_viewport().get_final_transform().get_scale().x)
+
+
+func _fit_hud_readouts(canvas_scale: float) -> void:
+	# Keep the small print near 12 display pixels as the 1440 × 900 canvas
+	# shrinks. The layout limits below leave room for the longest trial and
+	# for both lines of a rescue. Changing 3D resolution never rescales type.
+	var size := clampi(roundi(12.0/maxf(0.75,canvas_scale)),10,14)
+	controls_label.add_theme_font_size_override("font_size",size+2)
+	for field: Label in [ability_label,eye_label,squad_keys_label,squad_status_label]:
+		field.add_theme_font_size_override("font_size",size)
+	for field: Label in [health_label,seal_heading,compass_label,stats_label,squad_order_label]:
+		field.add_theme_font_size_override("font_size",maxi(11,size))
+	gaze_label.add_theme_font_size_override("font_size",maxi(12,size))
+	for field: Label in seal_labels.values():
+		field.add_theme_font_size_override("font_size",clampi(size,12,13))
+	for row in squad_rows:
+		row.state.add_theme_font_size_override("font_size",size)
+		row.detail.add_theme_font_size_override("font_size",mini(12,size))
+		row.detail.add_theme_constant_override("line_spacing",0 if size >= 12 else 3)
+
 
 func _refresh_visible_panel(view: Control) -> void:
 	if view.is_visible_in_tree():
@@ -382,8 +404,8 @@ func _build_hud() -> void:
 	var names = {"silent":"I    SILENT COUNTDOWN","echoes":"II   TRIAL OF THE ECHOES","relay":"III  CLOCKWORK RELAY"}
 	var i: int = 0
 	for key in names:
-		seal_labels[key] = label(objective_box,names[key],Vector2(16,45+i*37),Vector2(224,22),12,PAPER,mono_font)
-		seal_status[key] = label(objective_box,"",Vector2(242,45+i*37),Vector2(54,22),12,MUTED,mono_font)
+		seal_labels[key] = label(objective_box,names[key],Vector2(16,45+i*37),Vector2(230,22),12,PAPER,mono_font)
+		seal_status[key] = label(objective_box,"",Vector2(248,45+i*37),Vector2(48,22),12,MUTED,mono_font)
 		seal_status[key].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		seal_bars[key] = _bar(objective_box,Vector2(16,72+i*37),Vector2(280,2),MINT)
 		i += 1
@@ -416,7 +438,7 @@ func _build_hud() -> void:
 	notification.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notification.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notification.set_deferred("size",Vector2(680,78))
-	controls_label = label(hud,"WASD / ZQSD  Move    SHIFT  Sprint    CTRL  Crouch    E  Interact    Q/A  Ability    G  Drop    TAB  Map    ESC  Pause",Vector2(192,864),Vector2(1056,28),12,PAPER,mono_font)
+	controls_label = label(hud,"WASD / ZQSD  Move    SHIFT  Sprint    CTRL  Crouch    E  Interact    Q/A  Ability    G  Drop    TAB  Map    ESC  Pause",Vector2(36,864),Vector2(1368,28),12,PAPER,mono_font)
 	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	# These two labels sit directly over the floor and warning lights.
@@ -522,7 +544,7 @@ func _build_squad() -> void:
 	squad_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label(squad_panel,"LOCAL SQUAD",Vector2(16,12),Vector2(306,23),13,GOLD,mono_font)
 	squad_order_label = label(squad_panel,"ORDER / WORK",Vector2(16,38),Vector2(306,23),11,PAPER,mono_font)
-	label(squad_panel,"B  Work    F  Follow    V  Hold",Vector2(16,65),Vector2(306,20),10,MINT,mono_font)
+	squad_keys_label = label(squad_panel,"B  Work    F  Follow    V  Hold",Vector2(16,65),Vector2(306,20),10,MINT,mono_font)
 	squad_status_label = label(squad_panel,"YOU + FOUR AI ALLIES",Vector2(16,89),Vector2(306,20),10,MUTED,mono_font)
 	for index in range(5):
 		var row_panel = panel(squad_panel,Vector2(12,118+index*72),Vector2(314,67),Color(0.065,0.115,0.135,0.8))
@@ -534,7 +556,7 @@ func _build_squad() -> void:
 		state_text.clip_text = true
 		var progress = _bar(row_panel,Vector2(10,29),Vector2(294,3),MINT)
 		progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var detail = label(row_panel,"",Vector2(10,35),Vector2(294,29),10,MUTED,mono_font)
+		var detail = label(row_panel,"",Vector2(10,35),Vector2(294,30),10,MUTED,mono_font)
 		detail.clip_text = true
 		squad_rows.append({"panel":row_panel,"name":name_text,"state":state_text,"bar":progress,"fill":progress.get_theme_stylebox("fill"),"detail":detail})
 		row_panel.hide()

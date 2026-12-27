@@ -162,6 +162,13 @@ share one pool of twenty marks. The Eye cannot follow these tracks.
 With reduced motion, the danger timer remains while the expanding ring,
 [spray](splash.png), footprints and peripheral apparitions are suppressed.
 
+Compare [OpenGL Compatibility](squad-gl.png) with [Vulkan Forward+](squad-vk.png)
+at 1152 × 720. Both captures open Dollhouse in Squad as Veil, seed 271126,
+with the High preset. Look for light in the air between the ceiling lamps
+and the mask marked **HOLLOW**. The squad roster and controls stay sharp.
+On this canvas the control font is 16 units (12.8 display pixels), up
+from 12 units (9.6 pixels). At 1920 × 1080 it remains 14.4 pixels.
+
 | Preset | Default 3D scale | MSAA | Local shadow atlas |
 | --- | ---: | ---: | ---: |
 | Low | 67% | Off | 512 |
@@ -231,7 +238,8 @@ audio thread. A second recording can differ slightly in event timing.
 
 ## How to read the evidence
 
-The PNGs here are unedited Godot renders from staged cameras on Linux.
+The PNGs here are unedited Godot renders on Linux. The two 720p Squad
+views use the starting camera. The other views use staged cameras.
 The match results above come from separate input-driven simulations.
 The [verification guide](../../../game/tests/README.md) lists the capture
 scripts and automatic checks. The Linux workflow records SHA-256 digests

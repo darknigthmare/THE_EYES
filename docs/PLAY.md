@@ -336,7 +336,8 @@ give away a teammate’s direction. Each realm has its own floor sound.
 
 **Picture** changes the 3D resolution, shadows and antialiasing. Low starts
 at 67%, Balanced at 83%, High and Ultra at 100%. Change the scene scale
-from 60% to 100% without resampling the HUD. Reactive lighting, the frame
+from 60% to 100% without resampling the HUD. At 720p, the game enlarges
+the key guide, rescue text and squad status. Reactive lighting, the frame
 limit and render statistics have separate switches. In the extracted Windows
 folder, run `BENCHMARK_1080P.cmd` for six High samples in two views. The
 report goes to `%APPDATA%\THE_EYES\profile.json`. Saved preferences and match

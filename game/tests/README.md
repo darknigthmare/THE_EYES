@@ -43,7 +43,7 @@ godot --headless --path game --editor --import
 | `test_soundscape.gd` | Audio buses, wall occlusion, breath, ducking, profile changes and lifecycle |
 | `test_binaural.gd` | Stereo impulse readback, timing, lateral attenuation, head turn and filtered voice limits |
 | `test_benchmark.gd` | Two fixed reference cameras, held input and focus loss, 24 paired realm runs, independent medians and file isolation |
-| `test_settings.gd` | Graphics profiles, independent trims, frame limits, captions, light recycling and config migration |
+| `test_settings.gd` | Graphics profiles, independent trims, frame limits, captions, light recycling, config migration and 720p HUD bounds across all 25 trial titles |
 | `test_hunters.gd` | Five species, sound, occlusion, cooldowns, joint lengths, admission and counterplay |
 | `test_realm_pressure.gd` | Solo and Squad under three difficulties, both wing orders, all 16 hall trials and Work delegation |
 | `test_presentation.gd` | Scene contracts in headless mode, plus actual instance readback in a native run |
@@ -145,6 +145,24 @@ resting pose, the first gasp and the shielding gesture. Hunters records the line
 forms. Depths covers eight gallery landings, four pressure plates and nine details. Immersion
 compares the title, controls, hazard response and scaled frame. The Linux
 workflow saves 69 PNGs with SHA-256 digests in VISUAL_PROVENANCE.json.
+
+The two [Dollhouse Squad views](../../docs/qa/beneath/README.md#picture-and-sound)
+use the normal starting camera in separate Linux processes. Start with an
+imported project and a Vulkan-capable driver. The fixed clock advances the
+scene to the same point during preparation. It does not measure frame rate.
+
+```bash
+shots="$(mktemp -d)"
+for method in gl_compatibility forward_plus; do
+  driver=opengl3
+  if [ "$method" = forward_plus ]; then driver=vulkan; fi
+  XDG_DATA_HOME="$shots/data-$method" godot --path game --rendering-method "$method" \
+    --rendering-driver "$driver" --resolution 1152x720 --windowed --audio-driver Dummy \
+    --fixed-fps 10 --disable-vsync --max-fps 0 -- --qa-view=squad --contract=dollhouse \
+    --mute --qa-capture="$shots/$method.png"
+done
+printf 'Dollhouse captures in %s\n' "$shots"
+```
 
 [`test_realm_pressure.gd`](test_realm_pressure.gd) accepts up to four arguments
 after `--`. Choose `both`, `survivor` or `squad`, then `story`, `standard` or

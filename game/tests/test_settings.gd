@@ -110,10 +110,48 @@ func _run() -> void:
 	_check(ui.settings.cap == 0 and ui.settings.quality == 3 and ui.settings.mix == 0,"bound damaged enum values")
 	_check(ui.settings.scale_3d == 60.0 and ui.settings.fov == 73.0,"reject type error and bound resolution")
 	_check(ui.settings.effects == 100.0 and ui.settings.ambience == 0.0,"bound mix levels")
+	_test_small_hud(ui)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	game.soundscape.stop_all()
 	game.queue_free()
 	await process_frame
 	await process_frame
 	print("Settings: %d cases, %d assertions, %d failures" % [cases,assertions,failures])
-	quit(1 if failures or cases != 4 else 0)
+	quit(1 if failures or cases != 5 else 0)
+
+func _test_small_hud(ui: EyesInterface) -> void:
+	cases += 1
+	# 1152 × 720 and 1280 × 720 share the same canvas scale. Check the
+	# authored rectangles, since a Label can expand silently past its box.
+	ui._fit_hud_readouts(0.8)
+	_check(ui.controls_label.get_theme_font_size("font_size") == 16,"larger controls at 720p")
+	ui.set_squad_enabled(true)
+	for state in ["alive","downed","eliminated"]:
+		var member := {"archetype":"Tinker","task":"light_pickup","health":100,"state":state}
+		ui.update_squad({"leader_state":state,"members":[member]})
+		_check_control_row(ui.controls_label,state)
+		_check(ui.squad_status_label.get_combined_minimum_size().x <= 306,state+" squad status fits")
+		var detail: Label = ui.squad_rows[0].detail
+		_check(detail.get_line_count() == detail.get_visible_line_count(),state+" squad detail is visible")
+	ui.show_game(true)
+	_check_control_row(ui.controls_label,"Eye")
+	for trial in ["echoes","glass"]:
+		_check(game.start_practice(trial,"Keeper",1),"load "+trial+" in Workshop")
+		_check_control_row(ui.controls_label,trial)
+		_check(("SPACE" in ui.controls_label.text) == (trial == "glass"),"right key guide for "+trial)
+	ui.show_game(false)
+	for entry in EyesInterface.WorkshopState.catalogue():
+		ui.set_trial_names({"silent":entry.trial_id},"inspection")
+		var field: Label = ui.seal_labels.silent
+		_check(field.get_combined_minimum_size().x <= 230 and field.get_rect().end.x <= ui.seal_status.silent.position.x,entry.trial_id+" leaves room for seal progress")
+	ui.seal_status.silent.text = "BROKEN"
+	_check(ui.seal_status.silent.get_combined_minimum_size().x <= 48,"seal state fits")
+	ui._fit_hud_readouts(1.2)
+	_check(ui.controls_label.get_theme_font_size("font_size") == 12 and ui.eye_label.get_theme_font_size("font_size") == 10,"1080p restores the original scale")
+	ui._fit_hud_readouts(0.8)
+	_check(ui.controls_label.get_theme_font_size("font_size") == 16,"resizing never accumulates scale")
+
+
+func _check_control_row(field: Label, mode: String) -> void:
+	var line := field.get_combined_minimum_size()
+	_check(line.x <= 1368 and line.y <= 28 and field.get_line_count() == 1,mode+" controls fit one row")
