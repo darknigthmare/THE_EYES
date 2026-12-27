@@ -12,7 +12,7 @@ permissions:
 jobs:
   godot:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,25 +43,21 @@ jobs:
           logs_dir = temporary / 'eyes-verification-logs'
           logs_dir.mkdir(exist_ok=True)
           cases = [('import', [godot, '--headless', '--editor', '--path', 'game', '--import'])]
-          suites = ['test_director.gd', 'test_world.gd', 'test_survivor_route.gd',
-                    'test_trial_set.gd', 'test_second_world.gd', 'test_second_survivor_route.gd',
-                    'test_squad_state.gd', 'test_squad_world.gd', 'test_squad_route.gd',
-                    'test_third_trials.gd', 'test_third_world.gd', 'test_third_survivor_route.gd',
-                    'test_practice_state.gd', 'test_practice_records.gd', 'test_practice_ui.gd',
-                    'test_practice_world.gd', 'test_practice_routes.gd',
-                    'test_annex_trials.gd', 'test_inspection_hall.gd', 'test_inspection_routes.gd',
-                    'test_inspection_state.gd', 'test_inspection_pilot.gd',
-                    'test_inspection_pressure.gd', 'test_inspection_contract.gd',
-                    'test_hauntings.gd', 'test_soundscape.gd', 'test_anatomy.gd',
-                    'test_realms.gd', 'test_realm_routes.gd', 'test_dread.gd']
+          suites = sorted(p.name for p in Path("game/tests").glob("test_*.gd"))
+          if len(suites) < 35:
+              raise RuntimeError(f"Incomplete gameplay suite checkout ({len(suites)})")
           for suite in suites:
               cases.append((suite, [godot, '--headless', '--path', 'game', '--fixed-fps', '60',
                                     '--audio-driver', 'Dummy', '--script', f'res://tests/{suite}']))
+          for level in ('standard', 'ruthless'):
+              cases.append((f'carnival-{level}', [godot, '--headless', '--path', 'game', '--fixed-fps', '60',
+                  '--audio-driver', 'Dummy', '--script', 'res://tests/test_realm_pressure.gd',
+                  '--', 'both', level, 'carnival']))
           for name, command in cases:
               print(f'Running {name}', flush=True)
               logs = []
               try:
-                  print(check(command, logs, timeout=600), flush=True)
+                  print(check(command, logs, timeout=1200), flush=True)
               finally:
                   (logs_dir / f'{name}.log').write_text('\n'.join(logs), encoding='utf-8')
           PY
@@ -87,9 +83,9 @@ jobs:
           output.mkdir(exist_ok=True)
           images = []
 
-          def native(name, script, *args):
+          def native(name, script, *args, resolution="1280x800"):
               command = ['xvfb-run', '-a', '-s', '-screen 0 1440x900x24', godot,
-                         '--path', 'game', '--rendering-method', 'gl_compatibility',
+                         '--path', 'game', '--resolution', resolution, '--rendering-method', 'gl_compatibility',
                          '--audio-driver', 'Dummy', '--fixed-fps', '60',
                          '--script', f'res://tests/{script}', '--', *args]
               logs = []
@@ -108,6 +104,7 @@ jobs:
 
           result = native('presentation', 'test_presentation.gd')
           assert 'Instance readback: 220 native transforms' in result
+          assert 'Spray readback: 14 native transforms' in result
           assert 'Presentation: ' in result and 'assertions, 0 failures' in result
           chamber = output / 'observatory'
           result = native('observatory', 'capture_observatory.gd', str(chamber))
@@ -133,12 +130,28 @@ jobs:
               target = realms / f'{view}.png'
               assert f'QA_CAPTURE {target} ' in result
               record(f'realms_{view}', target)
+          staged = {
+              'depths': [f'{realm}-{floor}' for realm in ['carnival','archive','dollhouse','void']
+                         for floor in ['loft','cellar']] + ['boards','breach','ascent','descent','splash','cabinet','playbills','shields'],
+              'hunters': ['stalk','windup','hollow','listener','reflection','seamstress','usher'],
+              'portraits': ['survivors','alternates','vigil','alarm'],
+              'immersion': ['title','settings','danger','economy'],
+          }
+          for scene, targets in staged.items():
+              folder = output / scene
+              resolution = '1280x720' if scene == 'immersion' else '1280x800'
+              result = native(scene, f'capture_{scene}.gd', str(folder), resolution=resolution)
+              for view in targets:
+                  target = folder / f'{view}.png'
+                  assert f'QA_CAPTURE {target} ' in result
+                  record(f'{scene}_{view}',target)
           for view in ['menu', 'workshop', 'practice', 'practice_clear', 'manual', 'result', 'save_error', 'result_save_error']:
               target = output / f'{view}.png'
               result = native(view, 'capture_workshop.gd', f'--capture-view={view}', f'--capture-path={target}')
               assert f'THE_EYES_VISUAL_FIXTURE view={view} ' in result
               assert f'QA_CAPTURE {target} result=0' in result
               record(view, target)
+          assert len(images) == 63 and len({r['path'] for r in images}) == 63
           (output / 'VISUAL_PROVENANCE.json').write_text(json.dumps({
               'schema_version': 1, 'source_commit': os.environ['GITHUB_SHA'],
               'workflow_run': os.environ['GITHUB_RUN_ID'], 'engine': '4.7.2',

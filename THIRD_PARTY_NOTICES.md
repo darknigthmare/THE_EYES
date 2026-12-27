@@ -32,7 +32,7 @@ The supplied distribution copyright files also describe Debian packaging files. 
 
 The eight survivor heads in `game/assets/portraits.res` adapt a subset of the MakeHuman mesh, originally created by Manuel Bastioni and Data Collection AB with later contributions by Joel Palmius and Jonas Hauquier. The upstream [assets at a8bc2d5](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482) are dedicated to the public domain under [CC0 1.0](licenses/MAKEHUMAN_CC0.md). The bake uses the head vertices of `makehuman/data/3dobjs/base.obj` and the twelve young and old female and male African, Asian and Caucasian morphs in `makehuman/data/targets/macrodetails/`. No MakeHuman application code is included.
 
-The project adds local proportions, eye geometry, hair, coloration, rigging and three levels of detail. See `tools/bake_portraits.py` and `tools/pack_portraits.gd` for the conversion.
+The project adds local proportions, eye geometry, hair, coloration, rigging and three levels of detail. The cast masks for Hollow, Reflection, Seamstress and Usher use deformed head geometry from the same bank. The Dollhouse porcelain casts reuse Reflection’s mask at the second level of detail. The game ships the derived heads, without the body mesh or the upstream application. See `tools/bake_portraits.py` and `tools/pack_portraits.gd` for the conversion.
 
 ## Original prototype assets and references
 

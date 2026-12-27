@@ -276,7 +276,7 @@ func _build_menu() -> void:
 	label(menu,"D A R K N I G T H M A R E    /    O R I G I N A L S",Vector2(64,38),Vector2(720,30),13,GOLD,mono_font)
 	label(menu,"A S Y M M E T R I C A L   N I G H T M A R E",Vector2(66,144),Vector2(670,30),13,MINT,mono_font)
 	label(menu,"THE EYES",Vector2(59,177),Vector2(780,116),102,PAPER,title_font)
-	label(menu,"THE FOUR REALMS",Vector2(68,300),Vector2(650,37),19,GOLD,mono_font)
+	label(menu,"BENEATH THE SEALS",Vector2(68,300),Vector2(650,37),19,GOLD,mono_font)
 	var description = label(menu,"It cannot follow you.\nIt only needs to see you.",Vector2(68,359),Vector2(610,84),29,PAPER,title_font)
 	description.add_theme_constant_override("line_spacing",8)
 	label(menu,"Three seals. One way out. Stay together.",Vector2(68,451),Vector2(620,32),17,MUTED)
@@ -299,7 +299,7 @@ func _build_menu() -> void:
 	manual_menu_button = button(menu,"F1  FIELD MANUAL",Vector2(68,787),Vector2(270,43))
 	manual_menu_button.pressed.connect(func(): guide_requested.emit())
 	button(menu,"SETTINGS",Vector2(350,787),Vector2(288,43)).pressed.connect(func(): pause_panel.show())
-	label(menu,"PLAYABLE GODOT PROTOTYPE  /  0.7.0  /  ENGLISH",Vector2(68,853),Vector2(760,25),11,MUTED,mono_font)
+	label(menu,"PLAYABLE GODOT PROTOTYPE  /  0.8.0  /  ENGLISH",Vector2(68,853),Vector2(760,25),11,MUTED,mono_font)
 	var workshop = panel(menu,Vector2(875,295),Vector2(502,207),Color(0.03,0.07,0.09,0.92),Color("658675"))
 	label(workshop,"FIRST TIME IN THE CHAMBER?",Vector2(24,18),Vector2(454,24),12,MINT,mono_font)
 	var workshop_copy = label(workshop,"Practise all 25 trials at your own pace.\nNo Eye. No countdown. A local notebook.",Vector2(24,58),Vector2(454,58),18,PAPER)
@@ -416,9 +416,13 @@ func _build_hud() -> void:
 	notification.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notification.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notification.set_deferred("size",Vector2(680,78))
-	controls_label = label(hud,"WASD / ZQSD  Move    SHIFT  Sprint    CTRL  Crouch    E  Interact    Q/A  Ability    G  Drop    TAB  Map    ESC  Pause",Vector2(382,866),Vector2(1020,24),10,MUTED,mono_font)
-	controls_label.add_theme_color_override("font_outline_color", Color("071216"))
-	controls_label.add_theme_constant_override("outline_size",3)
+	controls_label = label(hud,"WASD / ZQSD  Move    SHIFT  Sprint    CTRL  Crouch    E  Interact    Q/A  Ability    G  Drop    TAB  Map    ESC  Pause",Vector2(192,864),Vector2(1056,28),12,PAPER,mono_font)
+	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	# These two labels sit directly over the floor and warning lights.
+	for overlay in [controls_label,hint_label]:
+		overlay.add_theme_color_override("font_outline_color",Color("050a0c"))
+		overlay.add_theme_constant_override("outline_size",4)
 	flash_label = label(hud,"",Vector2(390,233),Vector2(660,30),14,ROSE,mono_font)
 	flash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_build_commands()
@@ -855,6 +859,9 @@ Choose one of 25 trials from the workshop. Nine take place in the observatory. T
 
 THE INSPECTION
 Three trials from the inspection hall run in sequence under a single clock. In a realm, take the north plate, cross the loft or cellar, reach the south plate and return to the vestibule. After the first plate, press E at loose boards for a noisy shortcut. TAB shows the route. Your squad starts on Follow. B delegates operation to an ally. F puts you back in control. Changing operators restarts only the unfinished checkpoint. Each new trial starts in the south. After the third, hold E at the north door for 1.5 seconds. Use the high side partitions to break sight.
+
+TWISTED CARNIVAL
+Crouch at centre stage between poses to hide under the hanging signs. Stand for Step and Freeze. At Glass Symphony, press E at the iron shield with crossed braces, then shelter between the shutters until the wave passes. Duck at LOW SHIELD. Watch the open side. Glass and bare frames let the Eye see through.
 
 THREE ACTIVE TRIALS PER MATCH
 First keeps the original trials. Second and Third each replace all three. Seeded Mix selects one of three in each bay: 27 combinations. Seeds reproduce selection and puzzles within this version.

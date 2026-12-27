@@ -32,10 +32,21 @@ ROOT = Path(__file__).resolve().parents[1]
 GAME = ROOT / "game"
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 ERROR_LINE = re.compile(
-    r"(?im)^\s*(?:SCRIPT\s+)?ERROR\s*:|\bParse Error\s*:|\bFailed to export project\b"
+    r"(?im)^\s*(?:(?:SCRIPT|SHADER|USER)\s+)?ERROR\s*:|\bParse Error\s*:|\bFailed to export project\b"
 )
 
-QUICK_START_EN = """THE EYES — THE FOUR REALMS
+BENCHMARK_WINDOWS = r"""@echo off
+setlocal
+echo THE EYES - 1080p - High - 2 scenes x 3 runs
+"%~dp0THE_EYES.exe" --windowed --resolution 1920x1080 --disable-vsync --max-fps 0 --audio-driver Dummy --fixed-fps 60 -- --bench 180 high
+if errorlevel 1 (
+  echo Benchmark failed.
+  exit /b 1
+)
+echo Report saved to "%APPDATA%\THE_EYES\profile.json"
+"""
+
+QUICK_START_EN = """THE EYES — BENEATH THE SEALS
 Windows x64 prototype v{version}
 
 START
@@ -98,8 +109,13 @@ within this game version. Mix retains the same nine trials introduced by v0.4.
 THE FOUR REALMS
 Choose Twisted Carnival, Labyrinth of Shadows, Dollhouse or Void of Despair.
 Try Story / Keeper / seed 1. After each of the first two trials, the operator
-must step on the north and south plates of the marked wing and return to the
-south vestibule. Tab shows the route to survivors. The Eye can still attack.
+steps on the north plate of the marked wing, walks up to the west loft or
+down to the east cellar and touches the landing. Next come the south plate
+and the vestibule. Tab draws the route. Using E on the boards after north
+opens a shortcut. Walk through the gap to bypass the landing. Breaking
+the boards gives the Eye a noise cue for seven seconds.
+In Carnival, crouch at centre stage between poses. At Glass Symphony, stay
+inside the crossed iron panels during the wave. Crouch at LOW SHIELD.
 Reduced motion suppresses the peripheral apparitions.
 
 THE INSPECTION
@@ -137,12 +153,26 @@ Read each station's instructions and the in-game manual for its controls.
 EYE CONTROLS
 Mouse: aim. 1–4 or mouse wheel: change fixed observation socket.
 Left mouse: activate a targeted trap. Right mouse: mark a visible survivor.
-Q: summon. Commands consume energy, have cooldowns and require legal targets.
+Press R to select the next hunter. Q on QWERTY or A on AZERTY summons on
+open ground. Stay at least 3 m from survivors. Summoning costs 45 energy.
+The two-second arrival gives survivors time to react.
+
+Hollow pursues the last sighting. Break sight or leave the outer ring.
+Listener hunts loud footsteps. Crouch before the strike.
+Reflection breaks when you keep the mask in view.
+Seamstress lays a wire. Duck below it or press E at either pin.
+Usher waits in place. Stand still or crouch.
 Stop every survivor from escaping. Walls and cover interrupt line of sight.
 
 SETTINGS AND RECORDS
-Settings cover audio, reduced motion/vignette, look sensitivity/inversion and
-survivor/spectator FOV. The Eye keeps its fixed authored view.
+Escape opens local settings. Select Speakers, Headphones for binaural audio
+or Night for compression. Effects and Atmosphere have separate levels.
+Picture offers Low, Balanced, High and Ultra, a 60-100% scene scale, reactive
+lighting, a frame cap and render stats. Motion, sensitivity, vertical look
+and survivor or spectator FOV are adjustable. The Eye keeps its fixed view.
+BENCHMARK_1080P.cmd measures High in two reference views, three times each.
+The report profile.json replaces the previous benchmark in the folder below.
+The benchmark preserves your settings and game records.
 From v0.5, local data uses the stable THE_EYES application-data folder.
 On Windows, open %APPDATA%\\THE_EYES in File Explorer. Old title-based folders
 are left untouched and are not automatically imported.
@@ -170,7 +200,7 @@ See THIRD_PARTY_NOTICES.md and licenses/ for engine, font and mesh attributions.
 Source: https://github.com/darknigthmare/THE_EYES
 """
 
-QUICK_START_FR = """THE EYES — THE FOUR REALMS
+QUICK_START_FR = """THE EYES — BENEATH THE SEALS
 Prototype Windows x64 v{version}
 
 DEMARRER
@@ -236,9 +266,13 @@ le contrat Mix garde ce même ensemble de neuf épreuves.
 LES QUATRE ROYAUMES
 Choisis Twisted Carnival, Labyrinth of Shadows, Dollhouse ou Void of Despair.
 Essaie Story / Keeper / graine 1. Après chacune des deux premières épreuves,
-l'opérateur doit passer sur la plaque nord puis la plaque sud de l'aile indiquée
-et regagner le vestibule sud. Tab montre le chemin aux survivants. L'Œil peut
-toujours attaquer. Reduced motion désactive les apparitions périphériques.
+l'opérateur touche la plaque nord, rejoint le balcon ou la cave par la rampe,
+touche le palier puis la plaque sud et regagne le vestibule. Tab trace le
+chemin. Après la plaque nord, E brise les planches. Traverse la brèche pour
+éviter le palier. Le bruit signale le passage à l'Œil pendant sept secondes.
+Au Carnaval, accroupis-toi au centre entre les poses. Dans Glass Symphony,
+reste entre les panneaux de fer pendant la vague. Baisse-toi à LOW SHIELD.
+Reduce motion désactive les apparitions périphériques.
 
 THE INSPECTION
 Affronte l'Œil sur trois des seize épreuves de la salle d'inspection. Les graines
@@ -276,13 +310,27 @@ Lis les instructions de chaque poste et le manuel du jeu pour ses commandes.
 COMMANDES DE L'ŒIL
 Souris : viser. 1 à 4 ou molette : changer de point d'observation fixe.
 Clic gauche : activer un piège ciblé. Clic droit : marquer un survivant visible.
-A sur AZERTY / Q sur QWERTY : invoquer. Les actions coûtent de l'énergie
-et ont un temps de recharge.
+R change gratuitement de créature. A sur AZERTY ou Q sur QWERTY invoque sur
+un sol libre à 3 m des survivants. Compte 45 points et deux secondes d'arrivée.
+
+Hollow poursuit sa cible. Sors du cercle ou passe derrière un mur.
+Listener écoute les pas. Accroupis-toi avant son attaque.
+Reflection se dissipe si tu regardes son masque.
+Seamstress tend un fil. Passe dessous accroupi ou coupe-le avec E à une attache.
+Usher attend sur place. Immobilise-toi ou accroupis-toi.
 Empêche tous les survivants de s'échapper. Les murs et couverts bloquent la vision.
 
 RÉGLAGES ET CARNETS
-Son, mouvements/vignette réduits, sensibilité/inversion et champ de vue du
-survivant ou du spectateur se règlent depuis la pause. L'Œil garde sa vue fixe.
+Échap ouvre les réglages. Choisis Speakers pour les enceintes, Headphones
+pour le casque binaural ou Night pour compresser les écarts de volume.
+Effets et ambiance ont des volumes séparés. Picture propose quatre niveaux
+de qualité, une résolution 3D de 60 à 100 %, des lumières réactives, une
+limite de débit et des statistiques. Tu peux aussi réduire les mouvements,
+inverser le regard vertical, régler la sensibilité et le champ de vue du
+survivant ou du spectateur. L'Œil garde un angle fixe.
+Lance BENCHMARK_1080P.cmd pour mesurer deux scènes en High trois fois chacune.
+Le rapport profile.json remplace la mesure précédente dans le dossier ci-dessous.
+Tes réglages et tes résultats de partie sont conservés.
 Depuis la v0.5, les données locales utilisent le dossier stable THE_EYES.
 Sous Windows, ouvre %APPDATA%\\THE_EYES dans l'Explorateur. Les anciens dossiers
 portant le titre du jeu restent intacts, sans importation automatique.
@@ -636,6 +684,7 @@ def main() -> int:
                 shutil.copy2(notice, font_destination / notice.name)
             if not (font_destination / "LICENSE_Apache-2.0.txt").is_file():
                 raise RuntimeError("Required full Apache 2.0 font license is missing")
+            (package_dir / "BENCHMARK_1080P.cmd").write_bytes(BENCHMARK_WINDOWS.replace("\n","\r\n").encode("ascii"))
             (package_dir / "START_HERE_EN.txt").write_text(QUICK_START_EN.format(version=project["version"]), encoding="utf-8")
             (package_dir / "LIRE_EN_PREMIER_FR.txt").write_text(QUICK_START_FR.format(version=project["version"]), encoding="utf-8")
             build_info = {

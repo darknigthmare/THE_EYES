@@ -22,6 +22,8 @@ func _run() -> void:
 	var lamps := get_nodes_in_group("ShadowLamp")
 	var controls := ui.setting_controls
 	cases += 1
+	_check(ui.controls_label.get_combined_minimum_size().x <= ui.controls_label.size.x,"Eye controls fit in one line")
+	_check(ui.controls_label.get_rect().end.y <= EyesInterface.DESIGN_SIZE.y and not ui.hunt_panel.get_rect().intersects(ui.controls_label.get_rect()),"controls stay clear of danger timer and window edge")
 	_check(controls.size() == ui.settings.size(),"every setting has a control")
 	_check(ui.settings.quality == 2 and view.msaa_3d == Viewport.MSAA_2X,"high is default")
 	_check(not beams.is_empty() and lamps.size() == 1 and lamps[0].shadow_enabled,"room has shafts and a shadow caster")

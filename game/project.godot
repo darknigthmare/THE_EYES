@@ -1,9 +1,9 @@
-; THE EYES — The Four Realms. Godot 4.7.2.
+; THE EYES — Beneath the Seals. Godot 4.7.2.
 config_version=5
 
 [application]
-config/name="THE EYES · The Four Realms"
-config/version="0.7.0"
+config/name="THE EYES · Beneath the Seals"
+config/version="0.8.0"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="THE_EYES"
 run/main_scene="res://scenes/main.tscn"

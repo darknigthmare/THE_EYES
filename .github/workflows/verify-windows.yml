@@ -93,7 +93,7 @@ jobs:
   windows:
     needs: candidate
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     defaults:
       run:
         shell: python {0}
@@ -205,7 +205,8 @@ jobs:
           for name, title in [("test_presentation", "Presentation"), ("test_soundscape", "Soundscape"),
                               ("test_hauntings", "Hauntings"), ("test_inspection_state", "Inspection state"),
                               ("test_inspection_hall", "Inspection hall"), ("test_dread", "Dread"),
-                              ("test_realms", "Realms")]:
+                              ("test_realms", "Realms"), ("test_hunters", "Hunters"),
+                              ("test_settings", "Settings"), ("test_binaural", "Binaural")]:
               summary = next((line for line in script(name)
                               if re.fullmatch(title + r": [1-9]\d* cases, [1-9]\d* assertions, 0 failures", line)), None)
               if not summary:
@@ -220,19 +221,28 @@ jobs:
           if len(profiles) != 6 or {(p["mode"], p["run"]) for p in profiles} != expected or any(
                   p["frames"] != 120 or p["display"] != "headless" for p in profiles):
               raise RuntimeError("Incomplete simulation profile")
-          report = {"commit": os.environ["GITHUB_SHA"], "engine": os.environ["GODOT"],
+          common = [binary, "--headless", "--audio-driver", "Dummy"]
+          lines = run("export-benchmark", "--fixed-fps", "60", "--", "--bench", "12", "low")
+          reports = {line.removeprefix("BENCHMARK ") for line in lines if line.startswith("BENCHMARK ")}
+          if len(reports) != 1:
+              raise RuntimeError("Missing benchmark report from the exported game")
+          benchmark = json.loads(Path(reports.pop()).read_text(encoding="utf-8"))
+          if (len(benchmark) != 6 or {(p["mode"], p["run"]) for p in benchmark} != expected
+                  or any(p["quality"] != "low" or p["scale"] != 0.67 or p["frames"] != 12 for p in benchmark)):
+              raise RuntimeError("Unexpected export benchmark")
+          report = {"commit": os.environ["GITHUB_SHA"], "export_benchmark": benchmark, "engine": os.environ["GODOT"],
                     "archive_sha512": os.environ["GODOT_SHA512"], "mode": "Windows headless source and export",
                     "candidate_sha256": os.environ["ARCHIVE_SHA256"],
                     "startups": passed, "suites": suites, "simulation_profiles": profiles}
           (logs / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
-              print(f"Passed {len(passed)} Windows headless startups across source and export, plus seven suites. "
-                    "Six simulation profiles are included. These timings exclude graphics.", file=file)
+              print(f"Passed {len(passed)} Windows headless startups across source and export, plus {len(suites)} suites. "
+                    "Six source and six export simulation profiles are included. These timings exclude graphics.", file=file)
 
       - name: Verify native Windows rendering with ANGLE
         id: graphics
         if: ${{ !cancelled() && steps.editor.outcome == 'success' }}
-        timeout-minutes: 8
+        timeout-minutes: 15
         run: |
           import os, subprocess
           from pathlib import Path
@@ -243,21 +253,29 @@ jobs:
           views = {
               "observatory": ["menu", "eye", "arena", "iris", "warning", "active", "escape", "anatomy", "trusses"],
               "realms": ["carnival", "archive", "dollhouse", "void", "crossing", "hollow"],
+              "depths": [f"{realm}-{floor}" for realm in ["carnival","archive","dollhouse","void"]
+                         for floor in ["loft","cellar"]] + ["boards","breach","ascent","descent","splash","cabinet","playbills","shields"],
+              "hunters": ["stalk","windup","hollow","listener","reflection","seamstress","usher"],
+              "portraits": ["survivors","alternates","vigil","alarm"],
+              "immersion": ["title","settings","danger","economy"],
           }
           for scene, targets in views.items():
+              scene_dir = output / scene
+              resolution = "1280x720" if scene == "immersion" else "1280x800"
               log = output / f"{scene}.log"
               with log.open("wb") as stream:
                   subprocess.run([exe, "--path", "game", "--rendering-method", "gl_compatibility",
                                   "--rendering-driver", "opengl3_angle", "--audio-driver", "Dummy",
-                                  "--fixed-fps", "60", "--script", f"res://tests/capture_{scene}.gd",
-                                  "--", output.as_posix()], stdout=stream, stderr=subprocess.STDOUT,
+                                  "--fixed-fps", "60", "--resolution", resolution,
+                                  "--script", f"res://tests/capture_{scene}.gd",
+                                  "--", scene_dir.as_posix()], stdout=stream, stderr=subprocess.STDOUT,
                                  timeout=220, check=True)
               text = log.read_text(encoding="utf-8", errors="replace")
               if "ERROR:" in text or "Failed to load" in text:
                   print("::error::" + next(line for line in text.splitlines() if "ERROR:" in line or "Failed to load" in line))
                   raise RuntimeError(f"Rendering diagnostics in {log}")
               for view in targets:
-                  image = output / f"{view}.png"
+                  image = scene_dir / f"{view}.png"
                   if f"QA_CAPTURE {image.as_posix()} " not in text or not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
                       print(f"::error::Missing native capture for {view}")
                       raise RuntimeError(f"Missing native capture for {view}")
@@ -265,7 +283,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as file:
               print("adapter=" + adapter.split("Using Device")[-1].strip(": "), file=file)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
-              print(f"Fifteen Windows views rendered. {adapter}", file=file)
+              print(f"{sum(map(len,views.values()))} Windows views rendered. {adapter}", file=file)
 
       - name: Profile both cameras on ${{ steps.graphics.outputs.adapter }}
         timeout-minutes: 10
