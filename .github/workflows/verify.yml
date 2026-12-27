@@ -55,6 +55,9 @@ jobs:
               cases.append((f'carnival-{level}', [godot, '--headless', '--path', 'game', '--fixed-fps', '60',
                   '--audio-driver', 'Dummy', '--script', 'res://tests/test_realm_pressure.gd',
                   '--', 'both', level, 'carnival']))
+          cases.append(('listening', [godot, '--headless', '--path', 'game', '--fixed-fps', '60',
+              '--audio-driver', 'Dummy', '--script', 'res://tests/capture_listening.gd',
+              '--', str(logs_dir / 'listening')]))
           for name, command in cases:
               print(f'Running {name}', flush=True)
               logs = []
