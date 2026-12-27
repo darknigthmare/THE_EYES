@@ -275,7 +275,7 @@ jobs:
               "observatory": ["menu", "eye", "arena", "iris", "warning", "active", "escape", "anatomy", "trusses"],
               "realms": ["carnival", "archive", "dollhouse", "void", "crossing", "hollow"],
               "depths": [f"{realm}-{floor}" for realm in ["carnival","archive","dollhouse","void"]
-                         for floor in ["loft","cellar"]] + ["boards","breach","ascent","descent","splash","cabinet","playbills","shields"],
+                         for floor in ["loft","cellar","plate"]] + ["boards","breach","ascent","descent","splash","cabinet","playbills","shields"],
               "hunters": ["stalk","windup","hollow","listener","reflection","seamstress","usher"],
               "portraits": ["survivors","alternates","vigil","alarm","guard"],
               "immersion": ["title","settings","danger","economy"],

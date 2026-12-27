@@ -7,10 +7,12 @@ const CUES = [
 	"tension","trap","retract","mark","shadow","checkpoint","deposit","drop",
 	"cut","exit","sight","hidden","hurt","recover","victory","defeat",
 	"rumble","duct","creak","breath","drip","apparition","scrape","hollow","wings",
-	"splinter","splash","drag","locate","inhale","rattle","lunge","short"
+	"splinter","splash","drag","locate","inhale","rattle","lunge","short",
+	"ratchet","escapement","porcelain","slate"
 ]
 const DECAY_RANGE = {"drip":22.0, "apparition":33.0, "scrape":42.0, "hollow":42.0, "wings":16.0}
 const STEP_FINISH := {"carnival":"board","archive":"tile","dollhouse":"parquet","void":"flagstone"}
+const PLATE_FINISH := {"carnival":"ratchet","archive":"escapement","dollhouse":"porcelain","void":"slate"}
 const VOICES = {"echo":4, "pickup":2, "warning":2, "seal":3, "deposit":2, "splash":3, "lunge":2, "inhale":2, "rattle":2}
 const COOLDOWN_MS = {"pickup":80, "hurt":120, "fail":120, "warning":100}
 const FOREGROUND = ["inhale","rattle","lunge","warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
@@ -320,7 +322,7 @@ func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
 	if not is_inside_tree() or get_tree().paused:
 		return
 	# The puzzle or threat reserves the player's attention even when muted.
-	if is_instance_valid(_decay) and (key in FOREGROUND or key in INTERACTIONS):
+	if is_instance_valid(_decay) and (key in FOREGROUND or key in INTERACTIONS or PLATE_FINISH.find_key(key) != null):
 		_decay.reserve_attention(maxf(1.4,sounds[key].get_length()/pitch) if sounds.has(key) else 1.6)
 	if not enabled or not sounds.has(key):
 		return

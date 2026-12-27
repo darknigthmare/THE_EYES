@@ -18,6 +18,7 @@ var obstacles: Array[Rect2]
 var targets: Array[Vector3] = []
 var station: Node3D
 var plaque: Label3D
+var arrow: MeshInstance3D
 var lamps: Array[OmniLight3D] = []
 var index := 0
 var side := 0
@@ -84,8 +85,7 @@ func build(room, realm: String) -> void:
 	Art.build(self,arena,id)
 	station = Node3D.new()
 	add_child(station)
-	arena.ring(Vector3.UP*0.095,0.94,1.06,m.cyan,station)
-	arena.cylinder(Vector3.UP*0.025,0.92,0.04,m.iron,station)
+	arrow = Art.return_plate(station,arena,id)
 	plaque = arena.inscription("",Vector3.UP*1.85,Color("d8e6c6"),25,station)
 	station.hide()
 
@@ -194,6 +194,14 @@ func begin() -> void:
 
 func _mark() -> void:
 	station.position = targets[index]
+	arrow.hide()
+	if index+1 < targets.size() and hall.game.mode != "eye":
+		# Point along the first walkable segment, not through the divider.
+		var path: PackedVector2Array = hall.game._path(station.global_position,to_global(targets[index+1]))
+		if path.size() > 1:
+			var heading := path[mini(3,path.size()-1)]-path[0]
+			arrow.rotation.y = atan2(-heading.x,-heading.y)
+			arrow.show()
 	plaque.text = [wing.to_upper()+"  /  N","BREACH" if shortcut else floor_name.to_upper(),wing.to_upper()+"  /  S","RETURN"][index]
 	hall.points.assign([{"kind":"plate","label":plaque.text,"position":station.position,"lit":true,"danger":false}])
 	for i in lamps.size():
@@ -222,7 +230,7 @@ func arrive(actor: EyesSurvivor) -> bool:
 		return false
 	if not hall.game.has_sight(actor.target_point(),station.global_position+Vector3.UP*0.6):
 		return false
-	hall.game.soundscape.play_at("checkpoint",station.global_position,0.85+0.12*index,-13)
+	hall.game.soundscape.play_at(EyesSoundscape.PLATE_FINISH[id],station.global_position,0.94+0.04*index,-9)
 	arena.spray(station.global_position+Vector3.UP*0.5,Color("a5e0bb"),0.55)
 	index += 1
 	if index < targets.size():

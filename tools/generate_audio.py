@@ -314,6 +314,56 @@ def generate_steps():
         write(key, .35, step)
 
 
+def generate_return_plates():
+    """Unamplified mechanisms, close enough to hear springs and grit."""
+    def impact(t, start, decay):
+        age = max(t - start, 0)
+        return min(1., age * 1200.) * math.exp(-age * decay)
+
+    # A heavy flywheel slows. The pawl drops into the last tooth.
+    bearing, pawl, rim = band(97, 7), band(800, 105), band(444, 5)
+    def ratchet(t, d, rng):
+        n = rng.uniform(-1, 1)
+        teeth = sum(impact(t, at, 91) for at in (.02, .057, .104, .168, .254, .366))
+        lock = impact(t, .509, 36)
+        rub = .7*pulse(t, 0, .51)
+        return (.36*bearing(n*(rub+lock)) + .3*pawl(n*teeth) + .36*rim(n*lock)
+                + n*(.11*teeth+.22*lock))*min(1., (d-t)*12.)
+    write("ratchet", .95, ratchet)
+
+    # A sticking clock escapement followed by its spring clicking back.
+    case, lever, pin = band(217, 14), band(1316, 9), band(3840, 84)
+    def escapement(t, d, rng):
+        n = rng.uniform(-1, 1)
+        tick = impact(t, .023, 82) + .48*impact(t, .071, 132) + .7*impact(t, .304, 90)
+        release = impact(t, .218, 48)
+        return (.43*case(n*(tick+release)) + .39*lever(n*release) + .37*pin(n*tick)
+                + n*(.29*tick+.088*pulse(t, .058, .151)))*min(1., (d-t)*18.)
+    write("escapement", .76, escapement)
+
+    # A cracked porcelain button rocks against two pins in a wooden box.
+    box, china, crack = band(324, 15), band(1784, 3.8), band(3351, 12)
+    def porcelain(t, d, rng):
+        n = rng.uniform(-1, 1)
+        rock = sum(level*impact(t, at, 103) for level, at in (
+            (1., .012), (.74, .22), (.63, .338), (.49, .405), (.28, .45)))
+        hinge = n*(pulse(t, 0, .25)+.27*pulse(t, .28, .31))
+        return (.32*box(hinge) + .46*china(n*rock) + .43*crack(n*rock)
+                + .25*n*rock)*min(1., (d-t)*8.)
+    write("porcelain", 1.08, porcelain)
+
+    # A slate slab yields under weight and dislodges smaller fragments.
+    mass, edge, grit = band(63, 5), band(245, 24), band(1480, 614)
+    def slate(t, d, rng):
+        n = rng.uniform(-1, 1)
+        land = impact(t, .032, 18)
+        slip = pulse(t, .011, .54)*(.62+.16*math.sin(185*t)+.18*math.sin(42*t))
+        chips = sum(impact(t, at, 62) for at in (.245, .39, .475, .59, .79))
+        return (.52*mass(n*land) + .28*edge(n*(land+slip)) + .165*grit(n*(slip+chips))
+                + .135*n*(land+chips))*min(1., (d-t)*7.)
+    write("slate", 1.21, slate)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -330,6 +380,7 @@ def main():
     generate_environment()
     generate_hunt()
     generate_steps()
+    generate_return_plates()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

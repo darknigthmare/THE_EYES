@@ -1,5 +1,5 @@
 extends "res://tests/capture_observatory.gd"
-## Eight playable landings plus the intact and broken bypass. Capture in
+## Eight landings, four pressure plates and the bypass. Capture in
 ## engine with the same materials, exposure and lighting as the match.
 const Plan = preload("res://scripts/realm_plan.gd")
 
@@ -45,9 +45,14 @@ func _run() -> void:
 			cam.global_position = hall.to_global(Vector3(-0.26,1.81,3.8))
 			cam.look_at(hall.to_global(Vector3(0,1.10,-7.5)))
 			await _capture("playbills")
-			game.director.annex.completed = true
-			game.director.settle_annex()
-			game.inspection.step(1.0/60)
+		game.director.annex.completed = true
+		game.director.settle_annex()
+		game.inspection.step(1.0/60)
+		var pin: Vector3 = route.station.global_position
+		cam.global_position = pin+Vector3.UP*2.08+route.arrow.global_basis.z*1.36
+		cam.look_at(pin)
+		await _capture(id+"-plate")
+		if id == "carnival":
 			game.player.global_position = route.station.global_position
 			game.inspection.step(1.0/60)
 			var gate = route.gates[route.side]

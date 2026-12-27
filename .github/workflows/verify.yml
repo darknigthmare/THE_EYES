@@ -137,7 +137,7 @@ jobs:
               record(f'realms_{view}', target)
           staged = {
               'depths': [f'{realm}-{floor}' for realm in ['carnival','archive','dollhouse','void']
-                         for floor in ['loft','cellar']] + ['boards','breach','ascent','descent','splash','cabinet','playbills','shields'],
+                         for floor in ['loft','cellar','plate']] + ['boards','breach','ascent','descent','splash','cabinet','playbills','shields'],
               'hunters': ['stalk','windup','hollow','listener','reflection','seamstress','usher'],
               'portraits': ['survivors','alternates','vigil','alarm','guard'],
               'immersion': ['title','settings','danger','economy'],
@@ -156,7 +156,7 @@ jobs:
               assert f'THE_EYES_VISUAL_FIXTURE view={view} ' in result
               assert f'QA_CAPTURE {target} result=0' in result
               record(view, target)
-          assert len(images) == 64 and len({r['path'] for r in images}) == 64
+          assert len(images) == 68 and len({r['path'] for r in images}) == 68
           (output / 'VISUAL_PROVENANCE.json').write_text(json.dumps({
               'schema_version': 1, 'source_commit': os.environ['GITHUB_SHA'],
               'workflow_run': os.environ['GITHUB_RUN_ID'], 'engine': '4.7.2',

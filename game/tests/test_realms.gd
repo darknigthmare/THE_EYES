@@ -28,6 +28,7 @@ func _run() -> void:
 	await physics_frame
 	game.ui.minimap.show()
 	game._update_hud()
+	_check(not game.hall.passage.arrow.visible,"Eye sees no route compass")
 	_check(not game.eye_sees(hidden.target_point()),"east wing hides the carrier")
 	_check(game.inspection.travelling and game.ui.map_route.is_empty(),"Eye cannot see the carrier's route")
 	_check(not game.ui.map_positions.has(game.hall.to_local(hidden.global_position)),"hidden carrier stays off the map")
@@ -193,9 +194,26 @@ func _check_room(id: String) -> void:
 	paused = true
 	_check(not route.arrive(game.player) and route.index == 0,"no crossing while paused")
 	paused = false
+	var tread: MeshInstance3D = route.station.get_node("Tread")
+	_check(tread.mesh.get_surface_count() == 1 and tread.get_aabb().end.y < 0.1,id+" single relief below the feet")
+	var audio: EyesSoundscape = game.soundscape
+	var sound: String = audio.PLATE_FINISH[id]
+	audio._load_palette() # The headless driver skips this during startup.
+	audio.set_enabled(true)
 	for i in Plan.CONTACTS:
+		var before: Vector3 = route.station.global_position
+		if i == 3:
+			_check(not route.arrow.visible,id+" no onward arrow on the return")
+		else:
+			var heading: Vector3 = -route.arrow.global_basis.z
+			var desired: Vector3 = Vector3.RIGHT*route.side if i == 0 else (Vector3.BACK if i == 1 else Vector3.LEFT*route.side)
+			_check(route.arrow.visible and heading.dot(desired) > 0.55,id+" arrow follows the corridor at "+str(i))
 		_place(route.targets[i])
 		game.inspection.step(1.0/60)
+		if i == 0:
+			var voices: Array = audio._voices.get(sound+"_world",[])
+			_check(not voices.is_empty() and voices[0].stream == audio.sounds[sound] and voices[0].global_position == before,id+" sound stays at the pressed contact")
+	audio.set_enabled(false)
 	_check(not game.inspection.travelling and route.crossings == 1 and hall.rules == director.annex,"handoff starts exactly one new layout")
 	_check(game.ui.map_positions.is_empty() and not route.station.visible,"no stale route marker")
 	game._return_to_menu()
@@ -247,6 +265,7 @@ func _check_shortcuts(id: String) -> void:
 		game.arena.reduced_motion = leg == 1
 		game._interact_player()
 		_check(route.shortcut and not barrier.closed and route.station.position == at,id+" breach moves the second contact")
+		_check(route.arrow.visible and -route.arrow.global_basis.z.z > 0.8,id+" breach points south")
 		_check(game.noise_memory >= 6.0 and game.last_noise.distance_to(barrier.global_position) < 1.5,id+" breach alerts hunting creatures")
 		_check(game.ui.map_route.is_empty() and not hall.cover.has(barrier.footprint),id+" invalidates old map")
 		_check(not game.navigation.is_point_solid(cell) and game._path(a,b).size() < detour,id+" shorter path through breach")

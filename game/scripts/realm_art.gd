@@ -24,6 +24,90 @@ static func build(parent: Node3D, arena: EyesArena, realm: String) -> void:
 	kit._assemble(parent,arena,realm)
 
 
+# Cast-iron tread with a different mechanical silhouette in each realm.
+# The pale rim matches the real 1.15 m capture radius. The arrow turns
+# independently, so the engraved mechanism never spins underfoot.
+static func return_plate(station: Node3D, arena: EyesArena, realm: String) -> MeshInstance3D:
+	var kit := new()
+	kit._wall = Transform3D(Basis(Vector3.RIGHT,-PI*0.5),Vector3.ZERO)
+	kit._metal.begin(Mesh.PRIMITIVE_TRIANGLES)
+	kit._tread(realm)
+	var skin: StandardMaterial3D = arena.mats.iron.duplicate()
+	skin.albedo_color = Color.WHITE
+	skin.vertex_color_use_as_albedo = true
+	skin.vertex_color_is_srgb = true
+	skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+	kit._batch(station,kit._metal,skin,"Tread")
+	arena.ring(Vector3.UP*0.05,1.103,1.15,arena.mats.cyan,station)
+	var inlay := SurfaceTool.new()
+	inlay.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: int in [-1,1]:
+		var inner := Vector3(0,0.897,0.071)
+		var outer := Vector3(0,1.071,0.071)
+		var wing := Vector3(0.271*side,0.80,0.071)
+		var rib := Vector3(0.102*side,0.80,0.071)
+		if side > 0:
+			kit._quad(inlay,inner,rib,wing,outer,Color.WHITE)
+		else:
+			kit._quad(inlay,inner,outer,wing,rib,Color.WHITE)
+	var arrow := MeshInstance3D.new()
+	arrow.name = "NextContact"
+	arrow.mesh = inlay.commit()
+	arrow.material_override = arena.mats.cyan
+	arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	station.add_child(arrow)
+	return arrow
+
+
+func _tread(realm: String) -> void:
+	var steel := Color("928b78")
+	var oil := Color("302723")
+	var at := Vector3.BACK*0.046
+	_arc(_metal,at,0.0,1.103,oil)
+	_arc(_metal,at+Vector3.BACK*0.002,0.74,0.78,BRASS)
+	_arc(_metal,at+Vector3.BACK*0.003,0.985,1.086,steel)
+	var edge := Vector3.RIGHT*1.103
+	for i in 48:
+		var b := _radial((i+1)*TAU/48.0)*1.103
+		_quad(_metal,edge,b,b+at,edge+at,steel)
+		edge = b
+	for i in 16:
+		var a := (i+0.5)*TAU/16
+		_box(_metal,at+_radial(a)*0.896,Vector3(0.074,0.074,0.024),BRASS,Basis(Vector3.BACK,a+0.52))
+	at.z += 0.008
+	match realm:
+		"carnival":
+			for i in 20:
+				var a := i*TAU/20
+				_arc(_metal,at,0.156,0.692,WINE if i%2 else LINEN,a,0.285,4)
+				_box(_metal,at+_radial(a)*0.61,Vector3(0.16,0.048,0.025),BRASS,Basis(Vector3.BACK,a))
+			_arc(_metal,at,0.0,0.133,BRASS)
+		"archive":
+			_arc(_metal,at,0.0,0.682,LINEN)
+			at.z += 0.003
+			for i in 48:
+				var a := i*TAU/48
+				var hour := i%4 == 0
+				_panel(_metal,at+_radial(a)*(0.55 if hour else 0.612),0.17 if hour else 0.061,0.033,INK,a)
+			for angle in [0.62,2.1]:
+				_box(_metal,at+_radial(angle)*0.195,Vector3(0.59,0.054,0.018),INK,Basis(Vector3.BACK,angle))
+			_arc(_metal,at+Vector3.BACK*0.013,0.0,0.079,BRASS)
+		"dollhouse":
+			_arc(_metal,at,0.0,0.691,LINEN)
+			_arc(_metal,at+Vector3.BACK*0.002,0.539,0.619,WINE)
+			for i in 4:
+				_arc(_metal,at+Vector3.BACK*0.003+_radial((i+0.5)*PI/2)*0.278,0.0,0.097,INK,0,TAU,18)
+			for side in [-1,1]:
+				_box(_metal,at+Vector3.BACK*0.007,Vector3(0.594,0.055,0.017),VELVET,Basis(Vector3.BACK,side*0.7854))
+		"void":
+			_arc(_metal,at,0.0,0.273,INK)
+			for i in 3:
+				var radius := 0.31+i*0.136
+				var angle := 1.4-i*2.35
+				_arc(_metal,at,radius,radius+0.042,BRASS,angle,TAU-0.62)
+				_arc(_metal,at+_radial(angle-0.31)*(radius+0.021),0.0,0.081,steel,0,TAU,16)
+
+
 # The three jaws face the moving brakes. One low mesh keeps the centre of
 # the walking lane open and avoids a separate instance per tooth or bolt.
 static func carousel_drive(parent: Node3D, iron: StandardMaterial3D) -> MeshInstance3D:
