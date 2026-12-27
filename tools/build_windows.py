@@ -35,7 +35,7 @@ ERROR_LINE = re.compile(
     r"(?im)^\s*(?:SCRIPT\s+)?ERROR\s*:|\bParse Error\s*:|\bFailed to export project\b"
 )
 
-QUICK_START_EN = """THE EYES — THE INSPECTION
+QUICK_START_EN = """THE EYES — THE FOUR REALMS
 Windows x64 prototype v{version}
 
 START
@@ -95,6 +95,13 @@ Light in the Darkness, Strings of Despair and Chimes of Doom. Seeded Mix selects
 one of three trials per bay: 27 layouts from nine trials. A seed is stable
 within this game version. Mix retains the same nine trials introduced by v0.4.
 
+THE FOUR REALMS
+Choose Twisted Carnival, Labyrinth of Shadows, Dollhouse or Void of Despair.
+Try Story / Keeper / seed 1. After each of the first two trials, the operator
+must step on the north and south plates of the marked wing and return to the
+south vestibule. Tab shows the route to survivors. The Eye can still attack.
+Reduced motion suppresses the peripheral apparitions.
+
 THE INSPECTION
 Play three of the sixteen hall trials in sequence against the Eye. Seeds 1–16
 start with the corresponding trial on pages 2 and 3 of the Workshop. As squad
@@ -151,7 +158,7 @@ controller support and Eye training remain future work.
 
 SCOPE
 This is a local playable Godot prototype, not the completed UE5 multiplayer game.
-Twenty-five trials support five match contracts and individual Workshop drills.
+Twenty-five trials support nine match contracts and individual Workshop drills.
 The full 25-trial design and UE5 Blueprint foundation
 are in the source repository. There is no online matchmaking in this build.
 
@@ -163,7 +170,7 @@ See THIRD_PARTY_NOTICES.md and licenses/ for engine and font attributions.
 Source: https://github.com/darknigthmare/THE_EYES
 """
 
-QUICK_START_FR = """THE EYES — THE INSPECTION
+QUICK_START_FR = """THE EYES — THE FOUR REALMS
 Prototype Windows x64 v{version}
 
 DEMARRER
@@ -226,6 +233,13 @@ Seeded Mix choisit une des trois épreuves de chaque zone : 27 configurations.
 La graine reste stable dans une même version. Mix a changé entre v0.3 et v0.4 ;
 le contrat Mix garde ce même ensemble de neuf épreuves.
 
+LES QUATRE ROYAUMES
+Choisis Twisted Carnival, Labyrinth of Shadows, Dollhouse ou Void of Despair.
+Essaie Story / Keeper / graine 1. Après chacune des deux premières épreuves,
+l'opérateur doit passer sur la plaque nord puis la plaque sud de l'aile indiquée
+et regagner le vestibule sud. Tab montre le chemin aux survivants. L'Œil peut
+toujours attaquer. Reduced motion désactive les apparitions périphériques.
+
 THE INSPECTION
 Affronte l'Œil sur trois des seize épreuves de la salle d'inspection. Les graines
 1 à 16 sélectionnent la première épreuve dans l'ordre des pages 2 et 3 de
@@ -285,7 +299,7 @@ pas une session interrompue. Touches personnalisables, manettes et entraînement
 de l'Œil restent à ajouter.
 
 CONTENU DE CETTE VERSION
-Prototype Godot jouable en local. 25 épreuves, cinq contrats et un atelier
+Prototype Godot jouable en local. 25 épreuves, neuf contrats et un atelier
 pour apprendre chaque épreuve séparément sont disponibles. La bible complète
 des 25 épreuves et la préparation UE5 entièrement en Blueprints sont dans le dépôt.
 Le multijoueur en ligne et le jeu UE5 complet ne sont pas inclus dans ce prototype.

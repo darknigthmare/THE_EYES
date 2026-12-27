@@ -42,6 +42,13 @@ func _run() -> void:
 	var phase := distant.rig.breath
 	distant._process(1.0/60)
 	_check(distant.rig.breath == phase,"distant costume skips a single visual tick")
+	_check(distant.rig.detail == 2 and distant.rig.costume.mesh == distant.rig.meshes[2],"distant mesh selected before the pose tick")
+	distant.rig.choose_detail(14.0**2,90.0)
+	_check(distant.rig.detail == 2,"distance dead band retains low detail")
+	distant.rig.choose_detail(10.0**2,90.0)
+	_check(distant.rig.detail == 1,"middle-distance silhouette")
+	distant.rig.choose_detail(10.0**2,40.0)
+	_check(distant.rig.detail == 0,"narrow field of view restores facial detail")
 	distant._process(1.0/60)
 	_check(distant.rig.breath > phase,"distant costume catches up after two ticks")
 	phase = distant.rig.breath
@@ -53,6 +60,7 @@ func _run() -> void:
 	for role in EyesSurvivor.ARCHETYPES:
 		_test_costume(role)
 	await _test_jump()
+	await _test_contact()
 	arena.queue_free()
 	await process_frame
 	print("Anatomy: %d assertions, %d failures" % [assertions,failures])
@@ -68,11 +76,23 @@ func _test_costume(role: String) -> void:
 	_check(shapes.size() == 1,role+" one visible costume mesh")
 	var suit := shapes[0] as MeshInstance3D
 	_check(suit.mesh.get_surface_count() == 1 and suit.skin.get_bind_count() == rig.skeleton.get_bone_count(),role+" one surface bound to the articulated skeleton")
+	var vertices: Array[int] = []
+	var indices: Array[int] = []
+	var one_surface := true
+	for mesh in rig.meshes:
+		vertices.append(mesh.surface_get_array_len(0))
+		indices.append(mesh.surface_get_array_index_len(0))
+		one_surface = one_surface and mesh.get_surface_count() == 1 and mesh.surface_get_material(0) is ShaderMaterial
+	print("LOD ",role," vertices ",vertices," triangles ",[indices[0]/3,indices[1]/3,indices[2]/3])
+	_check(one_surface and vertices[2] > 0 and vertices[2]*2 < vertices[1] and vertices[1] < vertices[0],role+" three single-surface vertex budgets")
+	_check(indices[2] > 0 and indices[2]*3 < indices[0],role+" distant mesh removes more than two thirds of triangles")
 	var second := EyesSurvivor.new()
 	root.add_child(second)
 	second.reset_body(Vector3.ZERO,role,true)
 	var duplicate := second.rig.skeleton.get_node("Costume") as MeshInstance3D
 	_check(duplicate.mesh == suit.mesh and duplicate.skin != suit.skin,role+" shares neutral geometry but owns the pose")
+	second.set_character_name("Alternate")
+	_check(second.rig.meshes[0] != suit.mesh and second.rig.meshes[2].get_surface_count() == 1,role+" alternate identity has its own costume and LODs")
 	second.queue_free()
 	_check(rig.skull.global_position.y > 1.5,role+" standing")
 	actor.velocity = Vector3.FORWARD*5.0
@@ -87,6 +107,18 @@ func _test_costume(role: String) -> void:
 	rig.pose(actor,0.2)
 	_check(absf(rig.wrists[0].rotation.y) > 0.3 and rig.wrists[0].rotation.y*rig.wrists[1].rotation.y < 0.0,role+" two-handed grip")
 	actor.carrying = -1
+	actor.gaze = 90.0
+	rig.pose(actor,0.07)
+	_check(rig.flinch > 0.0 and rig.eyelids[0].scale.y < 0.8,role+" startle and blink at first exposure")
+	rig.pose(actor,0.45)
+	_check(rig.fear > 0.95 and maxf(rig.elbows[0].rotation.x,rig.elbows[1].rotation.x) > 2.0 and absf(rig.skull.rotation.y) > 0.2,role+" covers face and turns away")
+	actor.carrying = 0
+	rig.pose(actor,0.2)
+	_check(maxf(rig.elbows[0].rotation.x,rig.elbows[1].rotation.x) < 1.4,role+" carrying retains the two-handed pose under exposure")
+	actor.carrying = -1
+	actor.gaze = 0.0
+	rig.pose(actor,1.3)
+	_check(rig.fear == 0.0 and rig.elbows[1].rotation.x < 0.5,role+" recovers behind cover")
 	actor.respawn_shield = 0.0
 	actor.damage(10.0)
 	rig.pose(actor,0.07)
@@ -131,4 +163,44 @@ func _test_jump() -> void:
 	_check(actor.velocity.y < impulse and not actor.bot_jump,"no second impulse in midair")
 	actor.rig.pose(actor,0.15)
 	_check(actor.rig.airborne > 0.9 and actor.rig.shins[0].rotation.x != actor.rig.shins[1].rotation.x,"asymmetric leg tuck in flight")
+	actor.queue_free()
+
+func _test_contact() -> void:
+	var actor := EyesSurvivor.new()
+	root.add_child(actor)
+	actor.reset_body(Vector3(90,0,0),"Veil",true)
+	actor.active = false
+	actor.set_process(false)
+	var rig := actor.rig
+	rig.set_physics_process(false)
+	var start := actor.global_transform
+	# Move the animated leg into the panel without changing the gameplay body.
+	rig.thighs[0].rotation.x = -0.28
+	rig.tails[0].rotation.x = 0.0
+	await physics_frame
+	var rest := rig.tips[0].global_position
+	rig._physics_process(0.0)
+	_check(rig.tips[0].global_position.z > rest.z+0.03,"thigh physically pushes the loose coat out")
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2,2,0.12)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = Vector3(90,1,0.41)
+	root.add_child(wall)
+	await physics_frame
+	rig.pose(actor,1.0)
+	rig.tails[0].rotation.x = -1.05
+	rig._physics_process(0.0)
+	var contact := rig.tips[0].global_position.z
+	_check(contact > 0.28 and contact < 0.35,"capsule sweep stops the hem before the wall")
+	_check(actor.global_transform == start and actor.velocity == Vector3.ZERO,"cloth contact cannot move the player")
+	wall.queue_free()
+	await process_frame
+	await physics_frame
+	rig.pose(actor,1.0)
+	rig.tails[0].rotation.x = -1.05
+	rig._physics_process(0.0)
+	_check(rig.tips[0].global_position.z > contact+0.08,"removed obstacle releases the hem")
 	actor.queue_free()

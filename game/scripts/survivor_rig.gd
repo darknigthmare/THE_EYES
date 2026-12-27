@@ -4,16 +4,29 @@ extends Node3D
 
 const CostumeMesh = preload("res://scripts/costume_mesh.gd")
 const LEG := 0.422
-const PALETTE := {"Veil":"30433e","Tinker":"534133","Runner":"483844","Keeper":"384952"}
+# Primary and alternate roster from the survivor chapter.
+const PALETTE := {"Veil":"39494f","Tinker":"836039","Runner":"405847","Keeper":"344960"}
+const ALTERNATE := {"Veil":"2d3132","Tinker":"514438","Runner":"434849","Keeper":"603038"}
+const SKIN := ["bc896c","985e42","784735","c89279","a96d51","bd8561","845539","ac785b"]
+const HAIR := ["382821","211b19","201717","4f3932","302821","6d5744","3a2a23","595149"]
 
 # Only neutral geometry is shared. Each actor has its own joints and pose.
 static var _costumes: Dictionary = {}
 var joints: Array[Node3D] = []
 var skeleton := Skeleton3D.new()
-var builder: CostumeMesh
+var builders: Array[CostumeMesh] = []
+var meshes: Array[ArrayMesh] = []
+var costume := MeshInstance3D.new()
+var detail := 0
 var hips: Node3D
 var spine: Node3D
 var skull: Node3D
+var eyelids: Array[Node3D] = []
+var brows: Array[Node3D] = []
+var skin: StandardMaterial3D
+var hair: StandardMaterial3D
+var secondary := false
+var identity := 0
 var thighs: Array[Node3D] = []
 var shins: Array[Node3D] = []
 var boots: Array[Node3D] = []
@@ -22,12 +35,21 @@ var elbows: Array[Node3D] = []
 var wrists: Array[Node3D] = []
 var tails: Array[Node3D] = []
 var hems: Array[Node3D] = []
+var tips: Array[Node3D] = []
+var panel_length := 0.0
+var panel_width := 0.0
+var panel_query := PhysicsShapeQueryParameters3D.new()
+var contact_due := false
+const CLOTH_RADIUS := 0.019
 var hem_speed := [Vector2.ZERO,Vector2.ZERO]
 var breath := 0.0
 var duck := 0.0
 var prone := 0.0
 var reach := 0.0
 var recoil := 0.0
+var fear := 0.0
+var flinch := 0.0
+var noticed := false
 var airborne := 0.0
 var landing := 0.0
 var previous_fall := 0.0
@@ -40,7 +62,6 @@ var dark := EyesArena.material(Color("16191b"),0.87)
 var edging := EyesArena.material(Color("49372c"),0.64)
 var bone := EyesArena.material(Color("b2a68e"),0.58)
 var brass := EyesArena.material(Color("997549"),0.4,0.65)
-var shadow := EyesArena.material(Color("070807"),0.4)
 
 func _joint(parent: Node3D, at: Vector3) -> Node3D:
 	var joint := Node3D.new()
@@ -50,15 +71,15 @@ func _joint(parent: Node3D, at: Vector3) -> Node3D:
 	return joint
 
 func _strip(parent: Node3D, at: Vector3, size: Vector3, mat: StandardMaterial3D, angles := Vector3.ZERO) -> void:
-	if builder:
+	for builder in builders:
 		builder.piece(parent,builder.cube,at,size,mat,angles)
 
 func _oval(parent: Node3D, at: Vector3, radii: Vector3, mat: StandardMaterial3D, angles := Vector3.ZERO) -> void:
-	if builder:
+	for builder in builders:
 		builder.piece(parent,builder.sphere,at,radii,mat,angles)
 
 func _sew(parent: Node3D, profile: Array, mat: StandardMaterial3D, fold: float = 0.025, hem: Node3D = null) -> void:
-	if builder:
+	for builder in builders:
 		builder.sew(parent,profile,mat,fold,hem)
 
 func _welt(parent: Node3D, a: Vector3, b: Vector3, width: float, mat: StandardMaterial3D) -> void:
@@ -74,25 +95,52 @@ func _bind_costume(key: String) -> void:
 			skeleton.set_bone_parent(i,parent)
 		skeleton.set_bone_rest(i,joints[i].transform)
 		skeleton.reset_bone_pose(i)
-	if builder:
-		_costumes[key] = builder.finish()
-		builder = null
-	var costume := MeshInstance3D.new()
+	if not builders.is_empty():
+		for builder in builders:
+			meshes.append(builder.finish())
+		builders.clear()
+		_costumes[key] = meshes
+	else:
+		meshes = _costumes[key]
 	costume.name = "Costume"
-	costume.mesh = _costumes[key]
+	costume.mesh = meshes[0]
 	costume.skin = skeleton.create_skin_from_rest_transforms()
 	costume.skeleton = NodePath("..")
 	costume.custom_aabb = AABB(Vector3(-0.9,-0.25,-1.25),Vector3(1.8,2.25,2.4))
 	skeleton.add_child(costume)
 
+# Switch geometry on the same renderer and skin. The dead bands keep turns
+# near a threshold from swapping meshes back and forth every frame.
+func choose_detail(distance_squared: float, fov: float) -> void:
+	var range_squared := distance_squared * tan(deg_to_rad(fov)*0.5)**2
+	var level := detail
+	if range_squared > 15.0**2:
+		level = 2
+	elif range_squared < 5.0**2:
+		level = 0
+	elif range_squared > 6.0**2 and range_squared < 13.0**2:
+		level = 1
+	elif range_squared <= 6.0**2:
+		level = mini(detail,1)
+	else:
+		level = maxi(detail,1)
+	if level != detail:
+		detail = level
+		costume.mesh = meshes[level]
+
 func build(role: String, color: Color, alternate: bool) -> void:
 	name = "Wardrobe"
-	breath = 1.6*PALETTE.keys().find(role)
-	cloth = EyesArena.material(Color(PALETTE[role]).darkened(0.13 if alternate else 0.0),0.92)
+	secondary = alternate
+	identity = PALETTE.keys().find(role) + (4 if alternate else 0)
+	breath = 1.6*identity
+	skin = EyesArena.material(Color(SKIN[identity]),0.55)
+	hair = EyesArena.material(Color(HAIR[identity]),0.78)
+	cloth = EyesArena.material(Color(ALTERNATE[role] if alternate else PALETTE[role]),0.92)
 	trim = EyesArena.material(color.lerp(Color("715643"),0.46),0.76)
 	var key := role + ("_alt" if alternate else "") + color.to_html(false)
 	if not _costumes.has(key):
-		builder = CostumeMesh.new(joints)
+		for level in 3:
+			builders.append(CostumeMesh.new(joints,level))
 	hips = _joint(self,Vector3(0,0.92,0))
 	spine = _joint(hips,Vector3.ZERO)
 	spine.scale.x = 1.08 if alternate else 1.0
@@ -108,20 +156,48 @@ func build(role: String, color: Color, alternate: bool) -> void:
 	_strip(spine,Vector3(0,0.078,-0.13),Vector3(0.047,0.028,0.004),dark)
 	for i in 4:
 		_oval(spine,Vector3(0,0.19+i*0.075,-[0.127,0.139,0.15,0.136][i]),Vector3(0.01,0.01,0.006),brass)
-	_sew(spine,[[0.456,0.108,0.112],[0.485,0.134,0.127],[0.504,0.124,0.126],
-			[0.529,0.135,0.125],[0.568,0.096,0.102],[0.64,0.085,0.08]],trim if alternate else dark,0.05)
-	_mask(role,alternate)
+	var collar := EyesArena.material(Color("782b23"),0.84) if alternate and role == "Veil" else dark
+	_sew(spine,[[0.467,0.113,0.103],[0.483,0.134,0.127],[0.501,0.131,0.123],
+			[0.513,0.113,0.111],[0.53,0.103,0.105],[0.545,0.094,0.099],
+			[0.559,0.082,0.087],[0.564,0.055,0.057]],collar,0.027)
+	_sew(spine,[[0.51,0.07,0.067],[0.551,0.056,0.052],[0.613,0.05,0.054]],skin,0.0)
+	_portrait(role,alternate)
 	for side in [-1,1]:
 		_limb(side,role)
 		_harness(side,role)
-	if builder:
+	for builder in builders:
 		builder.sew(hips,[[-0.078,0.229,0.168],[-0.066,0.226,0.167],[-0.029,0.212,0.159],
 				[0.018,0.194,0.137],[0.06,0.169,0.117]],cloth,0.023,null,thighs)
 	_kit(role)
 	_bind_costume(key)
 
 func _kit(role: String) -> void:
-	if role == "Keeper":
+	if secondary:
+		if role == "Keeper":
+			_strip(hips,Vector3(0.167,0.038,-0.119),Vector3(0.106,0.162,0.042),hide)
+			_strip(hips,Vector3(0.167,0.038,-0.123),Vector3(0.101,0.145,0.039),bone)
+			_strip(hips,Vector3(0.167,0.038,-0.141),Vector3(0.098,0.16,0.006),edging)
+			_strip(hips,Vector3(0.192,0.05,-0.146),Vector3(0.016,0.19,0.008),trim)
+		elif role == "Runner":
+			# The climbing rope is stitched to the pack, with no gameplay tether.
+			for loop in 3:
+				var rope := _joint(spine,Vector3(0.049,0.296,0.15+0.021*loop))
+				rope.rotation.x = PI/2
+				rope.scale.x = 0.69
+				_sew(rope,[[-0.012,0.142,0.142],[0.0,0.154,0.154],[0.012,0.142,0.142],
+						[0.014,0.131,0.131]],edging)
+			_strip(spine,Vector3(0.049,0.424,0.193),Vector3(0.047,0.103,0.038),hide)
+		elif role == "Tinker":
+			_strip(spine,Vector3(0,0.152,0.14),Vector3(0.269,0.147,0.068),hide)
+			_strip(spine,Vector3(0,0.19,0.181),Vector3(0.271,0.074,0.021),edging)
+			_oval(spine,Vector3(0.078,0.236,-0.129),Vector3(0.036,0.036,0.011),brass)
+			_oval(spine,Vector3(0.078,0.236,-0.136),Vector3(0.029,0.029,0.008),bone)
+			_welt(spine,Vector3(0.078,0.267,-0.134),Vector3(0.048,0.325,-0.143),0.007,brass)
+		else:
+			for i in 4:
+				_strip(hips,Vector3(0.084*i-0.126,0.013,-0.139),Vector3(0.042,0.134,0.026),edging)
+			_oval(arms[0],Vector3(-0.066,-0.061,0),Vector3(0.014,0.067,0.061),trim)
+	elif role == "Keeper":
 		# Gusseted canvas satchel, flap, fastening tabs and a dark field cross.
 		var bag := _joint(hips,Vector3(0.118,0.02,0.14))
 		bag.rotation.y = 0.25
@@ -152,50 +228,52 @@ func _kit(role: String) -> void:
 				[0.492,0.212,0.131],[0.531,0.16,0.117],[0.559,0.112,0.094]],cloth,0.065)
 		_sew(spine,[[0.38,0.239,0.158],[0.394,0.24,0.156]],trim,0.057)
 		_oval(spine,Vector3(0,0.439,-0.151),Vector3(0.032,0.03,0.011),brass)
+		_strip(hips,Vector3(0.123,-0.005,-0.127),Vector3(0.129,0.15,0.069),hide)
+		_strip(hips,Vector3(0.123,0.037,-0.165),Vector3(0.139,0.071,0.012),edging)
+		_strip(hips,Vector3(0.123,0.001,-0.171),Vector3(0.028,0.042,0.011),brass)
 
-func _mask(role: String, alternate: bool) -> void:
-	skull = _joint(spine,Vector3(0,0.66,-0.03))
-	var hood := role == "Veil"
-	var cowl := _joint(skull,Vector3(0,0,0.031))
-	cowl.scale = Vector3(1.19,1.14,1.15) if hood else Vector3.ONE
-	_sew(cowl,[[-0.154,0.075,0.076],[-0.108,0.103,0.101],
-			[0.023,0.117,0.121],[0.097,0.101,0.114],[0.137,0.066,0.082],
-			[0.157,0.004,0.004]],cloth if hood else dark)
-	# Fitted funerary mask, raised nose bridge, sunken sockets and laced mouth.
-	var face := _joint(skull,Vector3(0,0,-0.067))
-	var ceramic := bone if role != "Runner" else hide
-	_sew(face,[[-0.129,0.015,0.03,-0.018],[-0.113,0.043,0.051,-0.016],
-			[-0.088,0.065,0.069,-0.007],[-0.054,0.073,0.073],[-0.021,0.093,0.082],
-			[0.006,0.093,0.076],[0.024,0.098,0.071],[0.042,0.1,0.088],
-			[0.075,0.093,0.083],[0.103,0.073,0.064],[0.127,0.014,0.014]],ceramic,0.0)
-	_oval(face,Vector3(0,0.0,-0.083),Vector3(0.013,0.049,0.018),ceramic,Vector3(0.22,0,0))
-	_oval(face,Vector3(0,-0.036,-0.093),Vector3(0.019,0.013,0.016),ceramic)
-	_sew(cowl,[[0.002,0.12,0.125],[0.027,0.12,0.125]],hide,0.0)
+func _portrait(role: String, alternate: bool) -> void:
+	skull = _joint(spine,Vector3(0,0.668,-0.028))
+	var breadth: float = [1.01,1.06,0.98,1.025,1.13,1.04,1.105,1.08][identity]
+	var height: float = [0.98,0.975,1.0,1.025,1.02,1.045,1.0,1.05][identity]
+	skull.scale = Vector3(breadth,height,1.025 if alternate else 1.0)
+	var cartilage := EyesArena.material(skin.albedo_color.lerp(Color("762f2a"),0.54),0.56)
 	for side in [-1,1]:
-		var socket := _joint(face,Vector3(side*0.043,0.014,-0.064))
-		socket.rotation = Vector3(0,-side*0.34,side*0.14)
-		_oval(face,Vector3(0.085*side,0.014,-0.044),Vector3(0.012,0.012,0.009),brass)
-		var goggles := role == "Tinker"
-		if goggles:
-			_oval(socket,Vector3(0,0,-0.014),Vector3(0.042,0.039,0.027),brass)
-		else:
-			_oval(socket,Vector3(0,0.025,-0.008),Vector3(0.044,0.014,0.013),ceramic)
-			_oval(socket,Vector3(0,-0.029,-0.006),Vector3(0.038,0.019,0.013),ceramic,Vector3(0,0,side*0.23))
-		_oval(socket,Vector3(0,0,-0.031 if goggles else -0.006),Vector3(0.033,0.03 if goggles else 0.014,0.014),shadow)
+		var ear := _joint(skull,Vector3(side*0.076,-0.009,0.005))
+		ear.rotation.z = -side*0.19
+		_oval(ear,Vector3.ZERO,Vector3(0.012,0.031,0.017),skin)
+		_oval(ear,Vector3(side*0.009,0,-0.002),Vector3(0.005,0.018,0.01),cartilage)
+		eyelids.append(_joint(skull,Vector3(side*0.033,0.009,-0.08)))
+		brows.append(_joint(skull,Vector3(side*0.033,0.028,-0.087)))
+	for builder in builders:
+		builder.head(skull,skin,hair,identity,brows,eyelids)
+	if alternate:
+		return
+	if role == "Tinker":
+		for side in [-1,1]:
+			for i in 7:
+				var a := i*0.34
+				_oval(skull,Vector3(side*0.059,0.029+cos(a)*0.094,sin(a)*0.091),Vector3(0.019,0.018,0.023),hair)
+	elif role == "Keeper" or role == "Runner":
+		_oval(skull,Vector3(0,0.049,0.115),Vector3(0.054,0.058,0.049),hair)
 		if role == "Runner":
-			_welt(face,Vector3(0.026*side,-0.019,-0.082),Vector3(0.059*side,-0.046,-0.049),0.008,bone)
-		_oval(face,Vector3(side*0.011,-0.043,-0.102),Vector3(0.005,0.004,0.003),shadow)
-		if alternate:
-			_strip(face,Vector3(side*0.044,-0.037,-0.071),Vector3(0.009,0.06,0.011),trim,Vector3(-0.22,0,0))
-	for index in range(-2,3):
-		_strip(face,Vector3(0.012*index,-0.071,-0.076+index*index*0.0014),
-				Vector3(0.005,0.023-absf(index)*0.004,0.009),brass if alternate else shadow,Vector3(0,0,index*0.13))
+			_oval(skull,Vector3(0,-0.014,0.139),Vector3(0.034,0.084,0.028),hair,Vector3(-0.24,0,0))
 
 func _harness(side: int, role: String) -> void:
 	var length := 0.42 if role == "Veil" else (0.27 if role == "Keeper" else 0.2)
 	var width := 0.095 if role == "Veil" else 0.033
 	var tail := _joint(hips,Vector3(0.087*side,0.054,0.1))
 	var hem := _joint(tail,Vector3(0,-length*0.49,0))
+	tips.append(_joint(hem,Vector3(0,-length*0.51,0.05)))
+	if tails.is_empty():
+		panel_length = length
+		panel_width = width
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = CLOTH_RADIUS
+		capsule.height = 2.0*width
+		panel_query.shape = capsule
+		panel_query.collision_mask = 1
+		panel_query.margin = 0.003
 	tails.append(tail)
 	hems.append(hem)
 	tail.rotation.z = side*0.048
@@ -209,7 +287,7 @@ func _harness(side: int, role: String) -> void:
 				Vector3(0.136*side,0.465,-0.095),Vector3(0.128*side,0.513,-0.041),
 				Vector3(0.128*side,0.513,0.043),Vector3(0.123*side,0.462,0.101),
 				Vector3(0,0.335,0.148+side*0.005),Vector3(-0.109*side,0.216,0.103),Vector3(-0.102*side,0.104,0.098)]
-		if builder:
+		for builder in builders:
 			builder.strap(spine,route,hide)
 		var angle := Vector3(0.19,0,-side*0.235)
 		_strip(spine,Vector3(0.118*side,0.389,-0.116),Vector3(0.051,0.038,0.011),brass,angle)
@@ -223,12 +301,19 @@ func _limb(side: int, role: String) -> void:
 			[-0.221,0.062,0.065],[-0.204,0.067,0.069],[-0.184,0.061,0.062],
 			[-0.09,0.071,0.075],[-0.061,0.068,0.071],[-0.02,0.08,0.083],
 			[0.032,0.067,0.071],[0.062,0.044,0.044],[0.073,0.005,0.005]],cloth)
-	_sew(arm,[[-0.171,0.074,0.076],[-0.121,0.075,0.078]],trim)
+	if role != "Runner" or side < 0:
+		_sew(arm,[[-0.171,0.074,0.076],[-0.121,0.075,0.078]],bone if role == "Runner" else trim)
 	var elbow := _joint(arm,Vector3(0,-0.286,0))
 	elbows.append(elbow)
 	_oval(elbow,Vector3.ZERO,Vector3(0.059,0.06,0.059),hide)
 	_sew(elbow,[[-0.273,0.039,0.037],[-0.202,0.043,0.046],[-0.196,0.049,0.051],
 			[-0.114,0.054,0.055],[-0.052,0.063,0.062],[0,0.059,0.057],[0.032,0.021,0.023]],hide)
+	if side < 0 and not secondary:
+		if role == "Keeper":
+			_sew(elbow,[[-0.176,0.056,0.058],[-0.1,0.061,0.063]],bone)
+		elif role == "Veil":
+			for i in 3:
+				_sew(elbow,[[-0.225+0.012*i,0.052,0.055],[-0.217+0.012*i,0.052,0.055]],bone)
 	_glove(elbow,side)
 	var thigh := _joint(hips,Vector3(side*0.099,0,0))
 	thighs.append(thigh)
@@ -241,8 +326,8 @@ func _limb(side: int, role: String) -> void:
 			[-0.125,0.072,0.082],[-0.054,0.068,0.069],[0.009,0.069,0.079],[0.053,0.037,0.045]],dark)
 	_sew(shin,[[-0.44,0.054,0.065],[-0.348,0.068,0.074],[-0.317,0.062,0.071],
 			[-0.206,0.078,0.088],[-0.184,0.079,0.09]],hide)
-	if role == "Runner":
-		_oval(shin,Vector3(0,0,-0.067),Vector3(0.071,0.088,0.03),trim)
+	if role == "Tinker" or role == "Runner" and secondary:
+		_oval(shin,Vector3(0,0,-0.066),Vector3(0.069,0.086,0.027),edging)
 	var boot := _joint(shin,Vector3(0,-LEG,0))
 	boots.append(boot)
 	_sew(boot,[[-0.096,0.005,0.005,-0.052],[-0.095,0.074,0.141,-0.052],
@@ -305,6 +390,65 @@ func _drape(index: int, step: float, walk: float, delta: float, reduced: bool) -
 	tails[index].rotation.x = angles.x
 	hems[index].rotation = Vector3(angles.y,0,-0.7*lean_side)
 
+# Resolve a transverse sample of the fabric against the actual animated
+# segment, without registering extra bodies in the match physics space.
+func _leg_contact(point: Vector3, start: Vector3, end: Vector3, radius: float) -> Vector3:
+	var across := Vector3.RIGHT*(panel_width-CLOTH_RADIUS)
+	var pair := Geometry3D.get_closest_points_between_segments(point-across,point+across,start,end)
+	var normal := pair[0]-pair[1]
+	var overlap := radius+CLOTH_RADIUS-normal.length()
+	if overlap <= 0.0:
+		return point
+	return point + (normal.normalized() if normal.length_squared() > 0.000001 else Vector3.BACK)*overlap
+
+# Sweep the full width of a hem from its attachment. Remaining displacement
+# slides along the obstacle, with a second sweep to handle inside corners.
+func _scene_contact(space: PhysicsDirectSpaceState3D, anchor: Vector3, target: Vector3) -> Vector3:
+	var start := hips.to_global(anchor)
+	var travel := hips.to_global(target)-start
+	panel_query.transform = Transform3D(hips.global_basis*Basis(Vector3.FORWARD,PI/2),start)
+	panel_query.motion = travel
+	var cast := space.cast_motion(panel_query)
+	if cast.is_empty() or cast[0] >= 1.0:
+		return target
+	var stop := start+travel*cast[0]
+	panel_query.transform.origin = start+travel*minf(1.0,cast[1]+0.01)
+	panel_query.motion = Vector3.ZERO
+	var hit := space.get_rest_info(panel_query)
+	if not hit.is_empty():
+		var slide := (travel*(1.0-cast[0])).slide(hit.normal)
+		panel_query.transform.origin = stop
+		panel_query.motion = slide
+		var second := space.cast_motion(panel_query)
+		if not second.is_empty():
+			stop += slide*second[0]
+	return hips.to_local(stop)
+
+func _physics_process(_delta: float) -> void:
+	if not contact_due or not is_visible_in_tree():
+		return
+	contact_due = false
+	var space := get_world_3d().direct_space_state
+	for i in tails.size():
+		var frame := tails[i].transform
+		var hinge := hems[i].basis
+		var seat := thighs[i].position
+		var knee := thighs[i].transform*shins[i].position
+		var ankle := thighs[i].transform*shins[i].transform*boots[i].position
+		var middle := frame*(Vector3.DOWN*panel_length*0.49+hinge*Vector3.BACK*0.067)
+		var lower := frame.basis*hinge*Vector3(0,-panel_length*0.51,-0.017)
+		var draped := _leg_contact(middle,seat,knee,0.116)
+		draped = _scene_contact(space,frame.origin,draped)
+		var end := _leg_contact(draped+lower,seat,knee,0.105)
+		end = _leg_contact(end,knee,ankle,0.081)
+		end = _scene_contact(space,draped,end)
+		if middle.distance_squared_to(draped) > 0.00001 or (draped+lower).distance_squared_to(end) > 0.00001:
+			hem_speed[i] *= 0.32
+		hems[i].position = frame.affine_inverse()*draped - hinge*Vector3.BACK*0.067
+		tips[i].position = hinge.inverse()*(frame.affine_inverse()*end-hems[i].position)
+		skeleton.set_bone_pose_position(joints.find(hems[i]),hems[i].position)
+		skeleton.set_bone_pose_position(joints.find(tips[i]),tips[i].position)
+
 func _impulses(actor, delta: float, reduced: bool) -> void:
 	var velocity: Vector3 = actor.velocity
 	var flying: bool = actor.active and not actor.is_on_floor() and not actor.downed and (absf(velocity.y)>0.42 or airborne>0.1)
@@ -323,9 +467,30 @@ func _impulses(actor, delta: float, reduced: bool) -> void:
 	var lateral := clampf(velocity.dot(actor.global_basis.x)*0.043,-0.19,0.19)
 	lean_side = lerpf(lean_side,lateral,minf(1,delta*9))
 
+func _alarm(actor, delta: float, reduced: bool) -> float:
+	# Gaze is earned only after line-of-sight acquisition. Never aim the
+	# head at an unobserved socket, enemy, trap or teammate.
+	var exposed: bool = actor.active and not actor.downed and actor.gaze > 0.0
+	if not reduced and exposed and not noticed:
+		flinch = 1.0
+	noticed = exposed
+	flinch = 0.0 if reduced or actor.downed else maxf(0,flinch-3.0*delta)
+	var threat := smoothstep(5.0,78.0,actor.gaze) if exposed else 0.0
+	fear = threat if reduced or actor.downed else move_toward(fear,threat,delta*(2.5 if exposed else 0.92))
+	var blink := 0.0 if reduced else smoothstep(0.986,1.0,sin(breath*0.91+0.41*sin(breath*0.53)))
+	for i in 2:
+		var brow := brows[i]
+		var lid := eyelids[i]
+		brow.position.y = 0.028 + 0.005*fear + 0.003*flinch
+		lid.scale.y = maxf(0.09,1.0-0.9*blink-0.64*flinch+0.12*fear)
+		skeleton.set_bone_pose_position(joints.find(brow),brow.position)
+		skeleton.set_bone_pose_scale(joints.find(lid),lid.scale)
+	return 0.0 if reduced else 0.011*fear*sin(breath*19.0)
+
 func pose(actor, delta: float) -> float:
 	var reduced: bool = actor.motion_reduced
 	_impulses(actor,delta,reduced)
+	var tremor := _alarm(actor,delta,reduced)
 	var amount := 1.0 if reduced else clampf(delta*11.0,0.0,1.0)
 	var speed := Vector2(actor.velocity.x,actor.velocity.z).length() if actor.active else 0.0
 	var walk := clampf(speed/3.5,0.0,1.0)
@@ -339,16 +504,19 @@ func pose(actor, delta: float) -> float:
 	var inhale := 0.0
 	if not reduced:
 		var fatigue: float = 1.0-actor.stamina/actor.params.stamina
-		breath += delta * (1.8 + walk*0.6 + fatigue*1.6)
+		breath += delta * (1.8 + walk*0.6 + fatigue*1.6 + fear*1.8)
 		sway = cos(phase)*walk*(1.0-airborne)
-		inhale = sin(breath) * (0.016 + 0.028*fatigue)
+		inhale = sin(breath) * (0.016 + 0.028*fatigue + 0.024*fear)
 	var height := 0.933 - 0.387*duck - 0.433*prone
 	height -= (0.036 + 0.061*run)*walk + 0.022*absf(sway) + 0.11*landing
 	hips.position = Vector3(sway*0.025,height,0.15*duck + 0.12*prone)
 	var lean := -0.084 - 0.87*duck - 1.27*prone - (0.062*walk + 0.17*run)*(1.0-duck)
-	lean += 0.14*recoil - 0.16*landing
+	lean += 0.14*recoil - 0.16*landing - (0.18 + 0.027*(identity%4))*fear + 0.11*flinch
 	spine.rotation = Vector3(lean+inhale,sway*0.12+recoil*0.24,sway*0.037+prone*0.095-lean_side)
-	skull.rotation = Vector3(-lean*0.85-0.058-0.78*prone-inhale*0.5+recoil*0.23,-sway*0.09,lean_side*0.7)
+	var cover_side := -1.0 if identity in [0,3,5,6] else 1.0
+	skull.rotation = Vector3(-lean*0.85-0.058-0.78*prone-inhale*0.5+recoil*0.23-0.14*flinch-0.19*fear,
+			-sway*0.09 + cover_side*0.36*fear + tremor,lean_side*0.7 - cover_side*0.16*fear)
+	var guard := fear*(1.0-reach)*(1.0-prone)*(1.0-airborne)*(1.0-0.35*run)
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var step := lerpf(swing*side*(0.255 + 0.103*run),0.17*side,airborne)
@@ -358,10 +526,17 @@ func pose(actor, delta: float) -> float:
 		var bend := 0.31 + 0.44*walk + 0.31*run + 0.46*recoil
 		pitch = lerpf(pitch,0.42,reach)
 		bend = lerpf(bend,1.12,reach)
-		arms[i].rotation = Vector3(lerpf(pitch,0.19,prone)-lean,0,side*(0.12+duck*0.18+0.29*airborne))
-		elbows[i].rotation = Vector3(lerpf(bend,0.57,prone),0,-side*reach*0.56)
-		wrists[i].rotation = Vector3(-step*0.35-0.24*reach,side*0.43*reach,-side*0.08)
+		# Shield the face with the preferred arm. The free hand draws in to
+		# brace the chest, but keeps pumping when the survivor breaks into a run.
+		var shield := guard if side == cover_side else 0.0
+		var brace := (guard-shield)*(1.0-run)*(0.65 if secondary else 1.0)
+		pitch = lerpf(pitch,1.04+0.048*(identity%4),shield)
+		bend = lerpf(bend,2.2,shield) + 1.46*brace
+		arms[i].rotation = Vector3(lerpf(pitch,0.19,prone)-lean,0,side*(0.12+duck*0.18+0.29*airborne+0.09*flinch))
+		elbows[i].rotation = Vector3(lerpf(bend,0.57,prone),0,-side*(reach*0.56+shield*0.61+brace*0.68))
+		wrists[i].rotation = Vector3(-step*0.35-0.24*reach+tremor*2.0-0.31*shield,side*(0.43*reach+0.86*shield),-side*0.08)
 		_drape(i,step,walk,delta,reduced)
+	contact_due = true
 	skeleton.set_bone_pose_position(0,hips.position)
 	for j in joints.size():
 		skeleton.set_bone_pose_rotation(j,joints[j].quaternion)

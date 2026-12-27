@@ -28,13 +28,17 @@ void fragment() {
         discard;
     }
     float density = 0.0;
-    for (int i = 0; i < 8; i++) {
-        vec3 p = local_eye + ray * mix(start, stop, (float(i) + 0.5) / 8.0);
+    // Short segments warrant fewer samples. Stop integrating as soon
+    // as the depth buffer clips the volume to a narrow strip.
+    float span = (stop - start) * length(VERTEX);
+    int taps = (span < 1.6) ? 3 : 6;
+    for (int i = 0; i < taps; i++) {
+        vec3 p = local_eye + ray * mix(start, stop, (float(i) + 0.5) / float(taps));
         float radial = 1.0 - smoothstep(0.0, 1.0, length(p.xz) * (1.3 + 0.3 * p.y));
         float ends = smoothstep(-1.0, -0.5, p.y) * (1.0 - smoothstep(0.75, 1.0, p.y));
         float ribs = 0.75 + 0.25 * sin(p.x * 17.0 + p.z * 5.0);
         density += radial * ends * ribs;
     }
     ALBEDO = tint;
-    ALPHA = min(0.24, density * (stop - start) * length(VERTEX) * 0.010);
+    ALPHA = min(0.24, density * span * (0.080 / float(taps)));
 }

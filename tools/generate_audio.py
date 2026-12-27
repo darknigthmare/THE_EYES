@@ -175,6 +175,39 @@ def generate_environment():
                 + .19*release*hiss(noise))
     write("apparition", 3.15, apparition)
 
+    # Five fingertips drag at slightly different rates. Stick-slip friction
+    # excites the plaster and a layer of grit as the weight shifts.
+    plaster, grit, drag = band(213, 58), band(2985, 665), band(932, 127)
+    def scrape(t, d, rng):
+        noise = rng.uniform(-1, 1)
+        touch = pulse(t, 0, 1.46) + .80*pulse(t, 1.37, 1.45)
+        friction = sum(math.exp(-8*((t*(7.4 + finger*2.7 + 7*t)) % 1))
+                       for finger in range(5))
+        return touch * (.25*plaster(noise) + friction*(.15*grit(noise)+.24*drag(noise)))
+    write("scrape", 2.85, scrape)
+
+    # Hollow cavities open in succession under pressure. No speech or notes.
+    jaw, tissue, palate, hiss = band(104, 13), band(322, 64), band(758, 178), band(1914, 516)
+    def hollow(t, d, rng):
+        noise = rng.uniform(-1, 1)
+        weight = pulse(t, 0, 2.81)
+        throat = pulse(t, .55, 1.89) * (.44 + .56*math.sin(21*t + 39*t*t)**6)
+        air = pulse(t, 1.84, d-1.84)
+        return (.34*weight*jaw(noise) + throat*(.24*tissue(noise) + .19*palate(noise))
+                + .19*air*hiss(noise))
+    write("hollow", 3.21, hollow)
+
+    # A passing cloud of dry wings. The independent flutter rates diverge
+    # as the cloud disperses. Avoid the sharp attacks of warning effects.
+    paper, dust = band(474, 184), band(3170, 1076)
+    def wings(t, d, rng):
+        noise = rng.uniform(-1, 1)
+        cluster = pulse(t, 0, d) + .42*pulse(t, .13, 1.06)
+        flutter = sum(math.sin(phase*t + speed*t*t)**8 for phase, speed in
+                      [(22, 7.8), (34, 3.7), (47, -3.1)])
+        return .76 * cluster * (.14 + .86*flutter) * (.27*paper(noise) + .15*dust(noise))
+    write("wings", 2.47, wings)
+
 
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
@@ -190,7 +223,7 @@ def main():
     write("heartbeat", .45, lambda t, d, r: .6*sine(65,t)*math.exp(-t*16)*min(1,t*120))
     generate_effects()
     generate_environment()
-    print(f"Generated 31 original PCM WAV files in {DEST}")
+    print(f"Generated 34 original PCM WAV files in {DEST}")
 
 
 if __name__ == "__main__":

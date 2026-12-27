@@ -52,7 +52,8 @@ jobs:
                     'test_annex_trials.gd', 'test_inspection_hall.gd', 'test_inspection_routes.gd',
                     'test_inspection_state.gd', 'test_inspection_pilot.gd',
                     'test_inspection_pressure.gd', 'test_inspection_contract.gd',
-                    'test_hauntings.gd', 'test_soundscape.gd', 'test_anatomy.gd']
+                    'test_hauntings.gd', 'test_soundscape.gd', 'test_anatomy.gd',
+                    'test_realms.gd', 'test_realm_routes.gd', 'test_dread.gd']
           for suite in suites:
               cases.append((suite, [godot, '--headless', '--path', 'game', '--fixed-fps', '60',
                                     '--audio-driver', 'Dummy', '--script', f'res://tests/{suite}']))
@@ -126,6 +127,12 @@ jobs:
               target = dread / f'{view}.png'
               assert f'QA_CAPTURE {target} ' in result
               record(f'dread_{view}', target)
+          realms = output / 'realms'
+          result = native('realms', 'capture_realms.gd', str(realms))
+          for view in ['carnival', 'archive', 'dollhouse', 'void', 'crossing', 'hollow']:
+              target = realms / f'{view}.png'
+              assert f'QA_CAPTURE {target} ' in result
+              record(f'realms_{view}', target)
           for view in ['menu', 'workshop', 'practice', 'practice_clear', 'manual', 'result', 'save_error', 'result_save_error']:
               target = output / f'{view}.png'
               result = native(view, 'capture_workshop.gd', f'--capture-view={view}', f'--capture-path={target}')

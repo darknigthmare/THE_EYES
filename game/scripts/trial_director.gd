@@ -113,7 +113,7 @@ func _configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_coun
 	inspection_slot = ""
 	if practice_trial.is_empty():
 		trial_set.configure(p_seed, p_contract)
-		if trial_set.contract == "inspection":
+		if trial_set.contract == "inspection" or TrialSetRules.Realm.NAMES.has(trial_set.contract):
 			inspection_seed = posmod(p_seed-1, TrialSetRules.PRACTICE_MAX_SEED) + 1
 			_begin_inspection("silent")
 	else:

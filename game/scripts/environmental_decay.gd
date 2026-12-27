@@ -2,11 +2,25 @@ extends Node3D
 ## Cosmetic only. Nothing here participates in collisions, gameplay noise,
 ## visibility tests for the Eye or the random stream of an active contract.
 
-const VEIL_SECONDS := 3.6
+const DreadProfile := preload("res://scripts/dread_profile.gd")
+const DURATION := {"apparition":3.6,"wings":2.8,"scrape":3.2,"hollow":3.6}
 const RIPPLE_SECONDS := 0.88
 const GRAVITY := 9.81
 const STILL := Vector3(0,0,-1)
 
+var portals := false
+var _bounds: Vector2
+var _dread: DreadProfile
+var _impression := ShaderMaterial.new()
+var _wings := ShaderMaterial.new()
+var _panel := QuadMesh.new()
+var _shroud_mesh: ArrayMesh
+var _swarm: ArrayMesh
+var _kind := ""
+var _origin: Vector3
+var _flight: Vector3
+var _focus := 0.0
+var _presence := 1.0
 var _arena
 var _sound
 var _joints: Array[Vector3] = []
@@ -24,11 +38,13 @@ var _age := 0.0
 var _reduced := false
 
 
-func build(arena, half_size: Vector2) -> void:
+func build(arena, half_size: Vector2, has_portals: bool = false) -> void:
 	_arena = arena
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	set_physics_process(false)
 	var annex := half_size.x < 14.0
+	portals = annex and has_portals
+	_bounds = half_size if annex else half_size+Vector2(0.5,0.5)
 	_floor_y = 0.009 if annex else 0.039
 	# Generate a small seamless map once, then reuse it for both materials.
 	var noise := FastNoiseLite.new()
@@ -39,7 +55,9 @@ func build(arena, half_size: Vector2) -> void:
 	var grain := ImageTexture.create_from_image(image)
 	_film.shader = preload("res://assets/materials/seepage.gdshader")
 	_veil.shader = preload("res://assets/materials/apparition.gdshader")
-	for mat: ShaderMaterial in [_film,_veil]:
+	_impression.shader = preload("res://assets/materials/impression.gdshader")
+	_wings.shader = preload("res://assets/materials/paper_moths.gdshader")
+	for mat: ShaderMaterial in [_film,_veil,_impression]:
 		mat.set_shader_parameter("grain",grain)
 
 	var films := SurfaceTool.new()
@@ -56,20 +74,27 @@ func build(arena, half_size: Vector2) -> void:
 		var inset := 0.0 if annex else 0.5
 		for i: int in [-3,-2,-1,1,2,3]:
 			var z := i*(half_size.y-0.55)/3.2
+			var relocated := portals and absi(i) == 2
+			if relocated:
+				z = signi(i)*12.25
 			var base := Vector3(side*(half_size.x+inset-0.019),_floor_y,z)
 			var joint := Vector3(side*(half_size.x-0.18),height-0.19,z)
 			# Move past the wall bracket and clear the vertical return pipes.
-			joint += inward*0.095
+			if relocated:
+				joint += inward*0.205 + Vector3.UP*0.11
+			else:
+				joint += inward*0.095
 			_joints.append(joint)
 			var pool := Vector3(joint.x,_floor_y,joint.z)
-			_patch(films,base+Vector3.UP*height*0.5,along*_rng.randf_range(1.13,1.82),Vector3.UP*height*0.5,false)
+			var width := 0.93 if portals else _rng.randf_range(1.13,1.82)
+			_patch(films,base+Vector3.UP*height*0.5,along*width,Vector3.UP*height*0.5,false)
 			_patch(films,pool,Vector3.RIGHT*0.97,Vector3.FORWARD*_rng.randf_range(0.7,1.23),true)
 			_debris(solids,base,inward,along)
 			if abs(i) != 2:
 				_roots(solids,base+inward*0.012,along)
 		# Condensation collects below the sleeves on the vertical returns.
 		for index: float in [-1.0,1.0]:
-			var pipe := Vector3(side*(half_size.x-0.18),0,index*(half_size.y-0.55)*0.59)
+			var pipe := Vector3(side*(half_size.x-0.18),0,index*(12.25 if portals else (half_size.y-0.55)*0.59))
 			for sleeve: float in [0.35,1.8,4.7]:
 				for i in 12:
 					var direction := inward.rotated(Vector3.UP,_rng.randf_range(-1.43,1.43))
@@ -94,7 +119,10 @@ func build(arena, half_size: Vector2) -> void:
 	bead.radial_segments = 8
 	bead.rings = 4
 	_drop = _mesh("Condensation",bead,arena.material(Color("83a2aa"),0.08,0.22,0.24))
-	_figure = _mesh("Veil",_shroud(),_veil)
+	_shroud_mesh = _shroud()
+	_swarm = _moths()
+	_panel.size = Vector2(1.95,1.95)
+	_figure = _mesh("Veil",_shroud_mesh,_veil)
 	_figure.hide()
 	_drop.hide()
 	_rng.randomize()
@@ -210,6 +238,43 @@ func _shroud() -> ArrayMesh:
 	return fabric.commit()
 
 
+func _moths() -> ArrayMesh:
+	# Two forewings and two shorter hindwings, batched into one surface.
+	var flight := SurfaceTool.new()
+	flight.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 27:
+		var size := _rng.randf_range(0.055,0.115)
+		var traits := Vector2(float(i)/27.0,_rng.randf())
+		for side: float in [-1.0,1.0]:
+			for p: Vector2 in [Vector2(0,0.25),Vector2(0.86,0.63),Vector2(1,0.18),
+					Vector2(0,0.25),Vector2(1,0.18),Vector2(0,-0.23),
+					Vector2.ZERO,Vector2(0.63,0.03),Vector2(0.46,-0.6),
+					Vector2.ZERO,Vector2(0.46,-0.6),Vector2(0,-0.28)]:
+				flight.set_uv(p)
+				flight.set_uv2(traits)
+				flight.add_vertex(Vector3(p.x*side,p.y,0.0)*size)
+	var mesh := flight.commit()
+	mesh.custom_aabb = AABB(-Vector3.ONE*1.4,Vector3.ONE*2.8)
+	return mesh
+
+
+func observe_player(delta: float, player: EyesSurvivor, seen: bool, allowed: bool) -> void:
+	if _arena.reduced_motion:
+		return
+	if _dread == null:
+		_dread = DreadProfile.new()
+	_dread.observe(delta,player,seen,allowed)
+	# Bring the first episode closer after a severe pursuit. A real threat
+	# still blocks it. Later attacks never shorten an existing rest interval.
+	if _dread.last.is_empty() and _dread.pressure > 0.62 and _haunt_in > 7.0:
+		_haunt_in = _rng.randf_range(4.5,7.0)
+
+
+func reserve_attention(seconds: float) -> void:
+	if _dread != null:
+		_dread.quiet = maxf(_dread.quiet,seconds)
+
+
 func activate(sound) -> void:
 	if _sound != null:
 		_sound.stop_decay()
@@ -220,6 +285,7 @@ func activate(sound) -> void:
 
 
 func _reset_motion() -> void:
+	_dread = null
 	_figure.hide()
 	_drop.hide()
 	_film.set_shader_parameter("ripple",STILL)
@@ -237,16 +303,41 @@ func _physics_process(delta: float) -> void:
 		return
 	_tick_water(delta)
 	if _figure.visible:
-		_age += delta
-		_veil.set_shader_parameter("phase",minf(1.0,_age/VEIL_SECONDS))
-		if _age >= VEIL_SECONDS:
-			_figure.hide()
+		_tick_illusion(delta)
 	elif _haunt_in > 0.0:
 		_haunt_in -= delta
-	else:
+	elif not _sound.foreground_active() and (_dread == null or _dread.quiet <= 0.0):
 		_haunt_in = _rng.randf_range(4.0,9.0)
-		if not _sound.foreground_active():
+		var kind := _dread.choose(_rng) if _dread != null else "apparition"
+		if kind == "apparition":
 			_seek_wall()
+		else:
+			_seek_periphery(kind)
+
+
+func _tick_illusion(delta: float) -> void:
+	_age += delta
+	var t := minf(1.0,_age/float(DURATION[_kind]))
+	_figure.material_override.set_shader_parameter("phase",t)
+	var point := _origin
+	if _kind == "wings":
+		point += _flight*t + Vector3.UP*(0.62*sin(t*PI))
+		_figure.global_position = point
+	if _dread != null:
+		var camera := get_viewport().get_camera_3d()
+		if camera != null:
+			var direction := camera.global_position.direction_to(point)
+			var watching := direction.dot(-camera.global_basis.z) > 0.967
+			_focus = _focus+delta if watching else 0.0
+		# Looking directly at a phantom breaks it. A real hazard or a
+		# puzzle instruction clears it faster, even with sound disabled.
+		var urgent: bool = _dread.quiet > 0.0 or _sound.foreground_active()
+		if urgent or _focus > 0.16 or _presence < 1.0:
+			_presence = maxf(0.0,_presence-delta*(8.0 if urgent else 2.8))
+			_figure.material_override.set_shader_parameter("presence",_presence)
+		_sound.track_illusion(_kind,point,_presence if t < 1.0 else 0.0)
+	if t >= 1.0 or _presence <= 0.0:
+		_figure.hide()
 
 
 func _tick_water(delta: float) -> void:
@@ -299,12 +390,75 @@ func _anchor(index: int) -> Vector3:
 	return Vector3(joint.x-signf(joint.x)*0.48,1.37,joint.z)
 
 
+func _seek_periphery(kind: String) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var screen := get_viewport().get_visible_rect().size
+	var space := camera.get_world_3d().direct_space_state
+	var side := -1.0 if _rng.randf() < 0.5 else 1.0
+	var eye := camera.global_position
+	for attempt in 3:
+		side *= -1.0
+		var uv := Vector2(0.5+side*_rng.randf_range(0.29,0.39),_rng.randf_range(0.43,0.54))
+		var direction := camera.project_ray_normal(screen*uv)
+		var ray := PhysicsRayQueryParameters3D.create(eye,eye+direction*33.0,1)
+		var hit := space.intersect_ray(ray)
+		if kind == "wings":
+			# The cluster moves away from the sightline and toward the
+			# viewer. Require a clear corridor before dispatching it.
+			if not hit.is_empty() and eye.distance_to(hit.position) < 7.6:
+				continue
+			_flight = camera.global_basis.x*side*1.1 - direction*1.25
+			_figure.global_basis = camera.global_basis
+			_present(kind,_swarm,_wings,eye+direction*6.2)
+			return
+		if hit.is_empty() or absf(hit.normal.y) > 0.05:
+			continue
+		var n: Vector3 = hit.normal
+		var p: Vector3 = hit.position
+		var local := to_local(p).abs()
+		var lateral := absf(local.x-_bounds.x) < 0.05
+		# Never project a misleading symbol onto an altar, gate, prop,
+		# moving actor, objective or open passage.
+		if not lateral and absf(local.z-_bounds.y) >= 0.05:
+			continue
+		if lateral and portals and local.z > 4.8 and local.z < 12.2:
+			continue
+		var distance := eye.distance_to(p)
+		if distance < 4.6 or n.dot(direction) > -0.43 or local.y > 4.6:
+			continue
+		var size := clampf(distance*0.11,1.0,1.64)
+		if (lateral and local.z > _bounds.y-size) or (not lateral and (local.x < 4.5 or local.x > _bounds.x-size)):
+			continue
+		p.y = maxf(p.y,size+0.07)
+		_impression.set_shader_parameter("face",kind == "hollow")
+		_figure.global_basis = Basis.looking_at(n,Vector3.UP,true).scaled(Vector3.ONE*size)
+		_present(kind,_panel,_impression,p+n*0.032)
+		return
+
+
 func _appear(index: int) -> void:
-	_haunt_in = _rng.randf_range(53.0,119.0)
-	_age = 0.0
 	var anchor := _anchor(index)
-	_figure.position = anchor-Vector3.UP*1.22
-	_figure.rotation.y = -signf(anchor.x)*PI/2 + _rng.randf_range(-0.38,0.38)
-	_veil.set_shader_parameter("phase",0.0)
+	_figure.basis = Basis(Vector3.UP,-signf(anchor.x)*PI/2 + _rng.randf_range(-0.38,0.38))
+	_present("apparition",_shroud_mesh,_veil,to_global(anchor))
+	_figure.position -= Vector3.UP*1.22
+
+
+func _present(kind: String, mesh: Mesh, material: ShaderMaterial, point: Vector3) -> void:
+	_haunt_in = _rng.randf_range(53.0,119.0)
+	if _dread != null:
+		_haunt_in *= lerpf(1.0,0.48,_dread.pressure)
+		_dread.last = kind
+	_kind = kind
+	_origin = point
+	_age = 0.0
+	_focus = 0.0
+	_presence = 1.0
+	_figure.mesh = mesh
+	_figure.material_override = material
+	_figure.global_position = point
+	material.set_shader_parameter("presence",1.0)
+	material.set_shader_parameter("phase",0.0)
 	_figure.show()
-	_sound.play_at("apparition",to_global(anchor),_rng.randf_range(0.93,1.07),-15)
+	_sound.play_at(kind,point,_rng.randf_range(0.93,1.07),-15)

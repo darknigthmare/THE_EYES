@@ -37,6 +37,9 @@ godot --headless --path game --editor --import
 | `test_inspection_contract.gd` | Three full matches with one result per session and restoration of the observatory |
 | `test_hauntings.gd` | Decay geometry, positional sound, occlusion, reduced motion and room lifecycle |
 | `test_anatomy.gd` | Eye transitions, reduced motion, skinned costumes, garment movement and collision invariants |
+| `test_realms.gd` | Seeded pools, sightlines, navigation, ordered contacts, route privacy and Eye tracking |
+| `test_realm_routes.gd` | Four seed-1 Story matches with AI survivors and no human Eye commands, including six contacts and escape in each |
+| `test_dread.gd` | Adaptive events, sensory memory, occlusion, alert priority and motion settings |
 | `test_soundscape.gd` | Audio buses, wall occlusion, breath, ducking and lifecycle |
 
 Use the same fixed-step invocation as CI for any suite.
@@ -47,7 +50,7 @@ godot --headless --path game --fixed-fps 60 --audio-driver Dummy --script res://
 godot --headless --path game --fixed-fps 60 --audio-driver Dummy --script res://tests/test_third_survivor_route.gd
 ```
 
-The Linux verification workflow enumerates the 27 scripts above, then runs
+The Linux verification workflow enumerates the 30 scripts above, then runs
 the native presentation suite separately. It rejects engine diagnostics even
 when Godot returns zero and gives each process a bounded timeout.
 Measured counts and outcomes are in the [v0.5 verification report](../../docs/qa/V0_5_VERIFICATION.md).
@@ -98,6 +101,8 @@ godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fix
 godot --path game --rendering-method forward_plus --audio-driver Dummy --fixed-fps 60 --script res://tests/test_presentation.gd
 godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 1180x737 --script res://tests/capture_observatory.gd -- "$PWD/observatory-captures"
 godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --script res://tests/capture_inspection.gd -- "$PWD/inspection-captures"
+godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --script res://tests/capture_realms.gd -- "$PWD/realm-captures"
+godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --disable-vsync --max-fps 0 --resolution 1280x800 --script res://tests/profile_chamber.gd -- 300 realms
 ```
 
 `test_presentation.gd` covers the physical floor, materials, lighting, command
@@ -123,12 +128,17 @@ Native software-renderer output does not establish a hardware performance target
 
 ## Windows checks and profiling from source
 
-The Windows workflow starts 40 scenarios from source and the same 40 from
-the exact x64 candidate ZIP. Fifteen cover three roles across five contracts.
+The optional `realms` argument measures three runs per realm through the
+Eye camera, with seed 1. Omit it for the original two cameras. Record the
+adapter, display, resolution, renderer and sampling length together. The
+[realm guide](../../docs/qa/realms/README.md) describes the six staged views.
+
+The Windows workflow starts 52 scenarios from source and the same 52 from
+the exact x64 candidate ZIP. Twenty-seven cover three roles across nine contracts.
 The remaining 25 start one Workshop trial each. It checks the archive and
 executable hashes, source commit and clean worktree before running the build.
-It also runs sound, hauntings, inspection state, hall and presentation, six headless
-profiles, nine native ANGLE captures and six short native profiles. The
+It also runs sound, hauntings, dread, realms, inspection state, hall and presentation, six headless
+profiles, fifteen native ANGLE captures and six short native profiles. The
 artifact includes logs, frame times and the adapter reported by Godot.
 See the [inspection review](../../docs/qa/inspection/README.md) for profiling
 instructions and the distinction between software and hardware.

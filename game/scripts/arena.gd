@@ -41,6 +41,7 @@ var elapsed: float = 0.0
 
 func _ready() -> void:
 	add_child(bursts)
+	get_viewport().use_occlusion_culling = true
 	_materials()
 	_environment()
 	_architecture()
@@ -93,7 +94,7 @@ func _weather(m: StandardMaterial3D, metal: bool) -> void:
 	m.albedo_texture = preload("res://assets/materials/oxide_base.png") if metal else preload("res://assets/materials/concrete_base.png")
 	m.normal_texture = preload("res://assets/materials/oxide_normal.png") if metal else preload("res://assets/materials/concrete_normal.png")
 	m.normal_enabled = true
-	m.normal_scale = 0.48 if metal else 0.39
+	m.normal_scale = 0.36 if metal else 0.32
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE*(0.38 if metal else 0.215)
@@ -137,6 +138,12 @@ func _environment() -> void:
 		env.ssao_intensity = 1.7
 		env.ssr_enabled = true
 		env.ssr_max_steps = 32
+		env.volumetric_fog_enabled = true
+		env.volumetric_fog_density = 0.012
+		env.volumetric_fog_anisotropy = 0.52
+		env.volumetric_fog_albedo = Color("a6b0a7")
+		env.volumetric_fog_length = 52.0
+		env.volumetric_fog_temporal_reprojection_enabled = false
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("82928f")
 	env.ambient_light_energy = 0.42
@@ -154,7 +161,9 @@ func _environment() -> void:
 	moon.light_color = Color("9fb3bb")
 	moon.light_energy = 0.55
 	moon.shadow_enabled = true
-	moon.directional_shadow_max_distance = 65.0
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	moon.directional_shadow_split_1 = 0.32
+	moon.directional_shadow_max_distance = 58.0
 	add_child(moon)
 	_moonshafts(moon)
 	for p in [Vector3(-17,4,-13),Vector3(17,4,-13),Vector3(0,4,14)]:
@@ -178,6 +187,23 @@ func _moonshafts(moon: DirectionalLight3D) -> void:
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(beam)
 
+func light_column(parent: Node3D, centre: Vector3, radii: Vector3, tint: Color) -> void:
+	# Bounded depth integration on all renderers. Forward+ also scatters
+	# shadowed local lights in the environment fog.
+	var beam := MeshInstance3D.new()
+	var volume := BoxMesh.new()
+	volume.size = Vector3.ONE*2.0
+	var scatter := ShaderMaterial.new()
+	scatter.shader = SHAFT_SHADER
+	scatter.set_shader_parameter("tint",tint)
+	volume.material = scatter
+	beam.mesh = volume
+	beam.scale = radii
+	beam.position = centre
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(beam)
+
+
 func box(pos: Vector3, size: Vector3, mat: Material, solid: bool = false, parent: Node3D = null) -> MeshInstance3D:
 	var owner_node: Node3D = self if parent == null else parent
 	var mesh = MeshInstance3D.new()
@@ -197,6 +223,16 @@ func box(pos: Vector3, size: Vector3, mat: Material, solid: bool = false, parent
 		col.shape = bs
 		body.add_child(col)
 		mesh.add_child(body)
+		# Occluders stay inside opaque static geometry. No floors, animated
+		# props, doorways, transparent panels or dynamically opening gates.
+		if size.y >= 1.5 and minf(size.x,size.z) >= 0.5 and maxf(size.x,size.z) >= 2.0 and mat in [mats.stone,mats.dark]:
+			var occlusion := OccluderInstance3D.new()
+			var block := BoxOccluder3D.new()
+			block.size = size - Vector3.ONE*0.06
+			occlusion.occluder = block
+			mesh.add_child(occlusion)
+	elif minf(size.x,minf(size.y,size.z)) < 0.09:
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mesh
 
 func cylinder(pos: Vector3, radius: float, height: float, mat: Material, parent: Node3D = null) -> MeshInstance3D:
@@ -205,7 +241,7 @@ func cylinder(pos: Vector3, radius: float, height: float, mat: Material, parent:
 	shape.top_radius = radius
 	shape.bottom_radius = radius
 	shape.height = height
-	shape.radial_segments = 24
+	shape.radial_segments = 12 if radius < 0.2 else 24
 	m.mesh = shape
 	m.material_override = mat
 	m.position = pos
@@ -217,8 +253,8 @@ func sphere(pos: Vector3, radius: float, mat: Material, parent: Node3D = null) -
 	var shape = SphereMesh.new()
 	shape.radius = radius
 	shape.height = radius*2
-	shape.radial_segments = 24
-	shape.rings = 12
+	shape.radial_segments = 12 if radius < 0.15 else 24
+	shape.rings = 6 if radius < 0.15 else 12
 	m.mesh = shape
 	m.material_override = mat
 	m.position = pos
@@ -230,8 +266,8 @@ func ring(pos: Vector3, inner: float, outer: float, mat: Material, parent: Node3
 	var shape = TorusMesh.new()
 	shape.inner_radius = inner
 	shape.outer_radius = outer
-	shape.rings = 40
-	shape.ring_segments = 8
+	shape.rings = 24 if outer < 0.9 else 40
+	shape.ring_segments = 6 if outer-inner < 0.13 else 8
 	m.mesh = shape
 	m.material_override = mat
 	m.position = pos
@@ -428,8 +464,10 @@ func _build_traps() -> void:
 		var tm = mats.iron.duplicate()
 		trap_materials.append(tm)
 		var mesh = cylinder(p+Vector3(0,0.06,0),1.65,0.1,tm)
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		trap_meshes.append(mesh)
 		trap_rims.append(ring(p+Vector3(0,0.12,0),1.55,1.65,mats.brass))
+		trap_rims.back().cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var marks := _place_batch(self, "TrapTicks%d" % trap_ticks.size(), p+Vector3.UP*0.13,
 			_box_batch(Vector3(0.115,0.035,0.2),ticks), mats.amber)
 		marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -442,6 +480,7 @@ func _build_traps() -> void:
 			var a: float = k*TAU/5
 			var spike = cylinder(Vector3(cos(a)*0.75,0.8,sin(a)*0.75),0.15,1.6,mats.brass,spikes)
 			(spike.mesh as CylinderMesh).top_radius = 0.01
+		spikes.hide()
 		trap_spikes.append(spikes)
 
 # Move the same four sockets and eight plates between rooms. Materials,
@@ -535,6 +574,7 @@ func set_trap(index: int, state: String) -> void:
 	m.albedo_color = Color("b73b24") if state == "active" else (Color("ac661e") if state == "warning" else Color("4b4442"))
 	m.emission = m.albedo_color
 	m.emission_energy_multiplier = 0.38 if state != "idle" else 0.0
+	trap_spikes[index].visible = state == "active"
 	trap_spikes[index].position.y = 0.0 if state == "active" else -2.0
 
 func update_trap_warning(index: int, remaining: float) -> void:

@@ -17,9 +17,13 @@ func _run() -> void:
 	game.qa_done = true
 	game.ui.settings.audio = false
 	game.soundscape.set_enabled(false)
-	for role in ["eye","practice"]:
+	var realms := args.size() > 1 and args[1] == "realms"
+	var views: Array = TrialSet.Realm.NAMES.keys() if realms else ["eye","practice"]
+	for role: String in views:
 		for run in range(3):
-			if role == "eye":
+			if realms:
+				game.start_match("eye","Keeper","story",1,role)
+			elif role == "eye":
 				game.start_match("eye","Keeper","story",271126)
 			else:
 				game.start_practice("strings","Keeper",271126)
@@ -38,7 +42,7 @@ func _run() -> void:
 			times.sort()
 			print("PROFILE ",JSON.stringify({"mode":role,"run":run+1,"frames":frames,
 				"display":DisplayServer.get_name(),"adapter":RenderingServer.get_video_adapter_name(),
-				"renderer":RenderingServer.get_current_rendering_method(),"avg_ms":snappedf(total/frames,0.01),
+				"resolution":str(root.size),"renderer":RenderingServer.get_current_rendering_method(),"avg_ms":snappedf(total/frames,0.01),
 				"p95_ms":snappedf(times[ceili(frames*0.95)-1],0.01),"draw_calls":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)}))
 	game.soundscape.stop_all()
 	scene.queue_free()

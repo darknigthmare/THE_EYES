@@ -136,11 +136,15 @@ func _test_lighting(game) -> void:
 	_check(arena.mats.floor.albedo_color.is_equal_approx(Color("28363b")), "floor albedo")
 	_check(arena.mats.dark.albedo_color.is_equal_approx(Color("17232c")), "pillar albedo")
 	_check(arena.mats.brass.albedo_color.is_equal_approx(Color("ad8c53")), "trim and iris ray albedo")
+	_check(game.get_viewport().use_occlusion_culling and arena.find_children("*","OccluderInstance3D",true,false).size() >= 11, "solid structures carry inset occluders")
+	_check(arena.trap_spikes.all(func(spikes): return not spikes.visible), "idle spikes submit no geometry")
 	var env: Environment = worlds[0].environment
 	_check(env.sky.sky_material is PhysicalSkyMaterial and env.fog_enabled and env.fog_sun_scatter > 0, "sky and atmospheric scattering")
 	for key in ["floor","stone","dark","iron","brass","enamel"]:
 		var surface: StandardMaterial3D = arena.mats[key]
 		_check(surface.albedo_texture != null and surface.uv1_world_triplanar, key + " uses world aligned colour")
+		for texture: Texture2D in [surface.albedo_texture,surface.normal_texture,surface.ao_texture]:
+			_check(texture.get_width() == 2048 and texture.get_height() == 2048, key+" full resolution material set")
 		_check(surface.normal_enabled and surface.normal_texture != null, key + " has surface relief")
 		_check(surface.ao_enabled and surface.ao_texture != null and surface.ao_texture == surface.roughness_texture and surface.roughness_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_GREEN, key + " uses packed occlusion and roughness")
 	_check(arena.mats.iron.metallic_texture == arena.mats.iron.ao_texture and arena.mats.iron.metallic_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_BLUE, "oxide masks metallic reflection")
@@ -153,6 +157,7 @@ func _test_lighting(game) -> void:
 			_check(node.basis.y.normalized().is_equal_approx(moons[0].basis.z), "shaft follows moon direction")
 	_check(shafts == 3, "three bounded shafts")
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		_check(env.volumetric_fog_enabled and env.volumetric_fog_density > 0.0, "Forward+ volumetric transport")
 		_check(env.ssr_enabled and env.ssao_enabled, "Forward+ adds contact shading and local reflections")
 		_check(arena.mats.sclera.subsurf_scatter_enabled, "sclera uses native SSS")
 	else:

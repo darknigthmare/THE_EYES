@@ -6,12 +6,13 @@ const CUES = [
 	"step","warning","seal","fail","echo","pickup","blink","heartbeat",
 	"tension","trap","retract","mark","shadow","checkpoint","deposit","drop",
 	"cut","exit","sight","hidden","hurt","recover","victory","defeat",
-	"rumble","duct","creak","breath","drip","apparition"
+	"rumble","duct","creak","breath","drip","apparition","scrape","hollow","wings"
 ]
-const DECAY_RANGE = {"drip":22.0, "apparition":33.0}
+const DECAY_RANGE = {"drip":22.0, "apparition":33.0, "scrape":42.0, "hollow":42.0, "wings":16.0}
 const VOICES = {"echo":4, "pickup":2, "step":2, "warning":2, "seal":3, "deposit":2}
 const COOLDOWN_MS = {"step":75, "pickup":80, "hurt":120, "fail":120, "warning":100}
 const FOREGROUND = ["warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
+const INTERACTIONS = ["fail","hidden","checkpoint","deposit","cut","retract","recover","pickup","drop","blink"]
 const ROOM_SOUNDS = {
 	"rumble": {"interval":Vector2(12,21), "gain":-18.0},
 	"duct": {"interval":Vector2(9,16), "gain":-19.0},
@@ -136,6 +137,22 @@ func stop_decay() -> void:
 func foreground_active() -> bool:
 	return _duck_left > 0.0
 
+func observe_player(delta: float, player: EyesSurvivor, seen: bool, allowed: bool) -> void:
+	if is_instance_valid(_decay) and not get_tree().paused:
+		_decay.observe_player(delta,player,seen,allowed)
+
+# A single source follows the centre of the moving wing cloud. Both moving
+# and fixed apparitions keep their original, independent ducking gain.
+func track_illusion(key: String, point: Vector3, fade: float) -> void:
+	for voice in _voices.get(key + "_world",[]):
+		if not voice.playing:
+			continue
+		if fade <= 0.0:
+			voice.stop()
+		else:
+			voice.global_position = point
+			voice.volume_db = _bed_levels[voice] + _duck_db + linear_to_db(fade)
+
 func set_exertion(fraction: float) -> void:
 	if not enabled or sounds.is_empty():
 		return
@@ -164,6 +181,8 @@ func _physics_process(delta: float) -> void:
 			var vents := HALL_VENTS if _hall else VENTS
 			var source: Vector3 = vents[_rng.randi_range(0,vents.size()-1)]
 			if _hall:
+				if is_instance_valid(_decay) and _decay.portals:
+					source.z = signf(source.z)*12.25
 				source += HALL_CENTER
 			play_at(key,source,_rng.randf_range(0.88,1.09),ROOM_SOUNDS[key].gain)
 
@@ -208,7 +227,12 @@ func play_at(key: String, point: Vector3, pitch: float = 1.0, volume: float = -1
 	_play(key,point,pitch,volume)
 
 func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
-	if not enabled or not sounds.has(key) or not is_inside_tree() or get_tree().paused:
+	if not is_inside_tree() or get_tree().paused:
+		return
+	# The puzzle or threat reserves the player's attention even when muted.
+	if is_instance_valid(_decay) and (key in FOREGROUND or key in INTERACTIONS):
+		_decay.reserve_attention(maxf(1.4,sounds[key].get_length()/pitch) if sounds.has(key) else 1.6)
+	if not enabled or not sounds.has(key):
 		return
 	var spatial := point.is_finite()
 	var channel := key + ("_world" if spatial else "")

@@ -18,6 +18,7 @@ var exit_point: Vector3
 var exit_trim: Array[MeshInstance3D] = []
 var holds := {}
 var old_grid: AStarGrid2D
+var travelling := false
 
 
 func configure(controller) -> void:
@@ -57,15 +58,22 @@ func shutdown() -> void:
 func _begin_leg() -> void:
 	var grid := AStarGrid2D.new()
 	var centre := Vector2i(int(hall.position.x),int(hall.position.z))
-	grid.region = Rect2i(centre-Vector2i(10,15),Vector2i(21,31))
+	var span := hall.passage.width-1 if hall.passage != null else 10
+	grid.region = Rect2i(centre-Vector2i(span,15),Vector2i(2*span+1,31))
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
 	game.navigation = grid
+	if hall.passage != null:
+		hall.passage.mark_grid(grid,centre)
 	for x in [-9,9]:
-		for z in [-9,0,9]:
-			game._block_rect(Vector2(centre)+Vector2(x,z),Vector2(0,4))
+		if hall.passage != null:
+			for z in [-4,4]:
+				game._block_rect(Vector2(centre)+Vector2(x,z),Vector2(2,2))
+		else:
+			for z in [-9,0,9]:
+				game._block_rect(Vector2(centre)+Vector2(x,z),Vector2(0,4))
 	if director.annex.trial_id == "labyrinth":
 		for x in [-3,3]:
 			for z in [-7,0,7]:
@@ -98,6 +106,7 @@ func _begin_leg() -> void:
 	for i in game.traps.size():
 		game.traps[i] = {"state":"idle","left":0.0,"hit":[]}
 		game.arena.set_trap(i,"idle")
+	game.tracking.clear()
 	game.noise_memory = 0.0
 	game.sight_memory = 0.0
 	operator = null
@@ -126,8 +135,9 @@ func _select_operator() -> void:
 	if operator != null:
 		operator.bot_hold = false
 		operator.bot_jump = false
-		director.annex.hand_over()
-		hall._refresh()
+		if not travelling and director.annex == hall.rules:
+			director.annex.hand_over()
+			hall._refresh()
 	operator = chosen
 	pilot = Pilot.new() if operator != null and operator.is_bot else null
 
@@ -188,10 +198,13 @@ func step(delta: float) -> void:
 	if not director.is_live():
 		return
 	if director.phase == "hunt":
-		if hall.rules != director.annex:
-			hall.start_layout()
-			_begin_leg()
-			game.ui.toast(briefing(),4.0)
+		if hall.rules != director.annex and not travelling:
+			if hall.passage != null:
+				travelling = true
+				hall.passage.begin()
+				game.ui.toast("Seal secured. Cross "+hall.passage.wing+".",3.0)
+			else:
+				_change_layout()
 		_select_operator()
 	for i in game.bots.size():
 		var data: Dictionary = game.bots[i]
@@ -210,6 +223,15 @@ func step(delta: float) -> void:
 			_escape(bot,delta)
 			if director.phase == "ended":
 				return
+		elif travelling:
+			data.task = "crossing"
+			var next: Vector3 = hall.passage.station.global_position
+			if bot != operator:
+				next.z += 1.8 if i%2 else -1.8
+			_move(data,next,delta)
+		elif bot == operator and hall.passage != null and absf(hall.to_local(bot.global_position).x) > 8.5:
+			# A promoted escort may be behind a partition or still in a wing.
+			_move(data,hall.to_global(Hall.Rules.SPAWN),delta)
 		elif bot == operator:
 			data.task = "operate"
 			pilot.step(game,bot,delta)
@@ -226,7 +248,18 @@ func step(delta: float) -> void:
 		else:
 			holds.erase(game.player.get_instance_id())
 	elif operator != null and not (operator == game.player and aiding):
-		hall.advance(delta,operator)
+		if travelling:
+			if hall.passage.arrive(operator):
+				_change_layout()
+		else:
+			hall.advance(delta,operator)
+
+
+func _change_layout() -> void:
+	travelling = false
+	hall.start_layout()
+	_begin_leg()
+	game.ui.toast(briefing(),4.0)
 
 
 func briefing() -> String:
@@ -234,6 +267,8 @@ func briefing() -> String:
 
 
 func objective() -> String:
+	if travelling:
+		return hall.passage.objective()
 	if director.phase == "escape":
 		return "The north exit is open. Hold E at the door for 1.5 seconds."
 	return director.annex.hint()
@@ -248,4 +283,6 @@ func prompt() -> String:
 		return "[ HOLD E ]  Escape  /  %d%%" % int(float(holds.get(game.player.get_instance_id(),0))*100/1.5) if _at_door(game.player) else "Go north to the exit"
 	if operator != null and operator.is_bot:
 		return "%s operates  /  F  Take over" % operator.display_name
+	if travelling:
+		return "Crossing  /  %d of 3    TAB  Route" % [hall.passage.index+1]
 	return hall.prompt()

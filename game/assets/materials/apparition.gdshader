@@ -5,6 +5,7 @@ render_mode unshaded, blend_mix, depth_draw_never;
 // pausable simulation, so neither the veil nor its torn edge moves in pause.
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform float phase : hint_range(0.0, 1.0) = 0.0;
+uniform float presence = 1.0;
 uniform vec3 vapour : source_color = vec3(0.61, 0.69, 0.65);
 varying vec3 body;
 
@@ -24,5 +25,5 @@ void fragment() {
 	float shred = smoothstep(0.3, 0.6, wisp + 0.58 * fibres - (1.0 - envelope) * 0.69);
 	float fade = smoothstep(0.18, 1.28, body.y + wisp * 0.44);
 	ALBEDO = vapour * (0.048 + 0.61 * rim + 0.48 * max(0.0, fibres - 0.41));
-	ALPHA = envelope * fade * (0.24 + 0.51 * shred) * smoothstep(2.0, 4.0, length(VERTEX));
+	ALPHA = presence * envelope * fade * (0.24 + 0.51 * shred) * smoothstep(2.0, 4.0, length(VERTEX));
 }

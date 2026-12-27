@@ -1,10 +1,25 @@
-# Play THE EYES — The Trial Workshop
+# Play THE EYES — The Four Realms
 
 **Current source in Godot 4.7.2** · Press F5 and choose Trial Workshop.
 Page one contains the nine match drills described below. Use Next for the
 16 [inspection hall drills](qa/inspection/README.md) on pages two and three.
 E interacts, Tab opens the local map and H folds the guide. The local schema-1
 notebook also accepts older records and tracks 25 trials across four roles.
+
+## Four realm contracts in 0.7.0
+
+Choose **Twisted Carnival**, **Labyrinth of Shadows**, **Dollhouse** or
+**Void of Despair**, then Solo, Squad or Eye. Try **Story / Keeper / seed 1**.
+Each contract draws three trials. At the end of each of the first two, check
+the named wing on the HUD. As operator, walk through its north entrance and
+step into the lit ring. Reach the south ring, then the vestibule. **Tab**
+plots the next leg. No interaction key is needed on these plates.
+After the third seal, hold **E** for 1.5 seconds at the north door.
+
+On Standard and Ruthless, change direction or break line of sight to foil
+the Eye's prediction. A face, fingers or moths at the edge of your view
+cannot hurt you. Reduced motion suppresses these apparitions.
+See [the four rooms and their routes](qa/realms/README.md).
 
 ## The Inspection in 0.6.0
 

@@ -102,8 +102,10 @@ func _process(delta: float) -> void:
 	# sight and collision still run at the full physics rate.
 	pose_elapsed += delta
 	var view := get_viewport().get_camera_3d()
-	if view != null and not motion_reduced and pose_elapsed < 1.0/30.0:
-		if view.global_position.distance_squared_to(global_position) > tag.visibility_range_end**2:
+	if view != null:
+		var distance_squared := view.global_position.distance_squared_to(global_position)
+		rig.choose_detail(distance_squared,view.fov)
+		if not motion_reduced and pose_elapsed < 1.0/30.0 and distance_squared > tag.visibility_range_end**2:
 			return
 	tag.position.y = rig.pose(self,pose_elapsed)
 	pose_elapsed = 0.0

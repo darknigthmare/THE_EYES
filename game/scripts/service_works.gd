@@ -9,16 +9,16 @@ var unit_box := BoxMesh.new()
 var tube := CylinderMesh.new()
 
 
-static func build(arena, parent: Node3D, half_size: Vector2) -> void:
+static func build(arena, parent: Node3D, half_size: Vector2, portals := false) -> void:
 	var works = new()
-	works._assemble(arena,parent,half_size)
+	works._assemble(arena,parent,half_size,portals)
 	var decay := preload("res://scripts/environmental_decay.gd").new()
 	decay.name = "EnvironmentalDecay"
 	parent.add_child(decay)
-	decay.build(arena,half_size)
+	decay.build(arena,half_size,portals)
 
 
-func _assemble(arena, parent: Node3D, half_size: Vector2) -> void:
+func _assemble(arena, parent: Node3D, half_size: Vector2, portals := false) -> void:
 	tube.radial_segments = 8
 	tube.rings = 0
 	tube.top_radius = 1.0
@@ -37,10 +37,10 @@ func _assemble(arena, parent: Node3D, half_size: Vector2) -> void:
 			var radius := 0.145 if offset == 0 else 0.083
 			_pipe(iron,start,start+Vector3.BACK*2*span,radius)
 			for i in range(-3,4):
-				var mid := Vector3(wall,start.y,i*span/3.2)
+				var mid := Vector3(wall,start.y,signi(i)*12.25 if portals and abs(i)==2 else i*span/3.2)
 				_pipe(rubber,mid-Vector3.BACK*0.12,mid+Vector3.BACK*0.12,radius*1.35)
 		for index: int in [-1,1]:
-			var z: float = index*span*0.59
+			var z: float = index*(12.25 if portals else span*0.59)
 			var foot := Vector3(wall,0,z)
 			_pipe(iron,foot,foot+Vector3.UP*height,0.12)
 			for y in [0.35,1.8,4.7]:

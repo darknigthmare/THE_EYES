@@ -8,6 +8,30 @@ Utilise **E** pour interagir, **Tab** pour la carte locale et **H** pour replier
 le guide. Le carnet conserve les anciens résultats. Les sections chronométrées
 peuvent être retentées sans perdre les étapes déjà validées.
 
+## Les quatre royaumes de la version 0.7.0
+
+Dans **Choose your observance**, sélectionne **Twisted Carnival**,
+**Labyrinth of Shadows**, **Dollhouse** ou **Void of Despair**, puis Solo,
+Squad ou Eye. Pour commencer, essaie **Twisted Carnival**, **Story**,
+**Keeper** et la graine **1**.
+
+Chaque partie comporte trois épreuves. Après les deux premières, suis
+le nom de l’aile indiqué à l’écran. Si tu es l’opérateur, marche sur la
+plaque nord, puis sur la plaque sud de cette aile. Reviens ensuite au
+vestibule sud. Chaque plaque s’active au contact. **Tab** trace l’itinéraire.
+En escouade, **B** délègue à un allié et **F** te rend la main. Après le
+troisième sceau, maintiens **E** pendant 1,5 seconde à la porte nord.
+
+En Standard et Ruthless, l’Œil anticipe les courses en ligne droite.
+Un changement de direction ou une cloison peut le déjouer. Les visages
+dans le plâtre, les mains et les nuées de papillons sont inoffensifs.
+Active **Reduced motion** pour les masquer. Les [captures des quatre
+royaumes](qa/realms/README.md) montrent les salles et la carte.
+
+Sur une carte compatible, la commande `THE_EYES.exe --rendering-method forward_plus`
+active le brouillard volumétrique et la diffusion sous la surface de l’Œil.
+Un lancement normal utilise OpenGL. Les sauvegardes restent dans le même dossier.
+
 ## The Inspection dans la version 0.6.0
 
 Choisis **The Inspection** avant de lancer Solo, Squad ou Eye. Pour découvrir le

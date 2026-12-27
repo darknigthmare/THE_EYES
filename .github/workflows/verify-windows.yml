@@ -125,7 +125,7 @@ jobs:
           artifact-ids: ${{ needs.candidate.outputs.artifact }}
           path: ${{ runner.temp }}/candidate
 
-      - name: Verify 40 Windows startups from source and 40 from the exact export, then profile simulation
+      - name: Verify 52 Windows startups from source and 52 from the exact export, then profile simulation
         env:
           ARCHIVE_SHA256: ${{ needs.candidate.outputs.sha256 }}
         run: |
@@ -166,7 +166,8 @@ jobs:
           trials += json.loads(re.search(r"^const IDS\s*=\s*(\[.*?\])", annex, re.M | re.S)[1])
           if len(trials) != 25 or len(set(trials)) != 25 or not all(re.fullmatch("[a-z_]+", t) for t in trials):
               raise SystemExit("Expected 25 unique Workshop IDs")
-          scenarios = [(r, c, "") for c in ("first", "second", "third", "mix", "inspection") for r in ("survivor", "eye", "squad")]
+          scenarios = [(r, c, "") for c in ("first", "second", "third", "mix", "inspection", "carnival",
+                                                        "archive", "dollhouse", "void") for r in ("survivor", "eye", "squad")]
           scenarios += [("practice", "practice", t) for t in trials]
           archive, = (temp / "candidate").rglob("THE_EYES_v*_Windows_x64.zip")
           if hashlib.sha256(archive.read_bytes()).hexdigest() != os.environ["ARCHIVE_SHA256"]:
@@ -203,7 +204,8 @@ jobs:
           suites = []
           for name, title in [("test_presentation", "Presentation"), ("test_soundscape", "Soundscape"),
                               ("test_hauntings", "Hauntings"), ("test_inspection_state", "Inspection state"),
-                              ("test_inspection_hall", "Inspection hall")]:
+                              ("test_inspection_hall", "Inspection hall"), ("test_dread", "Dread"),
+                              ("test_realms", "Realms")]:
               summary = next((line for line in script(name)
                               if re.fullmatch(title + r": [1-9]\d* cases, [1-9]\d* assertions, 0 failures", line)), None)
               if not summary:
@@ -224,13 +226,13 @@ jobs:
                     "startups": passed, "suites": suites, "simulation_profiles": profiles}
           (logs / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
-              print(f"Passed {len(passed)} Windows headless startups across source and export, plus five suites. "
+              print(f"Passed {len(passed)} Windows headless startups across source and export, plus seven suites. "
                     "Six simulation profiles are included. These timings exclude graphics.", file=file)
 
       - name: Verify native Windows rendering with ANGLE
         id: graphics
         if: ${{ !cancelled() && steps.editor.outcome == 'success' }}
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: |
           import os, subprocess
           from pathlib import Path
@@ -238,27 +240,32 @@ jobs:
           exe = temp / "godot" / (os.environ["GODOT"] + "_console.exe")
           output = temp / "eyes-windows" / "angle"
           output.mkdir(parents=True, exist_ok=True)
-          log = output / "capture.log"
-          with log.open("wb") as stream:
-              subprocess.run([exe, "--path", "game", "--rendering-method", "gl_compatibility",
-                              "--rendering-driver", "opengl3_angle", "--audio-driver", "Dummy",
-                              "--fixed-fps", "60", "--script", "res://tests/capture_observatory.gd",
-                              "--", output.as_posix()], stdout=stream, stderr=subprocess.STDOUT,
-                             timeout=220, check=True)
-          text = log.read_text(encoding="utf-8", errors="replace")
-          if "ERROR:" in text or "Failed to load" in text:
-              print("::error::" + next(line for line in text.splitlines() if "ERROR:" in line or "Failed to load" in line))
-              raise RuntimeError("Rendering diagnostics in capture.log")
-          for view in ["menu", "eye", "arena", "iris", "warning", "active", "escape", "anatomy", "trusses"]:
-              image = output / f"{view}.png"
-              if f"QA_CAPTURE {image.as_posix()} " not in text or not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
-                  print(f"::error::Missing native capture for {view}")
-                  raise RuntimeError(f"Missing native capture for {view}")
+          views = {
+              "observatory": ["menu", "eye", "arena", "iris", "warning", "active", "escape", "anatomy", "trusses"],
+              "realms": ["carnival", "archive", "dollhouse", "void", "crossing", "hollow"],
+          }
+          for scene, targets in views.items():
+              log = output / f"{scene}.log"
+              with log.open("wb") as stream:
+                  subprocess.run([exe, "--path", "game", "--rendering-method", "gl_compatibility",
+                                  "--rendering-driver", "opengl3_angle", "--audio-driver", "Dummy",
+                                  "--fixed-fps", "60", "--script", f"res://tests/capture_{scene}.gd",
+                                  "--", output.as_posix()], stdout=stream, stderr=subprocess.STDOUT,
+                                 timeout=220, check=True)
+              text = log.read_text(encoding="utf-8", errors="replace")
+              if "ERROR:" in text or "Failed to load" in text:
+                  print("::error::" + next(line for line in text.splitlines() if "ERROR:" in line or "Failed to load" in line))
+                  raise RuntimeError(f"Rendering diagnostics in {log}")
+              for view in targets:
+                  image = output / f"{view}.png"
+                  if f"QA_CAPTURE {image.as_posix()} " not in text or not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+                      print(f"::error::Missing native capture for {view}")
+                      raise RuntimeError(f"Missing native capture for {view}")
           adapter = next((line for line in text.splitlines() if "Using Device" in line), "ANGLE")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as file:
               print("adapter=" + adapter.split("Using Device")[-1].strip(": "), file=file)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
-              print(f"Nine Windows views rendered. {adapter}", file=file)
+              print(f"Fifteen Windows views rendered. {adapter}", file=file)
 
       - name: Profile both cameras on ${{ steps.graphics.outputs.adapter }}
         timeout-minutes: 10

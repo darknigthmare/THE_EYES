@@ -7,6 +7,7 @@ signal event_raised(kind: String, payload: Dictionary)
 signal trial_completed(slot: String, trial_id: String)
 
 const ThirdRules = preload("res://scripts/third_trials.gd")
+const Realm = preload("res://scripts/realm_plan.gd")
 const Annex = preload("res://scripts/annex_trials.gd")
 const RELIC_NAMES: Array[String] = ["Orb", "Spire", "Cube", "Ring", "Crown", "Diamond"]
 const TRIAL_NAMES: Dictionary = {
@@ -81,7 +82,7 @@ func _configure(p_seed: int, p_contract: String, practice_trial: String = "") ->
 	contract = p_contract.to_lower()
 	if not practice_trial.is_empty():
 		contract = "practice"
-	elif contract not in ["first", "second", "mix", "third", "inspection"]:
+	elif contract not in ["first", "second", "mix", "third", "inspection"] and not Realm.NAMES.has(contract):
 		contract = "first"
 	live = false
 	completed = {"silent": false, "echoes": false, "relay": false}
@@ -99,7 +100,10 @@ func _configure(p_seed: int, p_contract: String, practice_trial: String = "") ->
 		slot_trials[slot] = SLOT_VARIANTS[slot][variant]
 		if contract == "practice":
 			slot_trials[slot] = practice_trial if slot == slot_for_trial(practice_trial) else ""
-	if contract == "inspection":
+	if Realm.NAMES.has(contract):
+		var draw := Realm.draw(contract,p_seed,selection_rng)
+		slot_trials = {"silent":draw[0],"echoes":draw[1],"relay":draw[2]}
+	elif contract == "inspection":
 		# Each block of 16 seeds starts every possible trial once. Shuffle the
 		# other two from the remaining IDs using only the selection stream.
 		var choices := Annex.IDS.duplicate()

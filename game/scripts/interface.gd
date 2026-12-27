@@ -38,6 +38,8 @@ var mono_font: Font = preload("res://assets/fonts/Readout.ttf")
 var role_select: OptionButton
 var difficulty_select: OptionButton
 var seed_select: SpinBox
+const Realm = preload("res://scripts/realm_plan.gd")
+var contract_ids: Array[String] = ["first","second","mix","third","inspection"]
 var contract_select: OptionButton
 var observance_label: Label
 var timer_label: Label
@@ -77,6 +79,7 @@ var map_route := PackedVector2Array()
 var map_actor: Vector3 = Vector3.ZERO
 var map_eye: int = 0
 var map_annex := false
+var map_width := 11
 var map_stations: Array = []
 var map_cover: Array = []
 var map_plates: Array = []
@@ -236,7 +239,7 @@ func _build_menu() -> void:
 	label(menu,"D A R K N I G T H M A R E    /    O R I G I N A L S",Vector2(64,38),Vector2(720,30),13,GOLD,mono_font)
 	label(menu,"A S Y M M E T R I C A L   N I G H T M A R E",Vector2(66,144),Vector2(670,30),13,MINT,mono_font)
 	label(menu,"THE EYES",Vector2(59,177),Vector2(780,116),102,PAPER,title_font)
-	label(menu,"THE TRIAL WORKSHOP",Vector2(68,300),Vector2(650,37),19,GOLD,mono_font)
+	label(menu,"THE FOUR REALMS",Vector2(68,300),Vector2(650,37),19,GOLD,mono_font)
 	var description = label(menu,"It cannot follow you.\nIt only needs to see you.",Vector2(68,359),Vector2(610,84),29,PAPER,title_font)
 	description.add_theme_constant_override("line_spacing",8)
 	label(menu,"Three seals. One way out. Stay together.",Vector2(68,451),Vector2(620,32),17,MUTED)
@@ -259,7 +262,7 @@ func _build_menu() -> void:
 	manual_menu_button = button(menu,"F1  FIELD MANUAL",Vector2(68,787),Vector2(270,43))
 	manual_menu_button.pressed.connect(func(): guide_requested.emit())
 	button(menu,"SETTINGS",Vector2(350,787),Vector2(288,43)).pressed.connect(func(): pause_panel.show())
-	label(menu,"PLAYABLE GODOT PROTOTYPE  /  0.6.0  /  ENGLISH",Vector2(68,853),Vector2(760,25),11,MUTED,mono_font)
+	label(menu,"PLAYABLE GODOT PROTOTYPE  /  0.7.0  /  ENGLISH",Vector2(68,853),Vector2(760,25),11,MUTED,mono_font)
 	var workshop = panel(menu,Vector2(875,295),Vector2(502,207),Color(0.03,0.07,0.09,0.92),Color("658675"))
 	label(workshop,"FIRST TIME IN THE CHAMBER?",Vector2(24,18),Vector2(454,24),12,MINT,mono_font)
 	var workshop_copy = label(workshop,"Practise all 25 trials at your own pace.\nNo Eye. No countdown. A local notebook.",Vector2(24,58),Vector2(454,58),18,PAPER)
@@ -267,7 +270,7 @@ func _build_menu() -> void:
 	button(workshop,"ENTER THE TRIAL WORKSHOP   →",Vector2(24,137),Vector2(454,46),true).pressed.connect(func(): practice_catalog_requested.emit())
 	var contract_panel = panel(menu,Vector2(875,538),Vector2(502,282),Color(0.03,0.07,0.09,0.92),Color("54635c"))
 	label(contract_panel,"CHOOSE YOUR OBSERVANCE",Vector2(24,20),Vector2(454,25),13,GOLD,mono_font)
-	contract_select = _option(contract_panel,Vector2(24,61),454,["First Observance","Second Observance","Seeded Mix","Third Observance","The Inspection"])
+	var titles: Array[String] = ["First Observance","Second Observance","Seeded Mix","Third Observance","The Inspection"]
 	var descriptions: Array[String] = [
 		"THE FIRST / Learn the chamber\nCarry whispers, remember the Echoes, and charge the Relay.",
 		"THE SECOND / The Registrar's devices\nIdentify four relics, kindle the Ritual, and solve the coupled Clock.",
@@ -275,6 +278,11 @@ func _build_menu() -> void:
 		"THE THIRD / Light, strings and chimes\nCarry light to the refuges, interpret the support ropes, and quiet the bells.",
 		"THE INSPECTION / Three consecutive trials\nBreak three seals in the inspection hall. One operator at a time. In Squad, B delegates and F takes over."
 	]
+	for id: String in Realm.NAMES:
+		contract_ids.append(id)
+		titles.append(Realm.NAMES[id])
+		descriptions.append("REALM  /  Three seals and two crossings\n"+Realm.DESCRIPTIONS[id])
+	contract_select = _option(contract_panel,Vector2(24,61),454,titles)
 	var contract_description = label(contract_panel,descriptions[0],Vector2(24,123),Vector2(454,105),17,PAPER)
 	contract_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contract_description.set_deferred("size",Vector2(454,105))
@@ -284,7 +292,7 @@ func _build_menu() -> void:
 func _start(mode: String) -> void:
 	var archetype = ["Veil","Tinker","Runner","Keeper"][role_select.selected]
 	var difficulty = ["story","standard","ruthless"][difficulty_select.selected]
-	start_requested.emit(mode,archetype,difficulty,int(seed_select.value),["first","second","mix","third","inspection"][contract_select.selected])
+	start_requested.emit(mode,archetype,difficulty,int(seed_select.value),contract_ids[contract_select.selected])
 
 func _bar(parent: Control, at: Vector2, size_value: Vector2, color: Color) -> ProgressBar:
 	var b = ProgressBar.new()
@@ -309,6 +317,19 @@ func _bar(parent: Control, at: Vector2, size_value: Vector2, color: Color) -> Pr
 func _build_hud() -> void:
 	hud = _full(root)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Keep the compass and timer readable against the light fittings.
+	var shade := Gradient.new()
+	shade.set_color(0,Color(0.008,0.015,0.017,0.94))
+	shade.set_color(1,Color(0.008,0.015,0.017,0.0))
+	var backing := GradientTexture2D.new()
+	backing.gradient = shade
+	backing.fill_to = Vector2(0,1)
+	var band := TextureRect.new()
+	band.texture = backing
+	band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	band.size = Vector2(1440,142)
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(band)
 	observance_label = label(hud,"THE FIRST OBSERVANCE",Vector2(38,24),Vector2(620,40),26,PAPER,title_font)
 	phase_label = label(hud,"PREPARATION",Vector2(40,66),Vector2(650,25),12,GOLD,mono_font)
 	timer_label = label(hud,"08:00",Vector2(1175,24),Vector2(222,46),35,PAPER,mono_font)
@@ -737,7 +758,7 @@ func _build_help() -> void:
 Choose one of 25 trials from the workshop. Nine take place in the observatory. Turn the page for 16 solo drills in the inspection hall. Practise its real interactions with no Eye and no countdown. Only that trial is active; complete it to finish the exercise. H hides or restores the right-hand guide; a small H reminder stays visible while it is hidden. Each new exercise opens the guide again. ESC offers a same-seed restart or another trial. Your local notebook records completions and keeps best times separately for each survivor role. Workshop exercises do not count as match victories.
 
 THE INSPECTION
-Three trials from the inspection hall run in sequence under a single clock. Your squad starts on Follow. B delegates operation to an ally. F puts you back in control. Changing operators restarts only the unfinished checkpoint. Each new trial starts in the south. After the third, hold E at the north door for 1.5 seconds. Use the high side partitions to break sight.
+Three trials from the inspection hall run in sequence under a single clock. In the four realms, step on both wing plates in order and return south between trials. TAB shows the route. Your squad starts on Follow. B delegates operation to an ally. F puts you back in control. Changing operators restarts only the unfinished checkpoint. Each new trial starts in the south. After the third, hold E at the north door for 1.5 seconds. Use the high side partitions to break sight.
 
 THREE ACTIVE TRIALS PER MATCH
 First keeps the original trials. Second and Third each replace all three. Seeded Mix selects one of three in each bay: 27 combinations. Seeds reproduce selection and puzzles within this version.
@@ -925,7 +946,7 @@ func trial_name(trial_id: String) -> String:
 
 func set_trial_names(mapping: Dictionary, contract_id: String) -> void:
 	trial_mapping = mapping.duplicate(true)
-	observance_label.text = {"first":"THE FIRST OBSERVANCE","second":"THE SECOND OBSERVANCE","mix":"THE SEEDED OBSERVANCE","third":"THE THIRD OBSERVANCE","inspection":"THE INSPECTION"}.get(contract_id,"THE OBSERVANCE")
+	observance_label.text = {"first":"THE FIRST OBSERVANCE","second":"THE SECOND OBSERVANCE","mix":"THE SEEDED OBSERVANCE","third":"THE THIRD OBSERVANCE","inspection":"THE INSPECTION"}.get(contract_id,str(Realm.NAMES.get(contract_id,"THE OBSERVANCE")).to_upper())
 	var index = 0
 	for slot in ["silent","echoes","relay"]:
 		var trial_id: String = str(mapping.get(slot,""))
@@ -981,6 +1002,7 @@ func update_hud(info: Dictionary) -> void:
 		blink = smoothstep(0.55,0.82,info.get("socket_warning",0.0))
 	overlay_material.set_shader_parameter("blink",blink)
 	map_annex = info.get("annex",false)
+	map_width = info.get("map_width",11)
 	map_stations = info.get("stations",[])
 	map_cover = info.get("cover",[])
 	map_plates = info.get("plates",[])
@@ -1001,21 +1023,28 @@ func _draw_map() -> void:
 		minimap.draw_string(mono_font,Vector2(286,29),"TRIAL",HORIZONTAL_ALIGNMENT_LEFT,-1,10,PAPER)
 	if map_annex:
 		var centre := Vector2(172,182)
-		minimap.draw_rect(Rect2(73,47,198,270),Color("526568"),false,1)
+		var zoom := minf(9.0,158.0/map_width)
+		var bounds := Vector2(map_width,15.0)*zoom
+		minimap.draw_rect(Rect2(centre-bounds,bounds*2.0),Color("526568"),false,1.75)
 		for wall: Rect2 in map_cover:
-			minimap.draw_rect(Rect2(centre+wall.position*9,wall.size*9),Color("647779"))
+			minimap.draw_rect(Rect2(centre+wall.position*zoom,wall.size*zoom),Color("647779"))
 		for i in map_plates.size():
 			var plate: Vector3 = map_plates[i]
 			var armed: bool = map_hazards[i].state in ["warning","active"]
-			var centre_plate := centre+Vector2(plate.x,plate.z)*9
-			minimap.draw_circle(centre_plate,EyesArena.TRAP_RADIUS*9,ROSE if armed else Color("705746"),false,2 if armed else 1)
+			var centre_plate := centre+Vector2(plate.x,plate.z)*zoom
+			minimap.draw_circle(centre_plate,EyesArena.TRAP_RADIUS*zoom,ROSE if armed else Color("705746"),false,2 if armed else 1)
+		if not is_eye_mode and map_route.size() >= 2:
+			var route := PackedVector2Array()
+			for cell in map_route:
+				route.append(centre+cell*zoom)
+			minimap.draw_polyline(route,GOLD,2.0,true)
 		for point in map_stations:
 			var station: Vector3 = point.position
-			var at := centre + Vector2(station.x,station.z)*9
+			var at := centre + Vector2(station.x,station.z)*zoom
 			minimap.draw_rect(Rect2(at-Vector2(4,4),Vector2(8,8)),ROSE if point.danger else GOLD,point.lit,-1 if point.lit else 2)
 		for actor: Vector3 in map_positions:
-			minimap.draw_circle(centre+Vector2(actor.x,actor.z)*9,4,MINT)
-		minimap.draw_circle(centre+Vector2(map_actor.x,map_actor.z)*9,5,ROSE if is_eye_mode else PAPER)
+			minimap.draw_circle(centre+Vector2(actor.x,actor.z)*zoom,4,MINT)
+		minimap.draw_circle(centre+Vector2(map_actor.x,map_actor.z)*zoom,5,ROSE if is_eye_mode else PAPER)
 		minimap.draw_string(mono_font,Vector2(20,336),"NORTH ↑   ○ TRAP   □ STATION   ● YOU   TAB Hide" if not map_plates.is_empty() else "NORTH ↑    □ STATION    ● YOU    TAB  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,11,MUTED)
 		return
 	var origin = Vector2(172,191)

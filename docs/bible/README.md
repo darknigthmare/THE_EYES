@@ -6,10 +6,12 @@
 
 This bible turns the supplied concept and all twenty-five proposed games into a consistent production design. It is a specification, not a claim that every listed feature already exists. The Godot prototype implements the central encounter; Unreal Engine 5, using Blueprints for gameplay, is the production destination.
 
-**Current Godot source 0.6.0** · Four contracts use the nine observatory trials.
+**Current Godot source 0.7.0** · Four contracts use the nine observatory trials.
 [The Inspection](../qa/inspection-contract/README.md) draws three of the sixteen
 [hall trials](../qa/inspection/README.md). All 25 also have solo Workshop drills.
-The production rules and historical release notes remain separate references.
+[Four compact realms](../qa/realms/README.md) use themed selections of these
+sixteen and add two physical return routes. All nine contracts support the
+three local match modes.
 
 ## Reading order
 
@@ -45,7 +47,7 @@ The published **v0.3, The Survivor Accord**, adds a local Squad session: one hum
 
 The prototype uses original procedural presentation. Read [the play guide](../PLAY.md) and the repository's verification report for the exact controls, tested features and known limitations. The versioned paragraphs above preserve historical evidence; they are not the current release's assertion totals. Production specifications elsewhere in this bible remain broader than the implemented subsets.
 
-The production design targets **five to seven survivors against one Eye**, with human or AI control. Online sessions, the complete twenty-five-trial pool, all four realm campaigns, full character art, progression services, and cross-platform play are future work. Blueprint specifications and project scaffolding are not compiled Unreal gameplay assets.
+The production design targets **five to seven survivors against one Eye**, with human or AI control. Online sessions, full production versions of the twenty-five trials, all four realm campaigns, full character art, progression services, and cross-platform play are future work. Blueprint specifications and project scaffolding are not compiled Unreal gameplay assets.
 
 ## Design authority and terminology
 

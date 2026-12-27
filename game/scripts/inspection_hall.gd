@@ -2,6 +2,8 @@ extends Node3D
 ## The hall uses local trial coordinates. Actors, navigation and physics rays
 ## use world coordinates in a room separate from the observatory.
 const Rules = preload("res://scripts/annex_trials.gd")
+const Passage = preload("res://scripts/realm_passage.gd")
+var passage: Passage
 const REACH := 1.9
 const STEP_HEIGHT := 0.075
 
@@ -44,28 +46,45 @@ func start_layout() -> void:
 	layout = Node3D.new()
 	add_child(layout)
 	cover.clear()
+	if passage != null:
+		cover.append_array(passage.obstacles)
 	_build_layout(arena.mats)
 	_refresh()
 
 
 func _shell() -> void:
 	var m := arena.mats
-	arena.box(Vector3(0,-0.5,0),Vector3(23,1,32),m.floor,true,self)
-	arena.box(Vector3(0,7,0),Vector3(23,0.4,32),m.dark,false,self)
+	var span := 23.0
+	var tint := Color("b1bdb5")
+	if Passage.Plan.NAMES.has(game.contract):
+		passage = Passage.new()
+		add_child(passage)
+		passage.build(self,game.contract)
+		span = 2.0*(passage.width+1)
+		tint = Color(Passage.Plan.TINT[game.contract])
+	arena.box(Vector3(0,-0.5,0),Vector3(span,1,32),m.floor,true,self)
+	arena.box(Vector3(0,7,0),Vector3(span,0.4,32),m.dark,false,self)
 	for signum: int in [-1,1]:
-		arena.box(Vector3(11.45*signum,3.5,0),Vector3(0.9,7,32),m.stone,true,self)
-		arena.box(Vector3(0,3.5,15.95*signum),Vector3(23,7,0.9),m.dark,true,self)
+		if passage == null:
+			arena.box(Vector3(11.45*signum,3.5,0),Vector3(0.9,7,32),m.stone,true,self)
+		arena.box(Vector3(0,3.5,15.95*signum),Vector3(span,7,0.9),m.dark,true,self)
 		for z in range(-12,13,6):
+			if passage != null and abs(z) == 6:
+				continue
 			arena.box(Vector3(signum*10.91,3.4,z),Vector3(0.16,6.8,0.52),m.iron,false,self)
 		arena.box(Vector3(signum*9.7,0.012,0),Vector3(0.08,0.022,31),m.brass,false,self)
 	var tube := arena.material(Color("b7c7b1"),0.54,0.12,1.35)
 	for z in [-11,-4,4,11]:
 		arena.box(Vector3(0,6.4,z),Vector3(22,0.48,0.58),m.iron,false,self)
 		arena.box(Vector3(0,6.12,z),Vector3(3.2,0.12,0.24),tube,false,self)
-		var lamp := arena.light(Vector3(0,5.55,z),Color("b1bdb5"),3.45,13,self)
+		var lamp := arena.light(Vector3(0,5.55,z),tint,3.45,13,self)
 		lamp.shadow_enabled = z == 4
-	arena.inscription("NORTH  /  04",Vector3(0,4.7,-15.35),Color("bdab88"),32,self).billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	preload("res://scripts/service_works.gd").build(arena,self,Vector2(11,15.5))
+	if passage == null:
+		arena.inscription("NORTH  /  04",Vector3(0,4.7,-15.35),Color("bdab88"),32,self).billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	else:
+		for z in [-11,11]:
+			arena.light_column(self,Vector3(0,3.0,z),Vector3(2.4,3.05,1.15),tint)
+	preload("res://scripts/service_works.gd").build(arena,self,Vector2(11,15.5),passage != null)
 
 
 func partition(centre: Vector3, size: Vector3, parent: Node3D) -> void:
@@ -75,7 +94,11 @@ func partition(centre: Vector3, size: Vector3, parent: Node3D) -> void:
 
 
 func _build_layout(m: Dictionary) -> void:
-	if game.contract == "inspection":
+	if passage != null:
+		for side in [-1,1]:
+			for z in [-4.25,4.25]:
+				partition(Vector3(side*9.4,1.6,z),Vector3(0.7,3.2,2.1),layout)
+	elif game.contract == "inspection":
 		for side in [-1,1]:
 			for z in [-9.0,0.0,9.0]:
 				partition(Vector3(side*9.3,1.55,z),Vector3(0.55,3.1,3.2),layout)
@@ -211,6 +234,7 @@ func _refresh() -> void:
 	for i in range(points.size()):
 		var f := fixtures[i]
 		var point := points[i]
+		f.root.show()
 		f.root.position = point.position
 		if f.title.text != point.label:
 			f.title.text = point.label

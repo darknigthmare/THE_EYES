@@ -27,6 +27,7 @@ var session_mode: String = "menu"
 var seed_value: int = 271126
 var elapsed: float = 0.0
 var menu_elapsed: float = 0.0
+var tracking := preload("res://scripts/eye_tracking.gd").new()
 var eye_forward: Vector3 = Vector3.FORWARD
 var eye_yaw: float = 0.0
 var eye_pitch: float = -0.25
@@ -269,7 +270,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 		squad_world = EyesSquadWorld.new()
 		squad_world.configure(self)
 		spectator_index = 0
-	if contract == "inspection":
+	if contract == "inspection" or TrialSet.Realm.NAMES.has(contract):
 		inspection = InspectionMatch.new()
 		inspection.configure(self)
 	soundscape.set_room(hall if hall != null else arena)
@@ -510,6 +511,8 @@ func _physics_process(delta: float) -> void:
 	if mode == "menu" or director == null or director.phase == "ended" or get_tree().paused:
 		return
 	soundscape.set_exertion(1.0-player.stamina/player.params.stamina if mode == "survivor" and player.active and not player.downed and not player.eliminated else 0.0)
+	if mode == "survivor" and not director.is_practice():
+		soundscape.observe_player(delta,player,player_seen,director.phase == "hunt" and director.time_left > 12.0 and not punishment and not echo_open)
 	elapsed += delta
 	director.step(delta)
 	if director.phase == "ended":
@@ -606,6 +609,7 @@ func _set_socket(index: int, initial: bool = false) -> bool:
 		if mode == "eye":
 			ui.toast("Blink needs 8 energy and a ready cooldown.",2.0)
 		return false
+	tracking.clear()
 	director.eye_socket = index
 	var target = (hall.global_position if inspection != null else Vector3.ZERO)+Vector3.UP-socket_points[index]
 	eye_yaw = atan2(-target.x,-target.z)
@@ -646,6 +650,11 @@ func _update_eye_ai(delta: float) -> void:
 	if squad_world != null:
 		observed = _perceived_squad_target()
 	var visible_player = observed != null and not observed.eliminated and not observed.downed and eye_sees(observed.target_point())
+	var anticipate := director.difficulty != "story"
+	if anticipate and visible_player:
+		tracking.see(observed.get_instance_id(),observed.global_position,delta)
+	else:
+		tracking.clear()
 	if visible_player:
 		last_seen = observed.target_point()
 		sight_memory = 3.0
@@ -653,7 +662,7 @@ func _update_eye_ai(delta: float) -> void:
 	if inspection != null:
 		look_target = hall.to_global(Vector3(sin(elapsed*0.27)*8,1.0,cos(elapsed*0.21)*12))
 	if sight_memory > 0:
-		look_target = last_seen
+		look_target = last_seen + tracking.lead(0.15 if director.difficulty == "standard" else 0.3)
 	elif noise_memory > 0:
 		look_target = last_noise
 	var desired = (look_target-socket_points[director.eye_socket]).normalized()
@@ -679,6 +688,9 @@ func _update_eye_ai(delta: float) -> void:
 	if ai_decision_left > 0 or not visible_player:
 		return
 	ai_decision_left = 3.0 if director.difficulty == "story" else 1.45
+	var ahead := tracking.plate(trap_points,traps)
+	if ahead >= 0 and _activate_trap(ahead):
+		return
 	for i in range(trap_points.size()):
 		if observed.global_position.distance_to(trap_points[i]) < 3.3 and traps[i].state == "idle":
 			if _activate_trap(i):
@@ -689,6 +701,10 @@ func _update_eye_ai(delta: float) -> void:
 			return
 	if elapsed > 28 and shadows.size() < 2 and director.can_use("summon"):
 		var spawn_point = observed.global_position+Vector3(sin(elapsed)*4.5,0,cos(elapsed)*4.5)
+		if tracking.confidence >= 0.75:
+			var intercept: Vector3 = observed.global_position+tracking.motion.normalized()*5.4
+			if _summon(intercept):
+				return
 		_summon(spawn_point)
 
 func _perceived_squad_target() -> EyesSurvivor:
@@ -1326,6 +1342,7 @@ func _update_bots(delta: float, integrate_relay: bool = true) -> float:
 	return relay_rate
 
 func _start_punishment() -> void:
+	tracking.clear()
 	_close_echo()
 	punishment = true
 	punishment_used = true
@@ -1611,7 +1628,16 @@ func _update_hud() -> void:
 		objective = "THE UNSEEN DOOR IS OPEN\nTAB shows the route north. Hold E at the door."
 	# The map uses the same walkable grid as the allies. Replan only on a
 	# change of cell and only for a survivor looking at the escape map.
-	if inspection == null and not eye_mode and director.phase == "escape" and ui.minimap.visible and not punishment:
+	if hall != null and hall.passage != null and not eye_mode and ui.minimap.visible and not punishment and (inspection.travelling or director.phase == "escape"):
+		var goal: Vector3 = hall.passage.station.global_position if inspection.travelling else inspection.exit_point
+		var route_origin := _nearest_cell(hud_actor.global_position)
+		var route_target := _nearest_cell(goal)
+		var origin := Vector2(hall.position.x,hall.position.z)
+		if ui.map_route.is_empty() or ui.map_route[0] != Vector2(route_origin)-origin or ui.map_route[-1] != Vector2(route_target)-origin:
+			ui.map_route = navigation.get_point_path(route_origin,route_target)
+			for i in ui.map_route.size():
+				ui.map_route[i] -= origin
+	elif inspection == null and not eye_mode and director.phase == "escape" and ui.minimap.visible and not punishment:
 		var origin_cell := _nearest_cell(hud_actor.global_position)
 		if ui.map_route.is_empty() or ui.map_route[0] != Vector2(origin_cell):
 			ui.map_route = navigation.get_point_path(origin_cell,_nearest_cell(EyesArena.EXIT_POSITION))
@@ -1668,7 +1694,9 @@ func _update_hud() -> void:
 	var angle := fposmod(facing+45,360)
 	var direction = ["NORTH  /  THE UNSEEN DOOR","WEST  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("silent"),"INACTIVE BAY")),"SOUTH  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("relay"),"INACTIVE BAY")),"EAST  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("echoes"),"INACTIVE BAY"))][int(angle/90)%4]
 	if hall != null:
-		direction = ["NORTH","WEST","SOUTH","EAST"][int(angle/90)%4] + "  /  INSPECTION HALL"
+		direction = ["NORTH","WEST","SOUTH","EAST"][int(angle/90)%4] + "  /  " + str(TrialSet.Realm.NAMES.get(contract,"Inspection Hall")).to_upper()
+		if hall.passage != null and inspection.travelling:
+			phase_text = "RETURN PASSAGE  /  "+inspection.hall.passage.wing.to_upper()
 		if inspection != null:
 			for i in bot_positions.size():
 				bot_positions[i] = hall.to_local(bot_positions[i])
@@ -1681,6 +1709,7 @@ func _update_hud() -> void:
 			hint = hall.prompt()
 			objective = director.annex.hint()
 	ui.update_hud({
+		"map_width":hall.passage.width if hall != null and hall.passage != null else 11,
 		"annex":hall != null, "stations":hall.points if hall != null else [],
 		"cover":hall.cover if hall != null else [], "plates":InspectionMatch.PLATES if inspection != null else [],
 		"hazards":traps if inspection != null else [],

@@ -1,0 +1,406 @@
+extends RefCounted
+## Reliefs drawn against the inspection hall shell. All coordinates are local
+## to the hall, with +Z pointing inward in the frame of each wall.
+
+const INK := Color("110f14")
+const BRASS := Color("cb9755")
+const LINEN := Color("dac49e")
+const WINE := Color("903435")
+const VELVET := Color("3c1521")
+const BULB := Color("ffd699")
+
+var _paint := SurfaceTool.new()
+var _metal := SurfaceTool.new()
+var _lit := SurfaceTool.new()
+var _sky := SurfaceTool.new()
+var _wall := Transform3D.IDENTITY
+var _rng := RandomNumberGenerator.new()
+
+
+static func build(parent: Node3D, arena: EyesArena, realm: String) -> void:
+	var kit := new()
+	kit._assemble(parent,arena,realm)
+
+
+func _assemble(parent: Node3D, arena: EyesArena, realm: String) -> void:
+	_rng.seed = 1903
+	for surface in [_paint,_metal,_lit,_sky]:
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for end: int in [-1,1]:
+		for side: int in [-1,1]:
+			var facing := Basis(Vector3.UP,0.0 if end < 0 else PI)
+			_wall = Transform3D(facing,Vector3(side*6.18,0,end*15.45))
+			match realm:
+				"carnival": _booth(side)
+				"archive": _registry(side*end)
+				"dollhouse": _cabinet(side*end)
+				"void": _orrery(side)
+				_: return
+			# Leave both annex doorways and the central eye socket uncovered.
+			for offset in [3.34,13.66]:
+				_wall = Transform3D(Basis(Vector3.UP,-side*PI/2),Vector3(side*10.98,0,end*offset))
+				match realm:
+					"carnival":
+						_curtain(1.48)
+						_wheel(Vector3(0,3.8,0.25),1.04)
+					"archive": _drawers(-1.43,0.32,3,10)
+					"dollhouse": _spool()
+					"void": _shards()
+	_wall = Transform3D.IDENTITY
+	match realm:
+		"carnival": _big_top()
+		"archive": _conveyor()
+		"dollhouse": _joinery()
+		"void": _firmament()
+	# One batch per finish. Keep the hall's world-space grime and roughness.
+	var paint: StandardMaterial3D = arena.mats.enamel.duplicate()
+	var metal: StandardMaterial3D = arena.mats.iron.duplicate()
+	metal.metallic = 0.58
+	# Backlit clock faces retain the enamel patina, bare bulbs do not.
+	var lit: StandardMaterial3D = paint.duplicate() if realm == "archive" else StandardMaterial3D.new()
+	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for m in [paint,metal,lit]:
+		m.albedo_color = Color.WHITE
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_batch(parent,_paint,paint,"Relief")
+	_batch(parent,_metal,metal,"Hardware")
+	_batch(parent,_lit,lit,"Marquetry")
+	if realm == "void":
+		var sky := ShaderMaterial.new()
+		sky.shader = preload("res://assets/materials/realm_sky.gdshader")
+		_batch(parent,_sky,sky,"Firmament")
+
+
+func _batch(parent: Node3D, surface: SurfaceTool, material: Material, title: String) -> void:
+	var relief := MeshInstance3D.new()
+	relief.name = title
+	relief.mesh = surface.commit()
+	relief.material_override = material
+	relief.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(relief)
+
+
+func _quad(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color) -> void:
+	surface.set_color(tint)
+	surface.set_normal(_wall.basis*(b-a).cross(c-a).normalized())
+	var first := _wall*a
+	var third := _wall*c
+	surface.add_vertex(first)
+	surface.add_vertex(third)
+	surface.add_vertex(_wall*b)
+	if a != d:
+		surface.add_vertex(first)
+		surface.add_vertex(_wall*d)
+		surface.add_vertex(third)
+
+
+func _panel(surface: SurfaceTool, p: Vector3, width: float, height: float, tint: Color, tilt := 0.0) -> void:
+	var x := Vector3(cos(tilt),sin(tilt),0)*width*0.5
+	var y := Vector3(-sin(tilt),cos(tilt),0)*height*0.5
+	_quad(surface,p-x-y,p+x-y,p+x+y,p-x+y,tint)
+
+
+func _box(surface: SurfaceTool, p: Vector3, size: Vector3, tint: Color, axes := Basis.IDENTITY) -> void:
+	var x := axes.x*size.x*0.5
+	var y := axes.y*size.y*0.5
+	var z := axes.z*size.z*0.5
+	_quad(surface,p-x-y+z,p+x-y+z,p+x+y+z,p-x+y+z,tint)
+	_quad(surface,p+x-y-z,p-x-y-z,p-x+y-z,p+x+y-z,tint)
+	for side: int in [-1,1]:
+		var a := side*x
+		var b := side*y
+		_quad(surface,p+a-y+side*z,p+a-y-side*z,p+a+y-side*z,p+a+y+side*z,tint)
+		_quad(surface,p-x+b+side*z,p+x+b+side*z,p+x+b-side*z,p-x+b-side*z,tint)
+
+
+func _rod(a: Vector3, b: Vector3, width: float, tint: Color) -> void:
+	_box(_metal,(a+b)*0.5,Vector3(width,a.distance_to(b),width),tint,
+		Basis(Quaternion(Vector3.UP,(b-a).normalized())))
+
+
+func _radial(angle: float) -> Vector3:
+	return Vector3(cos(angle),sin(angle),0)
+
+
+func _arc(surface: SurfaceTool, p: Vector3, inner: float, outer: float, tint: Color,
+		start := 0.0, sweep := TAU, count := 48) -> void:
+	var a := _radial(start)
+	for i in range(1,count+1):
+		var b := _radial(start+sweep*i/count)
+		_quad(surface,p+a*inner,p+a*outer,p+b*outer,p+b*inner,tint)
+		a = b
+
+
+func _dome(p: Vector3, radius: Vector3, tint: Color, count := 16) -> void:
+	var a := Vector3.BACK
+	for band in range(1,6):
+		var angle := band*PI/10
+		var b := Vector3(sin(angle),0,cos(angle))
+		for i in count:
+			var start := Basis(Vector3.BACK,i*TAU/count)
+			var stop := Basis(Vector3.BACK,(i+1)*TAU/count)
+			_quad(_paint,p+radius*(start*a),p+radius*(start*b),p+radius*(stop*b),p+radius*(stop*a),tint)
+		a = b
+
+
+func _curtain(width: float) -> void:
+	var folds := roundi(width*12)
+	for i in folds:
+		var x := lerpf(-width,width,float(i)/folds)
+		var right := x+2.0*width/folds
+		var a := Vector3(x,0.17+0.07*cos(i),0.02 if i%2 else 0.18)
+		var b := Vector3(right,0.17+0.07*cos(i+1),0.18 if i%2 else 0.02)
+		var c := Vector3(b.x,5.67,0.6*b.z)
+		var d := Vector3(a.x,5.67,0.6*a.z)
+		_quad(_paint,a,b,c,d,VELVET if i%2 else WINE.darkened(0.13))
+		_quad(_metal,a.lerp(d,0.08),b.lerp(c,0.08),b.lerp(c,0.11),a.lerp(d,0.11),BRASS)
+
+
+func _wheel(p: Vector3, radius: float) -> void:
+	_arc(_metal,p,0.0,radius,BRASS)
+	_arc(_paint,p+Vector3.BACK*0.01,0.0,radius*0.9,INK)
+	for i in 12:
+		var a := _radial(i*TAU/12)
+		var b := _radial((i+0.5)*TAU/12)
+		var c := _radial((i+1)*TAU/12)
+		var hub := p+Vector3.BACK*0.02
+		_quad(_metal,hub+a*radius*0.26,hub+b*radius*0.87,hub+c*radius*0.26,hub,BRASS)
+	_arc(_lit,p+Vector3.BACK*0.04,0.0,radius*0.24,BULB)
+	_arc(_paint,p+Vector3.BACK*0.06,0.0,radius*0.14,INK)
+
+
+func _booth(side: int) -> void:
+	_curtain(3.83)
+	# Serrated brass organ pipes fan out from behind the ticket grille.
+	for i in range(-13,14):
+		var height := 1.95+0.7*cos(i*0.45)+0.4*absf(sin(i*0.79))
+		var x := i*0.22
+		_box(_metal,Vector3(x,1.35+height/2,0.215),Vector3(0.16,height,0.125),BRASS)
+		_panel(_paint,Vector3(x,1.12+height,0.284),0.12,0.18,INK)
+		_panel(_metal,Vector3(x,1.32+height,0.285),0.22,0.055,LINEN)
+	_box(_paint,Vector3(0,0.81,0.245),Vector3(6.32,1.2,0.13),WINE)
+	for i in range(-4,5):
+		_panel(_metal,Vector3(0.68*i,0.8,0.32),0.56,0.86,BRASS)
+		_panel(_paint,Vector3(0.68*i,0.8,0.33),0.50,0.8,VELVET)
+	for h in [0.23,1.4]:
+		_box(_metal,Vector3(0,h,0.29),Vector3(6.5,0.12,0.19),BRASS)
+	_wheel(Vector3(0,3.22,0.31),1.18)
+	for i in range(-9,9):
+		var x := i*0.414
+		var y := 4.77-0.042*x*x
+		var h := 4.77-0.042*(x+0.414)**2
+		var a := Vector3(x,y,0.35)
+		var b := Vector3(x+0.414,h,0.35)
+		_quad(_paint,a,b,Vector3(b.x,5.64,0.14),Vector3(x,5.64,0.14),WINE if i%2 else LINEN)
+		_rod(a,b,0.115,BRASS)
+		if (i+side)%5:
+			_arc(_lit,(a+b)/2+Vector3.BACK*0.07,0.0,0.063,BULB,0,TAU,10)
+	_box(_metal,Vector3(0,5.65,0.14),Vector3(7.69,0.1,0.12),BRASS)
+	for edge in [-1,1]:
+		_box(_metal,Vector3(edge*3.48,2.29,0.24),Vector3(0.15,4.4,0.17),BRASS)
+		for i in 13:
+			_arc(_lit,Vector3(edge*3.48,0.49+i*0.29,0.342),0.0,0.043,BULB,0,TAU,8)
+
+
+func _big_top() -> void:
+	# Two swags of faded canvas sag on either side of the overhead rail.
+	for side: int in [-1,1]:
+		for i in range(-13,13):
+			var z := i*1.16
+			for j in 10:
+				var a := Vector3(side*(1.9+0.86*j),6.57-0.73*sin(PI*j/10),z)
+				var b := Vector3(side*(1.9+0.86*(j+1)),6.57-0.73*sin(PI*(j+1)/10),z)
+				_quad(_paint,a,b,b+Vector3.BACK*1.16,a+Vector3.BACK*1.16,WINE if i%2 else LINEN)
+			_rod(Vector3(side*1.91,6.52,z),Vector3(side*1.91,6.52,z+1.16),0.14,BRASS)
+
+
+func _drawers(left: float, base: float, cols: int, rows: int) -> void:
+	_box(_paint,Vector3(left+cols*0.475,base+rows*0.26,0.038),Vector3(cols*0.95,rows*0.52,0.09),INK)
+	for i in cols:
+		for j in rows:
+			var p := Vector3(left+0.475+i*0.95,base+0.26+j*0.52,0.092)
+			var tint := Color("63796e").darkened(_rng.randf_range(0.0,0.43))
+			if _rng.randf() < 0.1:
+				p.z += 0.08
+				_box(_metal,p-Vector3.BACK*0.045,Vector3(0.9,0.47,0.08),tint)
+			else:
+				_panel(_metal,p,0.9,0.47,tint)
+			_panel(_metal,p+Vector3(0,0.082,0.013),0.38,0.162,BRASS)
+			_panel(_paint,p+Vector3(0,0.082,0.02),0.315,0.108,LINEN.darkened(_rng.randf_range(0,0.38)))
+			_panel(_paint,p+Vector3(0,-0.1,0.01),0.256,0.11,INK)
+			_panel(_metal,p+Vector3(0,-0.08,0.052),0.28,0.068,BRASS)
+
+
+func _registry(side: int) -> void:
+	_drawers(-3.8,0.32,2,10)
+	_drawers(1.9,0.32,2,10)
+	_drawers(-1.9,0.32,4,2)
+	_panel(_paint,Vector3(0,3.46,0.01),3.8,4.2,INK)
+	for i in range(-9,10):
+		_box(_metal,Vector3(i*0.194,3.46,0.072),Vector3(0.038,4.14,0.074),Color("53615e"))
+	for i in 4:
+		_rod(Vector3(-3.9,5.55+i*0.075,0.112),Vector3(3.9,5.55+i*0.075,0.112),0.063,BRASS)
+	# Opposing clocks disagree even though the hands have ceased moving.
+	var face := Vector3(0,3.47,0.16)
+	_arc(_metal,face,0.0,1.8,BRASS)
+	_arc(_paint,face+Vector3.BACK*0.02,0.0,1.72,INK)
+	_arc(_lit,face+Vector3.BACK*0.03,0.0,1.58,Color("b8ae8a"))
+	_arc(_metal,face+Vector3.BACK*0.043,1.268,1.295,BRASS)
+	for i in 60:
+		var theta := TAU*i/60
+		var hour := i%5 == 0
+		_panel(_paint,face+_radial(theta)*(1.36 if hour else 1.49)+Vector3.BACK*0.05,
+			0.35 if hour else 0.11,0.095 if hour else 0.033,INK,theta)
+	var seconds := face+Vector3(0,-0.75,0.043)
+	_arc(_metal,seconds,0.284,0.319,BRASS)
+	for i in 12:
+		var theta := TAU*i/12
+		_panel(_paint,seconds+_radial(theta)*0.239,0.068,0.024,INK,theta)
+	_panel(_paint,seconds+Vector3.BACK*0.013,0.31,0.028,WINE,side*0.51)
+	for i in 2:
+		var theta := (0.63 if i == 0 else 2.71)*side+(0.0 if side > 0 else 0.32)
+		var ray := _radial(theta)
+		_rod(face-ray*0.23+Vector3.BACK*0.13,face+ray*(0.91 if i == 0 else 1.37)+Vector3.BACK*0.13,
+			0.123 if i == 0 else 0.08,INK)
+	_arc(_metal,face+Vector3.BACK*0.208,0.0,0.137,BRASS)
+
+
+func _conveyor() -> void:
+	for side: int in [-1,1]:
+		for x in [3.1,4.8,7.8,9.5]:
+			_box(_metal,Vector3(x*side,6.12,0),Vector3(0.16,0.38,30.6),Color("927959"))
+		for i in range(-10,10):
+			for track in [3.95,8.65]:
+				var p := Vector3(track*side,6.26,(i+0.5)*1.49)
+				var stack := Vector3(1.54,_rng.randf_range(0.36,0.73),1.24)
+				_box(_paint,p,stack,LINEN.darkened(_rng.randf_range(0.25,0.62)))
+				for x in [-0.46,0.46]:
+					_box(_metal,p+Vector3.RIGHT*x,Vector3(0.057,stack.y+0.025,1.27),Color("47372a"))
+
+
+func _spool() -> void:
+	# A bobbin of thread, the broken needle still lodged in its core.
+	var wood := Color("683327")
+	_panel(_paint,Vector3(0,2.96,0.026),2.87,5.36,wood)
+	_panel(_paint,Vector3(0,2.96,0.042),2.62,5.1,INK)
+	_rod(Vector3(-0.88,0.91,0.093),Vector3(0.91,5.19,0.093),0.085,LINEN)
+	_arc(_metal,Vector3(0.99,5.31,0.1),0.117,0.169,LINEN)
+	for h in [1.93,4.01]:
+		_box(_paint,Vector3(0,h,0.19),Vector3(2.28,0.21,0.24),LINEN)
+		_rod(Vector3(-1.16,h,0.328),Vector3(1.16,h,0.328),0.056,BRASS)
+	for i in 33:
+		_panel(_paint,Vector3(0,2.062+i*0.056,0.18),1.82,0.079,WINE.darkened(_rng.randf_range(0,0.52)))
+	_rod(Vector3(-0.91,2.11,0.24),Vector3(0.89,3.46,0.24),0.044,WINE)
+
+
+func _cabinet(side: int) -> void:
+	var wood := Color("603129")
+	var porcelain := Color("eee3cb")
+	_panel(_paint,Vector3(0,2.94,0.02),7.69,5.6,wood)
+	for x in [-3.6,-2.36,2.36,3.6]:
+		_box(_paint,Vector3(x,2.96,0.137),Vector3(0.33,5.52,0.23),wood.lightened(0.12))
+		for y in [0.54,0.73,5.17,5.36]:
+			_box(_metal,Vector3(x,y,0.157),Vector3(0.48,0.115,0.27),BRASS)
+	for y in [0.22,5.62]:
+		_box(_paint,Vector3(0,y,0.159),Vector3(7.81,0.29,0.268),wood.lightened(0.16))
+		for i in range(-16,17):
+			_panel(_metal,Vector3(0.225*i,y,0.303),0.097,0.097,BRASS,PI/4)
+	for edge in [-1,1]:
+		for i in 7:
+			_panel(_paint,Vector3(edge*2.99,0.95+i*0.679,0.075),0.46,0.46,VELVET,PI/4)
+			_arc(_metal,Vector3(edge*2.99,0.95+i*0.679,0.088),0.054,0.114,BRASS,0,TAU,12)
+	_panel(_paint,Vector3(0,3,0.05),4.34,4.91,INK)
+	_arc(_metal,Vector3(0,3.44,0.075),1.94,2.03,BRASS,-0.12,PI+0.24)
+	# Fluted fabric, detached arms, and a ruff below the porcelain head.
+	for i in range(-7,7):
+		var a := Vector3(i*0.174,0.59,0.196 if i%2 else 0.29)
+		var b := Vector3((i+1)*0.174,0.59,0.29 if i%2 else 0.196)
+		_quad(_paint,a,b,Vector3(b.x*0.55,2.68,b.z),Vector3(a.x*0.55,2.68,a.z),WINE if i%2 else VELVET)
+	for edge in [-1,1]:
+		var shoulder := Vector3(edge*0.99,2.47,0.16)
+		var elbow := Vector3(edge*1.56,1.81,0.16)
+		var hand := Vector3(edge*1.7,1.03,0.16)
+		_rod(shoulder,elbow,0.245,porcelain)
+		_rod(elbow,hand,0.211,porcelain)
+		for p in [shoulder,elbow,hand]:
+			_dome(p,Vector3(0.243,0.259,0.185),porcelain,12)
+			_arc(_metal,p+Vector3.BACK*0.19,0.0,0.071,BRASS,0,TAU,12)
+	for i in range(-5,6):
+		_arc(_paint,Vector3(i*0.151,2.51+0.012*i*i,0.321),0.0,0.163,LINEN,0,TAU,12)
+	# Turn the head around its own pivot. The sockets and painted mouth follow.
+	var base := _wall
+	_wall *= Transform3D(Basis(Vector3.BACK,side*0.18),Vector3(0,3.79,0.128))
+	_dome(Vector3.ZERO,Vector3(1.03,1.155,0.212),porcelain,32)
+	for eye in [-1,1]:
+		var socket := Vector3(eye*0.415,0.04,0.219)
+		_arc(_paint,socket,0.0,0.232,Color("7d5749"),0,TAU,24)
+		_arc(_paint,socket+Vector3.BACK*0.012,0.0,0.188,INK,0,TAU,24)
+		_arc(_lit,socket+Vector3(-0.06,0.071,0.025),0.0,0.029,LINEN,0,TAU,12)
+		_arc(_paint,socket+Vector3(eye*0.11,-0.328,-0.024),0.0,0.137,Color("c08678"),0,TAU,16)
+	_dome(Vector3(0,-0.184,0.21),Vector3(0.093,0.145,0.062),porcelain)
+	_arc(_paint,Vector3(0,-0.3,0.213),0.234,0.298,VELVET,-2.3,1.46,16)
+	for i in range(-2,3):
+		_panel(_paint,Vector3(i*0.083,-0.566+i*i*0.015,0.229),0.026,0.132,INK,-i*0.19)
+	_wall = base
+
+
+func _joinery() -> void:
+	for side: int in [-1,1]:
+		for x in [2.41,6.25,10.09]:
+			_box(_paint,Vector3(side*x,6.36,0),Vector3(0.4,0.75,30.59),Color("61382a"))
+			_box(_metal,Vector3(side*x,5.952,0),Vector3(0.145,0.073,30.59),BRASS)
+		for i in range(-4,5):
+			_box(_paint,Vector3(6.25*side,6.37,i*3.47),Vector3(8.29,0.661,0.485),Color("7a4738"))
+			for x in [4.33,8.17]:
+				_box(_paint,Vector3(side*x,6.666,i*3.47),Vector3(3.34,0.13,2.85),Color("4a2421"))
+
+
+func _shards() -> void:
+	_panel(_sky,Vector3(0,3.01,0.024),2.93,5.55,Color.WHITE)
+	for i in 12:
+		var y := 0.6+i*0.436
+		var p := Vector3(_rng.randf_range(-0.88,0.88),y,0.164)
+		var axes := Basis(Vector3.BACK,_rng.randf_range(-1,1))
+		_box(_paint,p,Vector3(_rng.randf_range(0.13,0.56),0.524,0.194),Color("536877"),axes)
+		_box(_metal,p+axes.y*0.25,Vector3(0.412,0.03,0.212),LINEN,axes)
+
+
+func _orrery(side: int) -> void:
+	_panel(_sky,Vector3(0,3,0.015),7.69,5.8,Color.WHITE)
+	var p := Vector3(0,3.36,0.147)
+	for i in 3:
+		var radius := 2.19+i*0.316
+		for j in 3:
+			var start := 2.094*j+i*0.344+0.429*side
+			_arc(_metal,p,radius-0.09,radius,BRASS,start,1.76)
+			_arc(_lit,p,radius+0.048,radius+0.061,Color("98a9af"),start,1.53)
+			_arc(_metal,p+_radial(start)*radius,0.0,0.148,LINEN,0,TAU,16)
+			for k in 6:
+				var tilt := start+0.25*(k+1)
+				_panel(_metal,p+_radial(tilt)*(radius-0.116)+Vector3.BACK*0.01,0.14,0.052,LINEN,tilt)
+	for edge in [-1,1]:
+		for i in 13:
+			var height := _rng.randf_range(0.37,1.5)
+			var pos := Vector3(edge*_rng.randf_range(2.84,3.48),0.82+i*0.366,0.201)
+			var axes := Basis(Vector3.BACK,_rng.randf_range(-0.37,0.37))
+			_box(_paint,pos,Vector3(0.37,height,0.226),Color("384f60"),axes)
+			_box(_metal,pos+axes.y*(0.5*height),Vector3(0.382,0.066,0.239),LINEN,axes)
+
+
+func _firmament() -> void:
+	_quad(_sky,Vector3(-10.8,6.7,15),Vector3(-10.8,6.7,-15),
+		Vector3(10.8,6.7,-15),Vector3(10.8,6.7,15),Color.WHITE)
+	_wall = Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(0,5.99,0))
+	for j in [-1,1]:
+		var hub := Vector3(0,j*7,0)
+		for i in 3:
+			var radius := 4.12+i*1.29
+			_arc(_metal,hub,radius-0.14,radius,BRASS,j*1.3,5.81,80)
+			for k in 17:
+				var theta := TAU*k/17
+				var p := hub+_radial(theta)*radius
+				_arc(_lit,p+Vector3.BACK*0.06,0.0,0.064,LINEN,0,TAU,10)
+				if k%4 == 0:
+					_rod(p,p+_radial(theta)*0.63,0.124,BRASS)

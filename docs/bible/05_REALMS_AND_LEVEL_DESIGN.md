@@ -14,11 +14,23 @@ Every mandatory interaction has a navigation solution that does not require expl
 
 ## The observatory — prototype arena
 
-The Godot slice is one compact ritual-industrial arena rather than a claim that the four final realms are complete. It contains three apparatus bays, traversable cover, hazard lanes, four sockets, and a visible exit. The First contract assigns delivery, memory, and hold mechanics. The v0.2 prototype's Second contract assigns physical relic retrieval, a spatial ember ritual, and a coupled clock mechanism to those same bays; Seeded Mix selects one of each bay's two apparatus choices.
+The observatory is the original compact Godot arena. It contains three apparatus bays, traversable cover, hazard lanes, four sockets, and a visible exit. The First contract assigns delivery, memory, and hold mechanics. The v0.2 prototype's Second contract assigns physical relic retrieval, a spatial ember ritual, and a coupled clock mechanism to those same bays; Seeded Mix selects one of each bay's two apparatus choices.
 
 The layout should make the active station identifiable from silhouette and sign. First uses a receiving basin, four glyphs, and a large wheel. Second uses relics and indexed cradles, five spatial vessels and an ember cradle, and three lever-controlled clock hands with a central press. Inactive apparatus must be replaced or fully disabled, including its pickups and prompts. Navigation lights guide the player back to the central spine. A successful release captures the actual running arena; concept art is never substituted for gameplay evidence.
 
-The prototype arena occupies approximately 54 by 48 meters, with north, east, south, and west sockets at eight meters high. When Silent Countdown is active, its original mote placements are around `(−21, 9)`, `(20, 9)`, and `(14, −3)` in the horizontal X/Z plane. These are implementation coordinates for this slice, not universal metrics for the four production realms. The v0.2 scope adds no annex or catch-floor bridge. Bridge of Illusions and The Gauntlet remain planned until their complete physical layouts can be delivered.
+The prototype arena occupies approximately 54 by 48 meters, with north, east, south, and west sockets at eight meters high. When Silent Countdown is active, its original mote placements are around `(−21, 9)`, `(20, 9)`, and `(14, −3)` in the horizontal X/Z plane. These are implementation coordinates for this slice, not universal metrics for the four production realms. The v0.2 scope adds no annex or catch-floor bridge. The inspection hall now offers compact versions of Bridge of Illusions and The Gauntlet.
+
+## Playable realm layouts in Godot 0.7.0
+
+The [four contracts](../qa/realms/README.md) share the inspection floor, north
+exit, eight pressure traps and four sockets. The side walls open onto two
+return wings. Each has a north and south entrance, five metres wide. The
+operator crosses a different wing after each of the first two seals. The
+seed sets the opening side. Cover, navigation and the map use the same wing
+footprints. Survivors have route guidance while the Eye relies on visibility.
+
+The chapters below describe the larger production maps. The current rooms
+reuse one changing apparatus floor and have no multistorey campaign routes.
 
 The v0.3 Survivor Accord uses this same connected observatory for a local human-and-AI squad. Its scope adds no annex, seventh trial, or complete realm. T20 The Gauntlet and T06 Bridge of Illusions remain planned until their actual physical content is implemented and verified.
 
