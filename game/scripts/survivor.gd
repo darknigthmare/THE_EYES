@@ -46,6 +46,7 @@ var step_accumulator: float = 0.0
 var bob_time: float = 0.0
 var params: Dictionary = ARCHETYPES.Veil
 var rig: SurvivorRig
+var pose_elapsed := 0.0
 var marker: MeshInstance3D
 var tag: Label3D
 
@@ -94,8 +95,17 @@ func _visual_body() -> void:
 	body_mesh.add_child(tag)
 
 func _process(delta: float) -> void:
-	if rig != null and body_mesh.visible and not eliminated:
-		tag.position.y = rig.pose(self,delta)
+	if rig == null or not body_mesh.visible or eliminated:
+		return
+	# Beyond the name tag's range, animate distant bones at 30 Hz. Movement,
+	# sight and collision still run at the full physics rate.
+	pose_elapsed += delta
+	var view := get_viewport().get_camera_3d()
+	if view != null and not motion_reduced and pose_elapsed < 1.0/30.0:
+		if view.global_position.distance_squared_to(global_position) > tag.visibility_range_end**2:
+			return
+	tag.position.y = rig.pose(self,pose_elapsed)
+	pose_elapsed = 0.0
 
 func reset_body(at: Vector3, role: String, bot: bool) -> void:
 	global_position = at
@@ -135,6 +145,7 @@ func set_character_name(value: String) -> void:
 		if rig != null:
 			body_mesh.remove_child(rig)
 			rig.queue_free()
+		pose_elapsed = 0.0
 		rig = SurvivorRig.new()
 		body_mesh.add_child(rig)
 		rig.build(archetype,params.color,value != params.name)

@@ -33,6 +33,23 @@ func _run() -> void:
 	arena.pulse_iris(1)
 	eye.animate(0.2,true)
 	_check(eye.aperture == 1.0 and eye.contraction == 0.0,"reduced motion skips lid and pupil pulses")
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.current = true
+	var distant := EyesSurvivor.new()
+	root.add_child(distant)
+	distant.reset_body(Vector3.FORWARD*35.0,"Keeper",true)
+	var phase := distant.rig.breath
+	distant._process(1.0/60)
+	_check(distant.rig.breath == phase,"distant costume skips a single visual tick")
+	distant._process(1.0/60)
+	_check(distant.rig.breath > phase,"distant costume catches up after two ticks")
+	phase = distant.rig.breath
+	camera.position = Vector3.FORWARD*28.0
+	distant._process(1.0/60)
+	_check(distant.rig.breath > phase,"nearby costume updates every frame")
+	camera.queue_free()
+	distant.queue_free()
 	for role in EyesSurvivor.ARCHETYPES:
 		_test_costume(role)
 	arena.queue_free()

@@ -26,6 +26,7 @@ jobs:
           persist-credentials: false
 
       - name: Verify the official Windows editor before extraction
+        id: editor
         run: |
           import hashlib, os, subprocess, zipfile
           from pathlib import Path
@@ -40,7 +41,7 @@ jobs:
 
       - name: Import, verify 37 Windows startups, run presentation and sound tests, and profile simulation
         run: |
-          import json, os, re, subprocess
+          import json, os, re, subprocess, sys
           from pathlib import Path
           temp = Path(os.environ["RUNNER_TEMP"])
           exe = temp / "godot" / (os.environ["GODOT"] + "_console.exe")
@@ -48,6 +49,14 @@ jobs:
           logs.mkdir()
           common = [exe, "--path", "game", "--headless", "--audio-driver", "Dummy"]
           errors = re.compile(r"(?im)^\s*(?:(?:SCRIPT|SHADER|USER)\s+)?ERROR\s*:|\bParse Error\s*:|\bFailed to load\b")
+
+          def diagnose(kind, error, trace):
+              # Keep the failing scenario and Godot diagnostic in the check itself.
+              message = str(error).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=Windows validation::{message[:3500]}", flush=True)
+              sys.__excepthook__(kind, error, trace)
+
+          sys.excepthook = diagnose
 
           def run(name, *args):
               print("Running", name, flush=True)
@@ -113,6 +122,7 @@ jobs:
 
       - name: Verify native Windows rendering with ANGLE
         id: graphics
+        if: ${{ !cancelled() && steps.editor.outcome == 'success' }}
         timeout-minutes: 5
         run: |
           import os, subprocess
@@ -120,7 +130,7 @@ jobs:
           temp = Path(os.environ["RUNNER_TEMP"])
           exe = temp / "godot" / (os.environ["GODOT"] + "_console.exe")
           output = temp / "eyes-windows" / "angle"
-          output.mkdir()
+          output.mkdir(parents=True, exist_ok=True)
           log = output / "capture.log"
           with log.open("wb") as stream:
               subprocess.run([exe, "--path", "game", "--rendering-method", "gl_compatibility",
@@ -130,12 +140,14 @@ jobs:
                              timeout=220, check=True)
           text = log.read_text(encoding="utf-8", errors="replace")
           if "ERROR:" in text or "Failed to load" in text:
+              print("::error::" + next(line for line in text.splitlines() if "ERROR:" in line or "Failed to load" in line))
               raise RuntimeError("Rendering diagnostics in capture.log")
           for view in ["menu", "eye", "arena", "iris", "warning", "active", "escape", "anatomy", "trusses"]:
               image = output / f"{view}.png"
               if f"QA_CAPTURE {image.as_posix()} " not in text or not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+                  print(f"::error::Missing native capture for {view}")
                   raise RuntimeError(f"Missing native capture for {view}")
-          adapter = next(line for line in text.splitlines() if "Using Device" in line)
+          adapter = next((line for line in text.splitlines() if "Using Device" in line), "ANGLE")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as file:
               print("adapter=" + adapter.split("Using Device")[-1].strip(": "), file=file)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
@@ -144,6 +156,7 @@ jobs:
       - name: Profile both cameras on ${{ steps.graphics.outputs.adapter }}
         timeout-minutes: 10
         id: profile
+        if: ${{ !cancelled() && steps.graphics.outcome == 'success' }}
         run: |
           import json, os, statistics, subprocess
           from pathlib import Path
@@ -162,6 +175,7 @@ jobs:
           expected = {(mode, run) for mode in ("eye", "practice") for run in (1, 2, 3)}
           if ("ERROR:" in text or len(profiles) != 6 or {(p["mode"], p["run"]) for p in profiles} != expected
                   or any(p["frames"] != 20 or p["display"] == "headless" or p["draw_calls"] <= 0 for p in profiles)):
+              print(f"::error::{len(profiles)} native profiles. Last sample {profiles[-1:]!r}")
               raise RuntimeError("Missing or invalid native profiles")
           (output / "profile.json").write_text(json.dumps(profiles, indent=2), encoding="utf-8")
           summaries = []

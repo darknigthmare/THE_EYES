@@ -29,10 +29,20 @@ func _run() -> void:
 	await _test_warnings(game)
 	_test_progress(game)
 	await _test_audio(game.soundscape)
+	var streams := [weakref(game.soundscape.ambience.stream), weakref(game.soundscape.sounds.echo),
+		weakref(game.soundscape.sounds.tension)]
 	game.soundscape.stop_all()
 	game.queue_free()
 	await process_frame
 	await process_frame
+	# Fixed-step scenes can reach quit before the audio mixer has consumed
+	# the stop commands. Let the mixer release its references in wall time.
+	var deadline := Time.get_ticks_msec() + 1500
+	var pending := func(stream: WeakRef) -> bool: return stream.get_ref() != null
+	while streams.any(pending) and Time.get_ticks_msec() < deadline:
+		OS.delay_msec(8)
+		await process_frame
+	_check(not streams.any(pending), "mixer released ambient, echo and spatial warning samples")
 	print("Presentation: %d cases, %d assertions, %d failures" % [cases, assertions, failures])
 	quit(1 if failures > 0 else 0)
 
