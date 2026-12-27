@@ -60,13 +60,25 @@ jobs:
           cases.append(('listening', [godot, '--headless', '--path', 'game', '--fixed-fps', '60',
               '--audio-driver', 'Dummy', '--script', 'res://tests/capture_listening.gd',
               '--', str(logs_dir / 'listening')]))
+          matches = 0
           for name, command in cases:
               print(f'Running {name}', flush=True)
               logs = []
               try:
-                  print(check(command, logs, timeout=1200), flush=True)
+                  result = check(command, logs, timeout=1200)
+                  print(result, flush=True)
+                  if name == 'test_realm_pressure.gd' or name.startswith('realms-'):
+                      matches += sum(line.startswith("REALM_MATCH ") for line in result.splitlines())
+              except Exception as error:
+                  message = str(error).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                  print(f'::error title=Linux {name}::{message[:3500]}', flush=True)
+                  raise
               finally:
                   (logs_dir / f'{name}.log').write_text('\n'.join(logs), encoding='utf-8')
+          if matches != 34:
+              print(f'::error::Recorded {matches} of 34 expected realm matches')
+              raise SystemExit(1)
+          print(f'::notice::{len(suites)} headless suites and {matches} realm matches passed')
           PY
       - name: Verify native presentation and render the Workshop and observatory
         shell: bash
@@ -100,6 +112,10 @@ jobs:
                   result = check(command, logs, timeout=480)
                   assert 'SHADER ERROR' not in result, result
                   return result
+              except Exception as error:
+                  message = str(error).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                  print(f'::error title=OpenGL {name}::{message[:3500]}', flush=True)
+                  raise
               finally:
                   (output / f'{name}.log').write_text('\n'.join(logs), encoding='utf-8')
 
