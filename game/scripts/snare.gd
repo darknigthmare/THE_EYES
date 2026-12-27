@@ -2,6 +2,7 @@ extends Node3D
 ## A short lane hazard, never a physics wall. Both anchors can be cut.
 ## The two positions are committed before the warning and never track a player.
 
+const HEIGHT := 0.98
 var left: Vector3
 var right: Vector3
 var filament: MeshInstance3D
@@ -16,13 +17,15 @@ func place(controller, at: Vector3, across: Vector3) -> bool:
 	global_transform = Transform3D.IDENTITY
 	left = _end(at,-across)
 	right = _end(at,across)
-	if left.distance_to(right) < 1.15:
+	if not left.is_finite() or not right.is_finite():
+		return false
+	if left.slide(Vector3.UP).distance_to(right.slide(Vector3.UP)) < 1.15 or not game.has_sight(left,right):
 		return false
 	var arena: EyesArena = game.arena
 	for point in [left,right]:
 		pins.append(arena.sphere(point,0.12,arena.mats.amber,self))
-		arena.cylinder(point-Vector3.UP*0.49,0.035,0.98,arena.mats.brass,self)
-		arena.ring(point-Vector3.UP*0.94,0.22,0.26,arena.mats.amber,self)
+		arena.cylinder(point-Vector3.UP*(HEIGHT*0.5),0.035,HEIGHT,arena.mats.brass,self)
+		arena.ring(point-Vector3.UP*(HEIGHT-0.04),0.22,0.26,arena.mats.amber,self)
 	filament = arena.box((left+right)*0.5,Vector3(0.034,0.034,left.distance_to(right)),arena.mats.amber,false,self)
 	filament.look_at(right)
 	return true
@@ -35,7 +38,14 @@ func _end(at: Vector3, direction: Vector3) -> Vector3:
 	var reach := 1.52
 	if not hit.is_empty():
 		reach = maxf(0.0,at.distance_to(hit.position)-0.25)
-	return at+direction*reach
+	# Seat each pin independently on a ramp or landing. Never hang a wire
+	# over a drop or snap it up onto a wall when the target jumps.
+	var pin := at+direction*reach
+	var probe := PhysicsRayQueryParameters3D.create(pin,pin+Vector3.DOWN*2.7,1)
+	var support := get_world_3d().direct_space_state.intersect_ray(probe)
+	if support.is_empty() or support.normal.y < 0.74:
+		return Vector3.INF
+	return support.position+Vector3.UP*HEIGHT
 
 
 func arm() -> void:
@@ -56,5 +66,5 @@ func touches(actor: EyesSurvivor) -> bool:
 	if not armed or actor.crouching:
 		return false
 	var feet := actor.global_position
-	var closest := Geometry3D.get_closest_point_to_segment(feet+Vector3.UP*0.98,left,right)
+	var closest := Geometry3D.get_closest_point_to_segment(feet+Vector3.UP*HEIGHT,left,right)
 	return feet.y <= closest.y and feet.y+1.67 >= closest.y and (closest-feet).slide(Vector3.UP).length() < 0.39 and game.has_sight(actor.target_point(),closest)

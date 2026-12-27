@@ -25,6 +25,7 @@ func _run() -> void:
 	await _sound()
 	await _reflection()
 	await _thread()
+	await _inclines()
 	await _guard()
 	_shapes()
 	await _selection()
@@ -33,7 +34,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	print("Hunters: %d cases, %d assertions, %d failures" % [cases,assertions,failures])
-	quit(1 if failures or cases != 8 else 0)
+	quit(1 if failures or cases != 9 else 0)
 
 
 func _spawn(kind: String) -> void:
@@ -174,6 +175,35 @@ func _thread() -> void:
 	actor.crouching = false
 	game._update_shadows(0.02)
 	_check(hunter.hits == 1 and hunter.snare == null and actor.health < 100,"contact discharges once")
+
+
+func _inclines() -> void:
+	cases += 1
+	const Plan = preload("res://scripts/realm_plan.gd")
+	for side in [-1,1]:
+		await _spawn("Seamstress")
+		var centre := Plan.landing("carnival",side)
+		centre.y *= 0.5
+		centre.z = -(Plan.RUN+Plan.LANDING)*0.5
+		_place(centre)
+		hunter.global_position = actor.global_position+Vector3.RIGHT*1.35+Vector3.UP*0.03
+		hunter._prepare(actor)
+		for step in 6:
+			game._update_shadows(1.0/60)
+		var normal := hunter.get_floor_normal()
+		_check(hunter.is_on_floor() and absf(normal.z) > 0.4,"real gallery incline")
+		_check(hunter.signal_ring.global_basis.y.dot(normal) > 0.999 and hunter.anchor.global_basis.y.normalized().dot(normal) > 0.999,"pulse and edge follow ramp")
+		var wire := hunter.snare
+		_check(wire != null and absf(wire.left.y-wire.right.y) > 1.6,"pins at different elevations")
+		if wire == null:
+			continue
+		_check(absf(normal.dot(wire.right-wire.left)) < 0.01,"both anchors keep the same height over the incline")
+		wire.arm()
+		_check(wire.touches(actor),"upright survivor crosses thread")
+		actor.crouching = true
+		_check(not wire.touches(actor),"crouching under thread on the ramp")
+		actor.global_position = wire.right+Vector3.DOWN*0.94
+		_check(hunter.cut(actor) and hunter.snare == null,"cut at a sloping endpoint")
 
 
 func _guard() -> void:

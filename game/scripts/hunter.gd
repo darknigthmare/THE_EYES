@@ -207,7 +207,7 @@ func _prepare(actor: EyesSurvivor) -> void:
 			across = Vector3.RIGHT
 		snare = Filament.new()
 		add_child(snare)
-		if not snare.place(game,actor.global_position+Vector3.UP*0.98,across):
+		if not snare.place(game,actor.global_position+Vector3.UP*Filament.HEIGHT,across):
 			_enter("recover",1.17)
 			return
 	locked = actor
@@ -359,6 +359,12 @@ func advance(delta: float) -> bool:
 			motion = _stalk(delta)
 	velocity = motion+Vector3.DOWN*2.0
 	move_and_slide()
+	# Follow the contact plane, even while the hunter turns to track a victim.
+	# The radius is measured in world space, just like the contact check.
+	if is_on_floor() and (signal_ring.visible or anchor.visible or state == "windup"):
+		var tilt := Basis(Quaternion(Vector3.UP,get_floor_normal().normalized()))
+		signal_ring.global_basis = tilt
+		anchor.global_basis = tilt
 	var progress := 1.0-left/duration if duration > 0.0 else 0.0
 	# Keep the outer boundary honest. Only the inner ripple expands.
 	if state == "windup" and not game.arena.reduced_motion:
