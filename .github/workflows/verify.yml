@@ -60,7 +60,7 @@ jobs:
               finally:
                   (logs_dir / f'{name}.log').write_text('\n'.join(logs), encoding='utf-8')
           PY
-      - name: Render the Workshop presentation fixtures
+      - name: Verify native presentation and render the Workshop and observatory
         shell: bash
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -81,23 +81,41 @@ jobs:
           output = temporary / 'eyes-native-visuals'
           output.mkdir(exist_ok=True)
           images = []
-          for view in ['menu', 'workshop', 'practice', 'practice_clear', 'manual', 'result', 'save_error', 'result_save_error']:
-              target = output / f'{view}.png'
+
+          def native(name, script, *args):
               command = ['xvfb-run', '-a', '-s', '-screen 0 1440x900x24', godot,
                          '--path', 'game', '--rendering-method', 'gl_compatibility',
                          '--audio-driver', 'Dummy', '--fixed-fps', '60',
-                         '--script', 'res://tests/capture_workshop.gd', '--',
-                         f'--capture-view={view}', f'--capture-path={target}']
+                         '--script', f'res://tests/{script}', '--', *args]
               logs = []
               try:
                   result = check(command, logs, timeout=180)
-                  assert f'THE_EYES_VISUAL_FIXTURE view={view} ' in result
-                  assert f'QA_CAPTURE {target} result=0' in result
-                  assert target.read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
-                  images.append({'view': view, 'path': target.name,
-                      'sha256': hashlib.sha256(target.read_bytes()).hexdigest()})
+                  assert 'SHADER ERROR' not in result, result
+                  return result
               finally:
-                  (output / f'{view}.log').write_text('\n'.join(logs), encoding='utf-8')
+                  (output / f'{name}.log').write_text('\n'.join(logs), encoding='utf-8')
+
+          def record(view, target):
+              data = target.read_bytes()
+              assert data.startswith(b'\x89PNG\r\n\x1a\n')
+              images.append({'view': view, 'path': target.relative_to(output).as_posix(),
+                  'sha256': hashlib.sha256(data).hexdigest()})
+
+          result = native('presentation', 'test_presentation.gd')
+          assert 'Instance readback: 220 native transforms' in result
+          assert 'Presentation: ' in result and 'assertions, 0 failures' in result
+          chamber = output / 'observatory'
+          result = native('observatory', 'capture_observatory.gd', str(chamber))
+          for view in ['menu', 'eye', 'arena', 'iris', 'warning', 'active', 'escape']:
+              target = chamber / f'{view}.png'
+              assert f'QA_CAPTURE {target} ' in result
+              record(f'observatory_{view}', target)
+          for view in ['menu', 'workshop', 'practice', 'practice_clear', 'manual', 'result', 'save_error', 'result_save_error']:
+              target = output / f'{view}.png'
+              result = native(view, 'capture_workshop.gd', f'--capture-view={view}', f'--capture-path={target}')
+              assert f'THE_EYES_VISUAL_FIXTURE view={view} ' in result
+              assert f'QA_CAPTURE {target} result=0' in result
+              record(view, target)
           (output / 'VISUAL_PROVENANCE.json').write_text(json.dumps({
               'schema_version': 1, 'source_commit': os.environ['GITHUB_SHA'],
               'workflow_run': os.environ['GITHUB_RUN_ID'], 'engine': '4.7.2',
