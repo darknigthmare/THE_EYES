@@ -47,6 +47,13 @@ func step(game, actor: EyesSurvivor, delta: float) -> void:
 				actor.bot_crouch = true
 				operate = rules.trial_id == "threads" and points[1].lit
 				actor.bot_hold = rules.trial_id == "abyss" and feet.distance_to(points[1].position) < 1.45
+			if rules.trial_id == "threads" and hall.passage != null:
+				# The two offset anchors overlap trap plates. Approach the far
+				# edge, still in reach for both securing and reattaching.
+				var end: Vector3 = points[index].position
+				end.x += signf(end.x)*1.48
+				_approach(hall,actor,end,operate)
+				return
 		"illusions":
 			var mark := rules.hint()
 			for i in range(3):

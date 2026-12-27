@@ -130,7 +130,9 @@ func _assemble(parent: Node3D, arena: EyesArena, realm: String) -> void:
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if realm == "carnival":
 		_stage_drops(parent,arena,paint)
-	elif realm == "dollhouse":
+	else:
+		_screens(parent,realm,paint)
+	if realm == "dollhouse":
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.mesh = preload("res://scripts/hunter_wardrobe.gd").mask("Reflection",1)
@@ -339,9 +341,73 @@ func _stage_drops(parent: Node3D, arena: EyesArena, material: StandardMaterial3D
 		signboard.basis = _wall.basis
 		signboard.outline_size = 1
 		signboard.shaded = true
+	_hang(parent,cloth,material,"StageDrops")
+
+
+# The gaps stay open down the central aisle. Side covers interrupt a long
+# chase across the room, end covers shelter the outer lanes in the middle.
+func _screens(parent: Node3D, realm: String, material: Material) -> void:
+	var panels := SurfaceTool.new()
+	panels.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1,1]:
+		for lane in [-1,1]:
+			_wall = Transform3D(Basis(Vector3.UP,-side*PI/2),Vector3(side*6.28,3.32,lane*2.15))
+			_shade(panels,realm,3.64)
+			_wall = Transform3D(Basis(Vector3.UP,0 if side < 0 else PI),Vector3(lane*3.1,3.19,side*6.86))
+			_shade(panels,realm,3.55)
+	_hang(parent,panels,material,"SuspendedScreens")
+	_wall = Transform3D.IDENTITY
+
+
+func _shade(panels: SurfaceTool, realm: String, width: float) -> void:
+	var edge := width*0.5
+	for side in [-1,1]:
+		var pin := Vector3((edge-0.18)*side,0.54,0)
+		_rod(pin,pin+Vector3.UP*(6.78-(_wall*pin).y),0.025,INK)
+	_rod(Vector3(-edge,0.57,0),Vector3(edge,0.57,0),0.073,BRASS.darkened(0.39))
+	match realm:
+		"dollhouse":
+			# Stained bed linen. A gathered hem casts the same shadow as
+			# its collision surface, with a narrow strip of worn red binding.
+			var last := Vector3.ZERO
+			for i in 37:
+				var u := i/36.0
+				var fold := sin(TAU*6.0*u+0.65*cos(14.0*u))
+				var hem := Vector3(width*u-edge,-0.43-0.092*sin(PI*u)+0.026*fold,0.096*fold)
+				if i:
+					var left := Vector3(last.x,0.56,last.z*0.28)
+					var right := Vector3(hem.x,0.56,hem.z*0.28)
+					var a := last.lerp(left,0.085)
+					var b := hem.lerp(right,0.085)
+					_quad(panels,last,hem,b,a,VELVET)
+					_quad(panels,a,b,right,left,LINEN.darkened(0.27+0.078*fold) if i%12 != 1 else WINE.darkened(0.3))
+				last = hem
+		"archive":
+			# Hanging index drawers, close to the desks they catalogue.
+			_box(panels,Vector3.ZERO,Vector3(width,1.1,0.09),INK)
+			for x in 6:
+				for y in 2:
+					var u := Vector3((x-2.5)*width/6.0,(y-0.5)*0.52,0.056)
+					_box(panels,u,Vector3(width/6.0-0.033,0.49,0.055),Color("755441").darkened((x+3*y)%4*0.082))
+					_box(_metal,u+Vector3.BACK*0.051,Vector3(0.23,0.121,0.03),BRASS)
+					_panel(_paint,u+Vector3.BACK*0.068,0.18,0.068,LINEN)
+		"void":
+			# Fractured pieces of slate hanging from the same suspension rail.
+			for i in 9:
+				var x := width*(i/9.0-0.5)
+				var right := x+width/9.0-0.012
+				var a := Vector3(x,-0.43-0.064*(i%3),0.02*(i%2))
+				var b := Vector3(right,-0.59+0.029*(i%5),a.z)
+				var c := Vector3(right,0.56,0)
+				var d := Vector3(x,0.56,0)
+				_quad(panels,a,b,c,d,Color("3b4a52").darkened(0.1*(i%4)))
+				_rod(a,b,0.027,BRASS.darkened(0.25))
+
+
+func _hang(parent: Node3D, panels: SurfaceTool, material: Material, title: String) -> void:
 	var screen := MeshInstance3D.new()
-	screen.name = "StageDrops"
-	screen.mesh = cloth.commit()
+	screen.name = title
+	screen.mesh = panels.commit()
 	screen.material_override = material
 	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	parent.add_child(screen)

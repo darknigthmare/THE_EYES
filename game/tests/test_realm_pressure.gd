@@ -3,6 +3,7 @@ extends "res://tests/test_inspection_routes.gd"
 ## Run both roles against the actual Story Eye by default. To reproduce a
 ## particular run, pass -- [survivor|squad|both] [difficulty] [realm].
 var route_failures := 0
+var towing := false
 var difficulty := "story"
 
 
@@ -115,7 +116,7 @@ func _match(role: String, seed_value: int, id: String) -> void:
 # Advanced runs play the same rooms, using the HUD to sprint between
 # contacts, take a low profile during waits and mend as soon as possible.
 func _wait(frames: int) -> void:
-	if difficulty == "story" or game.contract != "carnival":
+	if difficulty == "story":
 		await super._wait(frames)
 		return
 	var moving := MOVEMENT.any(func(key): return Input.is_action_pressed(key))
@@ -123,7 +124,7 @@ func _wait(frames: int) -> void:
 	var low := not moving and not dance and not Input.is_action_pressed("crouch")
 	if low:
 		Input.action_press("crouch")
-	if moving and not dance and game.player.stamina >= 12.0:
+	if moving and not dance and not towing and game.player.stamina >= 12.0:
 		Input.action_press("sprint")
 	for i in frames:
 		if not _live():
@@ -131,18 +132,53 @@ func _wait(frames: int) -> void:
 		if game.player.health <= 70.0 and game.player.ability_cooldown <= 0.0:
 			_event("ability",true)
 			_event("ability",false)
+		var hp: float = game.player.health
 		await super._wait(1)
+		if game.player.health < hp:
+			print("REALM_HIT ",snappedf(game.elapsed,0.01)," ",game.ui.notification.text," hp=",game.player.health)
 	Input.action_release("sprint")
 	if low:
 		Input.action_release("crouch")
 
 
+func _section(id: String, stage: int) -> void:
+	if id == "masks" and difficulty != "story":
+		# Stay on the near lip of each pedestal. Crossing the exposed
+		# centre three times costs enough stamina to make the exit risky.
+		var masks: Array[Dictionary] = game.hall.points
+		var face: int = Rules.THREATS.find(masks[3].label)
+		for index in [face,3,4]:
+			var edge := Vector3.BACK if index == 3 else Vector3.FORWARD
+			await _walk(masks[index].position+edge*1.12)
+			await _tap()
+		return
+	if id != "threads" or difficulty == "story":
+		await super._section(id,stage)
+		return
+	# The outside lip of the anchor is in reach but clear of the brass plate.
+	# Reattach from there and walk. Wait for the panel to light up before E.
+	var points: Array[Dictionary] = game.hall.points
+	if _feet().distance_to(points[0].position) > 1.8:
+		await _walk(points[0].position)
+	await _tap()
+	towing = true
+	var end: Vector3 = points[1].position
+	end.x += signf(end.x)*1.48
+	await _walk(end)
+	towing = false
+	for tick in 150:
+		if not _live() or game.hall.points[1].lit:
+			break
+		await _wait(1)
+	await _tap()
+
+
 func _cross() -> void:
 	var room = game.hall.passage
-	var rush: bool = difficulty == "ruthless" and room.id == "carnival"
+	var rush: bool = difficulty == "ruthless" and (room.id == "carnival" or game.player.health > 70.0)
 	while _live() and game.inspection.travelling:
-		# Use the boisterous shortcut on the first leg. On the way back,
-		# the lower gallery offers a sheltered place to catch a breath.
+		# Use the first shortcut when rushing. On a longer route, take
+		# advantage of cover on the landing while Mend comes back.
 		if rush and room.crossings == 0 and room.index == 1 and not room.shortcut:
 			var boards: Vector3 = room.gates[room.side].position
 			await _walk(boards + Vector3.FORWARD*1.35)
@@ -150,7 +186,7 @@ func _cross() -> void:
 			if _live() and not room.shortcut:
 				failure = "Could not open the marked boards"
 				return
-		elif rush and room.crossings == 1 and room.index == 2:
+		elif difficulty != "story" and room.index == 2 and not room.shortcut:
 			var rest: float = game.elapsed
 			while _live() and not game.player_seen and game.player.health <= 70 and game.player.ability_cooldown > 0 and game.elapsed-rest < 35.0:
 				await _wait(1)

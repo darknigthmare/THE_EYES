@@ -120,6 +120,24 @@ func _check_stage_sight(hall) -> void:
 	game._set_socket(0,true)
 
 
+func _check_screens(hall) -> void:
+	var centre: Vector3 = hall.to_global(Vector3.UP*1.2)
+	for socket in 4:
+		var origin: Vector3 = game.socket_points[socket]
+		_check(game.has_sight(origin,centre),"the central aisle remains visible from every socket")
+		for lane in [-1,1]:
+			var target: Vector3 = centre+5.0*lane*(Vector3.RIGHT if socket%2 == 0 else Vector3.BACK)
+			var alternate: Vector3 = game.socket_points[(1 if lane > 0 else 3) if socket%2 == 0 else (2 if lane > 0 else 0)]
+			_check(not game.has_sight(origin+origin.direction_to(target)*2.65,target),"a screen interrupts the projected eye ray")
+			_check(game.has_sight(alternate,target),"a perpendicular socket exposes the cover")
+	for side in [-1,1]:
+		var x: float = 6.28*side
+		var z: float = 6.86*side
+		for lane in [-1,1]:
+			_check(game.has_sight(hall.to_global(Vector3(x-0.8,2.52,lane*2)),hall.to_global(Vector3(x+0.8,2.52,lane*2))),"clear under side covers")
+			_check(game.has_sight(hall.to_global(Vector3(lane*3,2.52,z-0.8)),hall.to_global(Vector3(lane*3,2.52,z+0.8))),"clear under end covers")
+
+
 func _check_room(id: String) -> void:
 	cases += 1
 	game.start_match("survivor","Keeper","standard",1,id)
@@ -185,10 +203,14 @@ func _check_room(id: String) -> void:
 
 func _check_shortcuts(id: String) -> void:
 	cases += 1
-	game.start_match("survivor","Keeper","standard",1,id)
+	# Test occlusion in the open archive, before installing a maze with
+	# independent floor-to-ceiling blockers across the same sight lines.
+	game.start_match("survivor","Keeper","standard",2 if id == "archive" else 1,id)
 	await physics_frame
 	await physics_frame
 	var hall = game.hall
+	if id != "carnival":
+		_check_screens(hall)
 	var route = hall.passage
 	var director: TrialDirector = game.director
 	director.step(8.0)
