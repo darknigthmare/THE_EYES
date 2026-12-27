@@ -178,6 +178,10 @@ jobs:
           build = json.loads((package / "BUILD_INFO.json").read_text(encoding="utf-8"))
           if build["source_commit"] != os.environ["GITHUB_SHA"] or build["source_worktree_dirty"] is not False:
               raise RuntimeError("Unexpected export provenance")
+          for name, options in [("BENCHMARK_1080P.cmd", "high"), ("COMPARE_REALMS_1080P.cmd", "compare realms")]:
+              batch = (package / name).read_bytes()
+              if b"\n" in batch.replace(b"\r\n", b"") or f"--bench 180 {options}\r\n".encode() not in batch:
+                  raise RuntimeError("Bad launcher " + name)
           binary = package / "THE_EYES.exe"
           if hashlib.sha256(binary.read_bytes()).hexdigest() != build["executable_sha256"]:
               raise RuntimeError("Export executable checksum mismatch")
@@ -206,7 +210,8 @@ jobs:
                               ("test_hauntings", "Hauntings"), ("test_inspection_state", "Inspection state"),
                               ("test_inspection_hall", "Inspection hall"), ("test_dread", "Dread"),
                               ("test_realms", "Realms"), ("test_hunters", "Hunters"),
-                              ("test_settings", "Settings"), ("test_binaural", "Binaural")]:
+                              ("test_settings", "Settings"), ("test_binaural", "Binaural"),
+                              ("test_benchmark", "Benchmark")]:
               summary = next((line for line in script(name)
                               if re.fullmatch(title + r": [1-9]\d* cases, [1-9]\d* assertions, 0 failures", line)), None)
               if not summary:
@@ -226,18 +231,34 @@ jobs:
           reports = {line.removeprefix("BENCHMARK ") for line in lines if line.startswith("BENCHMARK ")}
           if len(reports) != 1:
               raise RuntimeError("Missing benchmark report from the exported game")
-          benchmark = json.loads(Path(reports.pop()).read_text(encoding="utf-8"))
+          reference = Path(reports.pop())
+          benchmark = json.loads(reference.read_text(encoding="utf-8"))
           if (len(benchmark) != 6 or {(p["mode"], p["run"]) for p in benchmark} != expected
                   or any(p["quality"] != "low" or p["scale"] != 0.67 or p["frames"] != 12 for p in benchmark)):
               raise RuntimeError("Unexpected export benchmark")
-          report = {"commit": os.environ["GITHUB_SHA"], "export_benchmark": benchmark, "engine": os.environ["GODOT"],
+          lines = run("export-comparison", "--fixed-fps", "60", "--", "--bench", "3", "compare", "realms")
+          outputs = {line.removeprefix("BENCHMARK ") for line in lines if line.startswith("BENCHMARK ")}
+          if len(outputs) != 1 or json.loads(reference.read_text(encoding="utf-8")) != benchmark:
+              raise RuntimeError("Comparison missing or reference overwritten")
+          comparison = Path(outputs.pop())
+          rows = json.loads(comparison.read_text(encoding="utf-8"))
+          expected = {(m, q, i) for m in ("carnival", "dollhouse", "archive", "void")
+                      for q in ("low", "high") for i in (1, 2, 3)}
+          if len(rows) != 24 or {(r["mode"], r["quality"], r["run"]) for r in rows} != expected:
+              raise RuntimeError("Incomplete realm comparison")
+          summary = comparison.with_suffix(".txt").read_text(encoding="utf-8")
+          if "Simulation only" not in summary or summary.count("Twisted Carnival") != 2:
+              raise RuntimeError("Missing or invalid comparison summary")
+          (logs / "comparison.txt").write_text(summary, encoding="utf-8")
+          report = {"commit": os.environ["GITHUB_SHA"], "export_comparison": rows,
+                    "export_benchmark": benchmark, "engine": os.environ["GODOT"],
                     "archive_sha512": os.environ["GODOT_SHA512"], "mode": "Windows headless source and export",
                     "candidate_sha256": os.environ["ARCHIVE_SHA256"],
                     "startups": passed, "suites": suites, "simulation_profiles": profiles}
           (logs / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
               print(f"Passed {len(passed)} Windows headless startups across source and export, plus {len(suites)} suites. "
-                    "Six source and six export simulation profiles are included. These timings exclude graphics.", file=file)
+                    "Six source and six export reference runs and 24 export realm runs exclude graphics.", file=file)
 
       - name: Verify native Windows rendering with ANGLE
         id: graphics
@@ -256,7 +277,7 @@ jobs:
               "depths": [f"{realm}-{floor}" for realm in ["carnival","archive","dollhouse","void"]
                          for floor in ["loft","cellar"]] + ["boards","breach","ascent","descent","splash","cabinet","playbills","shields"],
               "hunters": ["stalk","windup","hollow","listener","reflection","seamstress","usher"],
-              "portraits": ["survivors","alternates","vigil","alarm"],
+              "portraits": ["survivors","alternates","vigil","alarm","guard"],
               "immersion": ["title","settings","danger","economy"],
           }
           for scene, targets in views.items():

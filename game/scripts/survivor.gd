@@ -206,7 +206,7 @@ func _physics_process(delta: float) -> void:
 	var movement = Vector3.ZERO
 	var sprinting = false
 	hush_left = maxf(0.0,hush_left-delta)
-	crouching = (bot_crouch or hush_left > 0.0) if is_bot else Input.is_action_pressed("crouch")
+	crouching = (bot_crouch or hush_left > 0.0) if is_bot else (not controls_locked and Input.is_action_pressed("crouch"))
 	if is_bot:
 		movement = move_target-global_position
 		movement.y = 0

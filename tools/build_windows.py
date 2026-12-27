@@ -37,14 +37,23 @@ ERROR_LINE = re.compile(
 
 BENCHMARK_WINDOWS = r"""@echo off
 setlocal
-echo THE EYES - 1080p - High - 2 scenes x 3 runs
-"%~dp0THE_EYES.exe" --windowed --resolution 1920x1080 --disable-vsync --max-fps 0 --audio-driver Dummy --fixed-fps 60 -- --bench 180 high
+echo THE EYES - 1080p - {description}
+"%~dp0THE_EYES.exe" --windowed --resolution 1920x1080 --disable-vsync --max-fps 0 --audio-driver Dummy --fixed-fps 60 -- --bench 180 {options}
 if errorlevel 1 (
-  echo Benchmark failed.
+  echo Benchmark cancelled or failed.
   exit /b 1
 )
-echo Report saved to "%APPDATA%\THE_EYES\profile.json"
+echo Report saved to "%APPDATA%\THE_EYES\{report}.json"
 """
+
+BENCHMARK_LAUNCHERS = {
+    "BENCHMARK_1080P.cmd": BENCHMARK_WINDOWS.format(
+        description="High - 2 scenes x 3 runs", options="high", report="profile"
+    ),
+    "COMPARE_REALMS_1080P.cmd": BENCHMARK_WINDOWS.format(
+        description="Low and High - 4 realms x 3 runs", options="compare realms", report="comparison"
+    ) + 'type "%APPDATA%\\THE_EYES\\comparison.txt"\npause\n',
+}
 
 QUICK_START_EN = """THE EYES — BENEATH THE SEALS
 Windows x64 prototype v{version}
@@ -172,7 +181,10 @@ lighting, a frame cap and render stats. Motion, sensitivity, vertical look
 and survivor or spectator FOV are adjustable. The Eye keeps its fixed view.
 BENCHMARK_1080P.cmd measures High in two reference views, three times each.
 The report profile.json replaces the previous benchmark in the folder below.
-The benchmark preserves your settings and game records.
+COMPARE_REALMS_1080P.cmd measures all four realms on Low and High.
+Keep the window visible until the comparison table appears. The summary
+goes to comparison.txt and all 24 runs go to comparison.json. Both tools
+preserve your settings and game records.
 From v0.5, local data uses the stable THE_EYES application-data folder.
 On Windows, open %APPDATA%\\THE_EYES in File Explorer. Old title-based folders
 are left untouched and are not automatically imported.
@@ -330,7 +342,10 @@ inverser le regard vertical, régler la sensibilité et le champ de vue du
 survivant ou du spectateur. L'Œil garde un angle fixe.
 Lance BENCHMARK_1080P.cmd pour mesurer deux scènes en High trois fois chacune.
 Le rapport profile.json remplace la mesure précédente dans le dossier ci-dessous.
-Tes réglages et tes résultats de partie sont conservés.
+COMPARE_REALMS_1080P.cmd compare les quatre royaumes en Low et en High.
+Laisse la fenêtre visible jusqu'au tableau final. Le résumé se trouve dans
+comparison.txt et les 24 mesures dans comparison.json. Les deux outils
+conservent tes réglages et tes résultats de partie.
 Depuis la v0.5, les données locales utilisent le dossier stable THE_EYES.
 Sous Windows, ouvre %APPDATA%\\THE_EYES dans l'Explorateur. Les anciens dossiers
 portant le titre du jeu restent intacts, sans importation automatique.
@@ -684,7 +699,8 @@ def main() -> int:
                 shutil.copy2(notice, font_destination / notice.name)
             if not (font_destination / "LICENSE_Apache-2.0.txt").is_file():
                 raise RuntimeError("Required full Apache 2.0 font license is missing")
-            (package_dir / "BENCHMARK_1080P.cmd").write_bytes(BENCHMARK_WINDOWS.replace("\n","\r\n").encode("ascii"))
+            for filename, launcher in BENCHMARK_LAUNCHERS.items():
+                (package_dir / filename).write_bytes(launcher.replace("\n", "\r\n").encode("ascii"))
             (package_dir / "START_HERE_EN.txt").write_text(QUICK_START_EN.format(version=project["version"]), encoding="utf-8")
             (package_dir / "LIRE_EN_PREMIER_FR.txt").write_text(QUICK_START_FR.format(version=project["version"]), encoding="utf-8")
             build_info = {

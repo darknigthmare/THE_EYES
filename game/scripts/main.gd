@@ -66,6 +66,7 @@ var player_seen := false
 var pressure_second := 0
 var metrics: Dictionary = {}
 var event_log: Array[Dictionary] = []
+var profiling := false
 var qa_capture: String = ""
 var qa_view: String = "menu"
 var qa_age: float = 0.0
@@ -302,7 +303,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 		ui.toast(inspection.briefing(),6.0)
 	else:
 		ui.toast("Eight seconds of grace. Learn the chamber.",6.0)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if profiling else Input.MOUSE_MODE_CAPTURED
 
 func start_practice(trial_id: String, archetype: String, match_seed: int) -> bool:
 	if trial_id not in PracticeState.TRIAL_IDS or archetype not in PracticeRecords.ARCHETYPES or not TrialSet.valid_practice_seed(match_seed):
@@ -619,7 +620,7 @@ func _capture() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_shutdown.call_deferred()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(ui) and mode != "menu" and director != null and director.phase != "ended":
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and not profiling and is_instance_valid(ui) and mode != "menu" and director != null and director.phase != "ended":
 		_pause()
 
 func _shutdown() -> void:
@@ -627,7 +628,7 @@ func _shutdown() -> void:
 	soundscape.stop_all()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	get_tree().quit()
+	get_tree().quit(1 if profiling else 0)
 
 func _set_socket(index: int, initial: bool = false) -> bool:
 	if not initial and not director.switch_socket(index):
@@ -1775,7 +1776,7 @@ func _apply_settings(values: Dictionary, save: bool = true) -> void:
 		entry.actor.motion_reduced = values.reduced_motion
 	player.camera.fov = values.fov
 	spectator_camera.fov = values.fov
-	if save:
+	if save and not profiling:
 		var config = ConfigFile.new()
 		for key in values:
 			config.set_value("accessibility",key,values[key])
