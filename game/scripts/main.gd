@@ -2,6 +2,7 @@ extends Node3D
 ## The playable local slice. TrialDirector owns match authority; this scene
 ## verifies world interactions, simulates physical actors and presents feedback.
 
+const Hunter = preload("res://scripts/hunter.gd")
 const PracticeRecords = preload("res://scripts/practice_records.gd")
 const PracticeState = preload("res://scripts/practice_state.gd")
 const EyesPracticeGuide = preload("res://scripts/practice_guide.gd")
@@ -41,6 +42,7 @@ var socket_warning_left: float = 0.0
 var mote_notice_left: float = 0.0
 var traps: Array[Dictionary] = []
 var shadows: Array[Dictionary] = []
+var summon_kind := 0
 var motes_state: Array[int] = [0,0,0]
 var echo_open: bool = false
 var echo_showing: bool = false
@@ -204,6 +206,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	mode = "survivor" if session_mode in ["squad","practice"] else session_mode
 	seed_value = match_seed
 	elapsed = 0.0
+	summon_kind = 0
 	metrics = {"wounds":0,"traps_triggered":0,"shadows_called":0,"times_seen":0,"distance":0.0,"punishments_survived":0}
 	event_log.clear()
 	motes_state.assign([0,0,0])
@@ -262,7 +265,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 			if session_mode == "squad":
 				if bot.archetype == player.archetype:
 					bot.set_character_name(alternatives[i])
-				bot.footstep.connect(_ally_step.bind(bot))
+			bot.footstep.connect(_ally_step.bind(bot))
 			actors.append(bot)
 			bots.append({"actor":bot,"task":"","target":Vector3.ZERO,"path":PackedVector2Array(),"path_index":0,"repath":0.0,"think":0.0,"action_time":0.0,"hiding":0.0,"mote":-1})
 		if mode == "eye":
@@ -449,6 +452,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_4:
 				_set_socket(event.physical_keycode-KEY_1)
+			elif event.physical_keycode == KEY_R and not get_tree().paused:
+				summon_kind = (summon_kind+1)%Hunter.KINDS.size()
+				ui.toast("Next summon   /   "+Hunter.KINDS[summon_kind],1.7)
 		if event is InputEventMouseButton and event.pressed:
 			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 				_set_socket((director.eye_socket+1)%4)
@@ -701,6 +707,16 @@ func _update_eye_ai(delta: float) -> void:
 		if _mark(observed):
 			return
 	if elapsed > 28 and shadows.size() < 2 and director.can_use("summon"):
+		# Silence is a viable counter during a compulsory freeze or bow.
+		# Never stack two attackers on the Story stage.
+		if hall != null and hall.rules.trial_id == "marionette":
+			if director.difficulty == "story" and not shadows.is_empty():
+				return
+			summon_kind = Hunter.KINDS.find("Listener")
+		elif hall != null and hall.rules.trial_id in ["masks","threads"]:
+			summon_kind = Hunter.KINDS.find("Seamstress")
+		else:
+			summon_kind = int(metrics.shadows_called)%Hunter.KINDS.size()
 		var spawn_point = observed.global_position+Vector3(sin(elapsed)*4.5,0,cos(elapsed)*4.5)
 		if tracking.confidence >= 0.75:
 			var intercept: Vector3 = observed.global_position+tracking.motion.normalized()*5.4
@@ -761,6 +777,9 @@ func _update_gaze(delta: float) -> void:
 func _player_step(loudness: float) -> void:
 	if mode != "survivor" or punishment or player.downed or player.eliminated:
 		return
+	if not player.is_on_floor():
+		return
+	_report_step(player,loudness)
 	if not soundscape.wet_step(player,loudness):
 		soundscape.play("step",0.92+sin(elapsed)*0.08,-30.0+loudness*9.0)
 	if loudness > 0.35:
@@ -774,7 +793,19 @@ func _player_step(loudness: float) -> void:
 			mote_notice_left = 5.0
 			ui.toast("The whisper mote rings when you sprint.",1.8)
 
+func _report_step(actor: EyesSurvivor, loudness: float) -> void:
+	if actor.crouching or (actor.archetype == "Veil" and actor.ability_left > 0):
+		return
+	_report_noise(actor.target_point(),loudness)
+
+func _report_noise(point: Vector3, loudness: float) -> void:
+	for shadow in shadows:
+		shadow.node.hear(point,loudness)
+
 func _ally_step(loudness: float, actor: EyesSurvivor) -> void:
+	if not actor.is_on_floor() or actor.downed or actor.eliminated:
+		return
+	_report_step(actor,loudness)
 	if squad_world == null or not squad_world.eligible(actor):
 		return
 	soundscape.wet_step(actor,loudness)
@@ -899,7 +930,7 @@ func _eye_summon_input() -> void:
 func _summon_status(point: Vector3, preview: bool) -> String:
 	if shadows.size() >= 2:
 		return "limit"
-	if point.y > 0.3 or (inspection == null and (absf(point.x) > 24 or absf(point.z) > 21)):
+	if absf(point.y) > 0.3 or (inspection == null and (absf(point.x) > 24 or absf(point.z) > 21)):
 		return "range"
 	var cell = Vector2i(roundi(point.x),roundi(point.z))
 	if not navigation.is_in_boundsv(cell) or navigation.is_point_solid(cell):
@@ -915,68 +946,34 @@ func _summon_status(point: Vector3, preview: bool) -> String:
 func _summon(point: Vector3) -> bool:
 	if _summon_status(point,false) != "ready" or not director.try_use("summon"):
 		return false
-	var node = CharacterBody3D.new()
-	node.collision_layer = 0
-	node.collision_mask = 1
-	node.position = Vector3(point.x,0.1,point.z)
-	var col = CollisionShape3D.new()
-	var capsule = CapsuleShape3D.new()
-	capsule.radius = 0.35
-	capsule.height = 1.8
-	col.shape = capsule
-	col.position.y = 0.9
-	node.add_child(col)
-	add_child(node)
-	var mesh = arena.cylinder(Vector3(0,0.9,0),0.38,1.6,arena.mats.dark,node)
-	(mesh.mesh as CylinderMesh).top_radius = 0.15
-	arena.sphere(Vector3(0,1.85,0),0.24,arena.mats.black,node)
-	arena.sphere(Vector3(-0.08,1.9,-0.22),0.045,arena.mats.red,node)
-	arena.sphere(Vector3(0.08,1.9,-0.22),0.045,arena.mats.red,node)
-	var anchor := arena.ring(Vector3(0,0.05,0),0.65,0.74,arena.mats.red,node)
-	var arrival := arena.inscription("SHADOW  /  2.0 s",Vector3(0,2.4,0),Color("edab89"),23,node)
-	shadows.append({"node":node,"anchor":anchor,"arrival":arrival,"warmup":2.0,"life":20.0,"path":PackedVector2Array(),"index":0,"think":0.0,"target":point})
+	var hunter := Hunter.new()
+	add_child(hunter)
+	hunter.setup(self,point,Hunter.KINDS[summon_kind])
+	shadows.append({"node":hunter,"anchor":hunter.anchor,"arrival":hunter.arrival,"warmup":hunter.warmup})
 	metrics.shadows_called += 1
 	soundscape.play_at("shadow",point,1.0,-12)
 	return true
 
 func _update_shadows(delta: float) -> void:
 	for i in range(shadows.size()-1,-1,-1):
-		var s: Dictionary = shadows[i]
-		s.life -= delta
-		if s.life <= 0:
-			s.node.queue_free()
+		var shadow := shadows[i]
+		var hunter: Hunter = shadow.node
+		if not hunter.advance(delta):
+			hunter.queue_free()
 			shadows.remove_at(i)
-			continue
-		s.warmup -= delta
-		if s.warmup > 0:
-			s.arrival.text = "SHADOW  /  %.1f s" % (ceilf(s.warmup*10.0)/10.0)
-			s.anchor.scale = Vector3.ONE if arena.reduced_motion else Vector3.ONE*(1.0+s.warmup*0.45)
-			continue
-		if s.arrival.visible:
-			s.arrival.hide()
-			s.anchor.scale = Vector3.ONE
-			arena.spray(s.node.position+Vector3.UP*0.55,Color("ad99cf"))
-		s.think -= delta
-		if s.think <= 0:
-			s.think = 0.6
-			var nearest: float = 14.0
-			for a in actors:
-				if a.eliminated or a.downed or (a == player and punishment):
-					continue
-				var distance = a.global_position.distance_to(s.node.global_position)
-				if distance < nearest and has_sight(s.node.global_position+Vector3.UP,a.target_point()):
-					nearest = distance
-					s.target = a.global_position
-			s.path = _path(s.node.global_position,s.target)
-			s.index = 0
-		var desired = _path_direction(s.node.global_position,s)
-		s.node.velocity = desired*3.15+Vector3(0,-2,0)
-		s.node.move_and_slide()
-		if desired.length() > 0.1:
-			s.node.rotation.y = atan2(-desired.x,-desired.z)
-		for a in actors:
-			if not a.eliminated and not a.downed and a.global_position.distance_to(s.node.global_position) < 1.0:
-				_hurt(a,25.0,"A shadow reached you. Break its sight and keep moving.")
+		else:
+			shadow.warmup = hunter.warmup
+
+func _hunter_alert(actor: EyesSurvivor) -> Dictionary:
+	if mode == "eye" or director.is_practice() or actor.eliminated or actor.downed or punishment:
+		return {}
+	var best := {}
+	for shadow in shadows:
+		var hunter: Hunter = shadow.node
+		var cue := hunter.caption(actor)
+		if not cue.is_empty() and cue.priority > int(best.get("priority",-1)):
+			best = cue
+	return best
 
 func _hurt(actor: EyesSurvivor, amount: float, reason: String) -> void:
 	if actor not in actors or director.phase not in ["hunt","escape"] or not actor.damage(amount):
@@ -1044,8 +1041,12 @@ func _interact_player() -> void:
 		return
 	if squad_world != null and squad_world.nearby_downed(player) != null:
 		return
+	for shadow in shadows:
+		if shadow.node.cut(player):
+			ui.toast("Filament cut.",1.8)
+			return
 	if hall != null:
-		if inspection.travelling:
+		if inspection != null and inspection.travelling:
 			hall.passage.break_boards(player)
 			return
 		hall.interact()
@@ -1673,7 +1674,7 @@ func _update_hud() -> void:
 		var trap = _aimed_trap()
 		var floor_hit := _aimed_floor()
 		eye_commands = {
-			"phase":director.phase, "cooldowns":director.cooldowns,
+			"phase":director.phase, "cooldowns":director.cooldowns, "species":Hunter.KINDS[summon_kind],
 			"trap":traps[trap].state if trap >= 0 else "none", "mark":target != null,
 			"summon":_summon_status(floor_hit.position,true) if not floor_hit.is_empty() else "floor",
 		}
@@ -1718,6 +1719,7 @@ func _update_hud() -> void:
 			objective = director.annex.hint()
 	ui.update_hud({
 		"map_width":hall.passage.width if hall != null and hall.passage != null else 11,
+		"hunter_alert":_hunter_alert(hud_actor),
 		"annex":hall != null, "stations":hall.points if hall != null else [],
 		"cover":hall.cover if hall != null else [], "plates":InspectionMatch.PLATES if inspection != null else [],
 		"hazards":traps if inspection != null else [],

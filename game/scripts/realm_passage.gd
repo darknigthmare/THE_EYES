@@ -150,6 +150,7 @@ func break_boards(actor: EyesSurvivor) -> bool:
 	targets[index] = gate.position
 	_mark()
 	var point := gate.global_position+Vector3.UP
+	game._report_noise(point,1.4)
 	game.last_noise = point
 	game.noise_memory = 7.0
 	game.soundscape.play_at("splinter",point,1.0,-7)

@@ -62,6 +62,9 @@ var command_panel: Panel
 var command_rows: Dictionary = {}
 var trap_alert_panel: Panel
 var trap_alert_label: Label
+var hunt_panel: Panel
+var hunt_prompt: Label
+var hunt_bar: ProgressBar
 var seal_heading: Label
 var seal_labels: Dictionary = {}
 var seal_status: Dictionary = {}
@@ -388,6 +391,13 @@ func _build_hud() -> void:
 	trap_alert_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	trap_alert_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	trap_alert_panel.hide()
+	hunt_panel = panel(hud,Vector2(404,790),Vector2(632,53),Color("171b1b"),Color("856256"))
+	hunt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hunt_prompt = label(hunt_panel,"",Vector2(5,3),Vector2(622,39),15,PAPER,mono_font)
+	hunt_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hunt_prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hunt_bar = _bar(hunt_panel,Vector2(17,43),Vector2(598,3),ROSE)
+	hunt_panel.hide()
 	minimap = Control.new()
 	minimap.position = Vector2(1050,127)
 	minimap.size = Vector2(344,350)
@@ -409,17 +419,18 @@ func _build_commands() -> void:
 		var x = 16 + command_rows.size()*162
 		var size_value = Vector2(142,20)
 		var cost = int(TrialDirector.POWER_SPECS[power].cost)
-		label(command_panel,"%s  /  %s" % [bindings[power],power.to_upper()],Vector2(x,10),size_value,13,PAPER,mono_font)
+		var title := label(command_panel,"%s  /  %s" % [bindings[power],power.to_upper()],Vector2(x,10),size_value,13,PAPER,mono_font)
 		var price = label(command_panel,"%d ENERGY" % cost,Vector2(x,33),size_value,11,GOLD,mono_font)
 		var target = label(command_panel,"",Vector2(x,55),size_value,12,MUTED,mono_font)
 		var status = label(command_panel,"",Vector2(x,77),size_value,12,MINT,mono_font)
 		var bar = _bar(command_panel,Vector2(x,101),Vector2(142,3),MINT)
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		command_rows[power] = {"cost":price, "target":target, "status":status, "bar":bar, "fill":bar.get_theme_stylebox("fill")}
+		command_rows[power] = {"title":title,"cost":price, "target":target, "status":status, "bar":bar, "fill":bar.get_theme_stylebox("fill")}
 	command_panel.hide()
 
 func _update_commands(aim: Dictionary, energy: float) -> void:
 	# Only display the sight-filtered preview from the controller. No actor lookup here.
+	command_rows.summon.title.text = "Q/A  "+str(aim.get("species","Hollow")).to_upper()
 	var targets = {
 		"trap":{"idle":"IN SIGHT","warning":"ARMED","active":"SPIKES UP","cooling":"COOLING"}.get(aim.trap,"AIM AT PLATE"),
 		"mark":"IN SIGHT" if aim.mark else "AIM AT SURVIVOR",
@@ -513,7 +524,7 @@ func _refresh_mode_controls() -> void:
 	if practice_enabled:
 		controls_label.text = "WASD / ZQSD  Move    E  Use    Q/A  Ability    G  Drop    R  Reverse / damp    TAB  Map    H  Guide    F1  Manual    ESC  Pause"
 	elif is_eye_mode:
-		controls_label.text = "1–4 / WHEEL  Socket    MOUSE  Aim    LMB  Trap    RMB  Mark    Q/A  Summon    TAB  Map    F1  Manual    ESC  Pause"
+		controls_label.text = "1–4 / WHEEL  Socket    MOUSE  Aim    LMB  Trap    RMB  Mark    R  Creature    Q/A  Summon    TAB  Map    F1  Manual    ESC  Pause"
 	elif squad_enabled and squad_leader_state == "eliminated":
 		controls_label.text = "SPECTATING  /  1–4 or WHEEL  Watch an ally    TAB  Map    F1  Manual    ESC  Pause"
 	elif squad_enabled and squad_leader_state == "downed":
@@ -788,8 +799,11 @@ Each member has one revival. Complete a six-second rescue before the 35-second b
 
 KEEPER IN SQUAD: Q heals the most injured eligible member, including you. Allies need clear sight within four metres; a health tie favors you. Mend restores up to 30 health and does not replace a rescue.
 
+SURVIVING A SUMMON
+Hollow pursues a sighting. Leave its ring or break sight before it lunges. Listener follows footsteps. Crouch until it passes. Hold the Reflection’s mask in your view to dispel it. Duck under the Seamstress’s filament or press E at a pin. Stay still or crouch inside the Usher’s circle.
+
 THE EYE
-Four AI survivors collect motes, solve trials and attempt escape. You remain fixed in an Eye socket.\n\n1–4 or mouse wheel: switch sockets. Mouse: look.\nLEFT CLICK: trigger the trap nearest your crosshair. It must be visible; a gold ring warns before the strike.\nRIGHT CLICK: focus a visible survivor. Keep them inside your gaze to wound them.\nQ: call a stalking shadow at a visible floor point. Its arrival is telegraphed.\n\nEnergy, cooldowns, sightlines and a preparation grace limit your powers. Change vantage to find targets; walls block both your sight and your abilities.\n\nTAB reveals the chamber map. ESC pauses. Sound, motion and sensitivity are adjustable. Field of view adjusts survivor and spectator cameras; the Eye stays fixed at 85 degrees."
+Four AI survivors collect motes, solve trials and attempt escape. You remain fixed in an Eye socket.\n\n1–4 or mouse wheel: switch sockets. Mouse: look.\nLEFT CLICK: trigger the trap nearest your crosshair. It must be visible; a gold ring warns before the strike.\nRIGHT CLICK: focus a visible survivor. Keep them inside your gaze to wound them.\nR cycles through creatures. Q calls the selected one onto a visible floor point. It arrives after two seconds.\n\nEnergy, cooldowns, sightlines and a preparation grace limit your powers. Change vantage to find targets; walls block both your sight and your abilities.\n\nTAB reveals the chamber map. ESC pauses. Sound, motion and sensitivity are adjustable. Field of view adjusts survivor and spectator cameras; the Eye stays fixed at 85 degrees."
 	for index in range(2):
 		var column = VBoxContainer.new()
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -862,6 +876,8 @@ func show_game(eye_mode: bool) -> void:
 	stamina_bar.visible = not eye_mode
 	command_panel.hide()
 	trap_alert_panel.hide()
+	if is_instance_valid(hunt_panel):
+		hunt_panel.hide()
 	if eye_mode:
 		set_squad_enabled(false)
 	_refresh_mode_controls()
@@ -986,6 +1002,11 @@ func update_hud(info: Dictionary) -> void:
 	if command_panel.visible:
 		_update_commands(info.eye_commands,info.health)
 	_update_trap_alert(info.get("trap_alert",{}))
+	var attack: Dictionary = info.get("hunter_alert",{})
+	hunt_panel.visible = not is_eye_mode and not practice_enabled and not attack.is_empty()
+	if hunt_panel.visible:
+		hunt_prompt.text = attack.text
+		hunt_bar.value = attack.amount*100.0
 	objective_label.text = info.objective
 	hint_label.text = info.hint
 	eye_label.text = "ACTIVE SOCKET  %02d  /  %s" % [info.socket+1,["NORTH","EAST","SOUTH","WEST"][info.socket]]

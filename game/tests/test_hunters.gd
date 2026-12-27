@@ -1,0 +1,198 @@
+extends "res://tests/test_inspection_hall.gd"
+## Real bodies, wall rays, hearing, anti-spam and non-audio counters.
+const Hunter = preload("res://scripts/hunter.gd")
+const HERE := Vector3(0,0,7)
+var actor: EyesSurvivor
+var hunter: Hunter
+
+
+func _run() -> void:
+	game = MAIN_SCENE.instantiate()
+	root.add_child(game)
+	await process_frame
+	game.qa_capture = "fixture"
+	game.qa_done = true
+	game.ui.settings.audio = false
+	game.start_match("survivor","Keeper","standard",1,"carnival")
+	game.set_physics_process(false)
+	actor = game.player
+	actor.set_physics_process(false)
+	game.director.step(8.0)
+	await physics_frame
+	await _timing()
+	await _sight()
+	await _sound()
+	await _reflection()
+	await _thread()
+	await _guard()
+	await _selection()
+	game.soundscape.stop_all()
+	game.queue_free()
+	await process_frame
+	await process_frame
+	print("Hunters: %d cases, %d assertions, %d failures" % [cases,assertions,failures])
+	quit(1 if failures or cases != 7 else 0)
+
+
+func _spawn(kind: String) -> void:
+	for shadow in game.shadows:
+		shadow.node.queue_free()
+	game.shadows.clear()
+	actor.health = 100.0
+	actor.respawn_shield = 0.0
+	actor.invulnerability = 0.0
+	actor.noise = 0.0
+	actor.crouching = false
+	actor.rotation.y = 0.0
+	_place(HERE+Vector3.BACK*6)
+	game.summon_kind = Hunter.KINDS.find(kind)
+	game.director.energy = 100.0
+	game.director.cooldowns.summon = 0.0
+	_check(game._summon(game.hall.to_global(HERE)),kind+" obeys summon input")
+	if game.shadows.is_empty():
+		quit(1)
+		return
+	hunter = game.shadows[0].node
+	_place(HERE+Vector3.BACK*1.35)
+	await physics_frame
+	game._update_shadows(1.91)
+	_check(hunter.warmup > 0 and hunter.arrival.visible and hunter.form.parts.visible_instance_count > 0,kind+" readable arrival")
+	game._update_shadows(0.1)
+	_check(hunter.state == "watch" and not hunter.arrival.visible and actor.health == 100,kind+" 2s grace")
+
+
+func _timing() -> void:
+	cases += 1
+	await _spawn("Hollow")
+	game._update_shadows(0.016)
+	_check(hunter.state == "windup" and hunter.signal_ring.visible,"proximity starts a telegraph")
+	game._update_hud()
+	_check(game.ui.hunt_panel.visible and "HOLLOW" in game.ui.hunt_prompt.text,"silent hazard caption")
+	game._update_shadows(0.93)
+	_check(actor.health == 100,"no early damage")
+	game._update_shadows(0.10)
+	_check(actor.health == 77 and hunter.hits == 1 and hunter.state == "strike","one hit on expiry")
+	actor.invulnerability = 0.0
+	game._update_shadows(0.13)
+	game._update_shadows(0.12)
+	game._update_shadows(1.5)
+	_check(actor.health == 77 and hunter.state == "recover","strike never repeats per frame")
+	game._update_shadows(20.0)
+	_check(game.shadows.is_empty(),"bounded lifetime")
+
+
+func _sight() -> void:
+	cases += 1
+	await _spawn("Hollow")
+	game._update_shadows(0.016)
+	var wall: Node3D = game.arena.box(HERE+Vector3(0,1.3,0.64),Vector3(4,2.6,0.18),game.arena.mats.stone,true,game.hall)
+	await physics_frame
+	_check(not hunter._clear(actor) and hunter.caption(actor).is_empty(),"opaque wall suppresses location")
+	game._update_shadows(1.1)
+	_check(actor.health == 100,"no through-wall hit after acquiring")
+	wall.queue_free()
+	await _spawn("Hollow")
+	_place(HERE+Vector3.BACK*3.1)
+	game._update_shadows(0.02)
+	_check(hunter.state == "stalk","open sight starts tracking")
+	var sample := hunter.evidence
+	wall = game.arena.box(HERE+Vector3(0,1.3,1.7),Vector3(6,2.6,0.2),game.arena.mats.stone,true,game.hall)
+	await physics_frame
+	_place(HERE+Vector3(1.4,0,4))
+	game._update_shadows(0.21)
+	_check(hunter.state == "search" and hunter.evidence == sample,"last known position stays frozen")
+	game._update_shadows(4.0)
+	_check(hunter.state == "ambush" and hunter.memory == 0.0,"memory expires in cover")
+	wall.queue_free()
+	await _spawn("Hollow")
+	game._update_shadows(0.016)
+	_place(HERE+Vector3.BACK*3.6)
+	game._update_shadows(1.1)
+	_check(actor.health == 100,"range rechecked on impact")
+
+
+func _sound() -> void:
+	cases += 1
+	await _spawn("Listener")
+	game._update_shadows(0.33)
+	_check(hunter.state == "watch","quiet contact does not disclose location")
+	actor.crouching = true
+	game._report_step(actor,0.95)
+	_check(hunter.hearing == 0,"crouching defeats hearing")
+	actor.crouching = false
+	actor.noise = 0.85
+	game._report_step(actor,actor.noise)
+	_check(hunter.state == "listen" and hunter.hearing > 0,"investigates sound")
+	game._update_shadows(0.47)
+	_check(hunter.state == "listen" and hunter.velocity.slide(Vector3.UP).is_zero_approx(),"listens before moving")
+	game._update_shadows(0.25)
+	_check(hunter.state == "windup" and "CROUCH" in hunter.caption(actor).text,"listener counter visible even when muted")
+	actor.crouching = true
+	game._update_shadows(1.1)
+	_check(actor.health == 100,"last-moment crouch breaks contact")
+
+
+func _reflection() -> void:
+	cases += 1
+	await _spawn("Reflection")
+	_check(hunter.form.echo != null and game.actors.size() == 1,"borrowed costume is not an actor")
+	game._update_shadows(0.12)
+	_check(hunter.aimed and hunter.certainty > 0,"direct gaze exposes the mask")
+	game._update_shadows(0.57)
+	_check(hunter.state == "dissolve" and actor.health == 100,"gaze interrupts attack")
+	await _spawn("Reflection")
+	actor.rotation.y = PI
+	game._update_shadows(0.12)
+	game._update_shadows(1.05)
+	_check(actor.health < 100 and actor.health > 80,"ignored mimic can strike once")
+
+
+func _thread() -> void:
+	cases += 1
+	await _spawn("Seamstress")
+	game._update_shadows(0.03)
+	_check(hunter.snare != null and not hunter.snare.armed,"thread has a harmless preview")
+	var start: Vector3 = hunter.snare.left
+	actor.global_position = start+Vector3.DOWN*0.98
+	_check(hunter.caption(actor).priority == 4,"anchor prompts interaction")
+	game._interact_player()
+	_check(hunter.state == "recover" and hunter.snare == null,"cut disarms both anchors")
+	await _spawn("Seamstress")
+	game._update_shadows(0.03)
+	actor.crouching = true
+	game._update_shadows(1.1)
+	game._update_shadows(0.3)
+	_check(hunter.state == "thread" and hunter.snare.armed and actor.health == 100,"crouch crosses an active line")
+	actor.crouching = false
+	game._update_shadows(0.02)
+	_check(hunter.hits == 1 and hunter.snare == null and actor.health < 100,"contact discharges once")
+
+
+func _guard() -> void:
+	cases += 1
+	await _spawn("Usher")
+	var at := hunter.global_position
+	game._update_shadows(0.25)
+	_check(hunter.state == "watch" and "STAND STILL" in hunter.caption(actor).text,"guard declares silence")
+	actor.noise = 0.61
+	game._update_shadows(0.24)
+	_check(hunter.state == "windup","footsteps break silence")
+	actor.noise = 0.0
+	game._update_shadows(1.2)
+	_check(actor.health == 100 and hunter.global_position.slide(Vector3.UP).is_equal_approx(at.slide(Vector3.UP)),"guard holds position and respects silence")
+
+
+func _selection() -> void:
+	cases += 1
+	game.start_match("eye","Keeper","story",1,"first")
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_R
+	event.pressed = true
+	for i in Hunter.KINDS.size():
+		var energy: float = game.director.energy
+		game._unhandled_input(event)
+		game._update_hud()
+		_check(game.summon_kind == (i+1)%Hunter.KINDS.size(),"Eye cycles to next species")
+		_check(game.director.energy == energy and game.shadows.is_empty(),"selection is free")
+		_check(Hunter.KINDS[game.summon_kind].to_upper() in game.ui.command_rows.summon.title.text,"command row names current species")
+	_check(not game.ui.hunt_panel.visible,"no survivor caption in Eye mode")
