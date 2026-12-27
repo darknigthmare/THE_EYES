@@ -37,7 +37,14 @@ func _run() -> void:
 			cam.position = hall.to_global(deck+Vector3(-1.72*side,1.58,-2.16))
 			cam.look_at(hall.to_global(deck+Vector3(side*1.6,1.5,0.42)))
 			await _capture(id+("-loft" if side < 0 else "-cellar"))
+		if id == "dollhouse":
+			cam.global_position = hall.to_global(Vector3(4.91,1.63,-9.6))
+			cam.look_at(hall.to_global(Vector3(6.18,3.0,-15.08)))
+			await _capture("cabinet")
 		if id == "carnival":
+			cam.global_position = hall.to_global(Vector3(-0.2,1.21,4.0))
+			cam.look_at(hall.to_global(Vector3(0,3.01,-7.5)))
+			await _capture("playbills")
 			game.director.annex.completed = true
 			game.director.settle_annex()
 			game.inspection.step(1.0/60)
@@ -69,6 +76,25 @@ func _run() -> void:
 			decay.wet_step(point,0.98)
 			decay._splash(0.164)
 			await _capture("splash")
+	game.start_match("survivor","Keeper","story",2,"carnival")
+	game.director.step(8.0)
+	game.ui.root.hide()
+	game.player.set_physics_process(false)
+	cam.current = true
+	var deployed := false
+	for fixture in game.hall.points:
+		if fixture.label == "SHIELD":
+			game.player.global_position = game.hall.to_global(fixture.position)
+			game._interact_player()
+			deployed = game.hall.points.any(func(point): return point.lit)
+			break
+	if not deployed:
+		push_error("No deployed sound shield")
+		failed = true
+	else:
+		cam.global_position = game.hall.to_global(Vector3(0,1.98,14.67))
+		cam.look_at(game.hall.to_global(Vector3(0,1.15,6.45)))
+		await _capture("shields")
 	game.soundscape.stop_all()
 	game.queue_free()
 	await process_frame

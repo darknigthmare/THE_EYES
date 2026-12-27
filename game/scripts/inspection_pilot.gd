@@ -62,7 +62,7 @@ func step(game, actor: EyesSurvivor, delta: float) -> void:
 					if points[i].label.contains("SHIELD"):
 						index = i
 						operate = not points[i].lit
-						actor.bot_crouch = points[i].label == "LOW SHIELD" and feet.distance_to(points[i].position) < 2.0
+						actor.bot_crouch = feet.distance_to(points[i].position) < 1.6
 						break
 		"babel":
 			# One of the three blocks (1 + 2 + 3) must stay off the press.
@@ -125,6 +125,7 @@ func step(game, actor: EyesSurvivor, delta: float) -> void:
 				_approach(hall, actor, Vector3(0, 0, points[1].position.z + 4.0), false)
 				return
 		"carousel":
+			actor.bot_crouch = feet.distance_to(Vector3(0, 0, 7)) < 1.4
 			for point in points:
 				if point.label == "OPEN" and feet.distance_to(point.position) < 1.3:
 					_approach(hall, actor, point.position, true)
@@ -172,6 +173,7 @@ func _approach(hall, actor: EyesSurvivor, position: Vector3, operate: bool) -> v
 
 func _dance(hall, actor: EyesSurvivor, feet: Vector3, centre: Vector3, cue: String) -> void:
 	if feet.distance_to(centre) > 1.8 or not cue.begins_with("[ "):
+		actor.bot_crouch = hall.passage != null and hall.passage.id == "carnival" and feet.distance_to(centre) < 0.8
 		_approach(hall, actor, centre, false)
 		return
 	match cue.get_slice(" ", 1):

@@ -63,7 +63,8 @@ func _shell() -> void:
 		span = 2.0*(passage.width+1)
 		tint = Color(Passage.Plan.TINT[game.contract])
 	var floor_span := span if passage == null else 2.0*(passage.width-Passage.Plan.EXTENSION)
-	arena.box(Vector3(0,-0.5,0),Vector3(floor_span,1,32),m.floor,true,self)
+	var finish: Material = m.floor if passage == null else passage.flooring
+	arena.box(Vector3(0,-0.5,0),Vector3(floor_span,1,32),finish,true,self)
 	arena.box(Vector3(0,7,0),Vector3(span,0.4,32),m.dark,false,self)
 	for signum: int in [-1,1]:
 		if passage == null:
@@ -129,7 +130,40 @@ func _build_layout(m: Dictionary) -> void:
 			arena.box(Vector3(0,0.02,5),Vector3(10,0.025,0.08),m.amber,false,layout)
 
 
-func _build_fixture(kind: String) -> Dictionary:
+# Glass Symphony. The open and glazed frames pass sight. A real screen
+# stops sight, bodies and attacks. Its two cheeks extend during the wave,
+# leaving a wide south-facing mouth and an exposed back.
+func _shield(root: Node3D, point: Dictionary) -> float:
+	var m := arena.mats
+	var height := 1.18 if point.panel == "low" else 2.16
+	var solid: bool = point.panel in ["full","low"]
+	var centre := Vector3(0,height*0.5,-1.12)
+	for side in [-1,1]:
+		arena.box(centre+Vector3.RIGHT*side*1.35,Vector3(0.096,height,0.18),m.brass,false,root)
+		arena.box(centre+Vector3.UP*side*(height-0.08)*0.5,Vector3(2.7,0.08,0.18),m.brass,false,root)
+	if solid:
+		arena.box(centre,Vector3(2.62,height,0.11),m.iron,true,root)
+		for edge in [-1,1]:
+			for i in 3:
+				arena.sphere(Vector3(edge*1.17,height*(0.16+0.34*i),-1.05),0.042,m.brass,root)
+			var diagonal := arena.box(centre+Vector3.BACK*0.079,Vector3(2.07,0.05,0.034),m.brass,false,root)
+			diagonal.rotation.z = edge*height*0.29
+			if point.lit:
+				var ear := Vector3(edge*1.36,height*0.5,-0.17)
+				arena.box(ear,Vector3(0.1,height,1.9),m.iron,true,root)
+				arena.box(ear+Vector3.BACK*0.95,Vector3(0.125,height,0.06),m.brass,false,root)
+	elif point.panel == "glass":
+		var pane := arena.material(Color(0.42,0.67,0.65,0.31),0.1,0.18)
+		pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		arena.box(centre,Vector3(2.62,height-0.08,0.05),pane,false,root)
+		for i in 3:
+			var glint := arena.box(centre+Vector3(0.54+i*0.09,0.39,0.029),Vector3(0.017,0.44+i*0.13,0.008),m.bone,false,root)
+			glint.rotation.z = -0.46
+	return height+0.32
+
+
+func _build_fixture(point: Dictionary) -> Dictionary:
+	var kind: String = point.kind
 	var root := Node3D.new()
 	add_child(root)
 	var m := arena.mats
@@ -142,10 +176,10 @@ func _build_fixture(kind: String) -> Dictionary:
 				arena.box(Vector3(x,2.4,0),Vector3(0.3,0.22,0.45),m.brass,false,root)
 			arena.box(Vector3(0,3.2,0),Vector3(3.34,0.36,0.38),m.iron,false,root)
 			height = 2.85
-		"mirror","shield":
-			var pane: StandardMaterial3D = m.iron
-			if kind == "mirror":
-				pane = arena.material(Color("869692"),0.085,0.88)
+		"shield":
+			height = _shield(root,point)
+		"mirror":
+			var pane := arena.material(Color("869692"),0.085,0.88)
 			arena.box(Vector3(0,1.1,-0.8),Vector3(1.8,2.2,0.23),m.brass,false,root)
 			arena.box(Vector3(0,1.1,-0.8),Vector3(1.66,2.03,0.26),pane,false,root)
 			height = 2.55
@@ -236,7 +270,11 @@ func occupies_floor(at: Vector3) -> bool:
 	for point in points:
 		if point.kind in ["gate","plate"]:
 			continue
-		var distance := 1.08 if point.kind in ["mirror","shield","block"] else 0.86
+		if point.kind == "shield":
+			var relative: Vector3 = local - point.position
+			if absf(relative.x) < 1.79 and relative.z > -1.6 and relative.z < 1.22:
+				return true
+		var distance := 1.08 if point.kind in ["mirror","block"] else 0.86
 		if point.position.distance_squared_to(local) < distance*distance:
 			return true
 	return false
@@ -248,14 +286,14 @@ func _refresh() -> void:
 	points = rules.stations()
 	var kinds: Array[String] = []
 	for point in points:
-		kinds.append(point.kind)
+		kinds.append(str(point.panel)+str(point.lit) if point.kind == "shield" else point.kind)
 	if kinds != last_kinds:
 		for fixture in fixtures:
-			fixture.root.hide()
+			remove_child(fixture.root)
 			fixture.root.queue_free()
 		fixtures.clear()
-		for kind in kinds:
-			fixtures.append(_build_fixture(kind))
+		for point in points:
+			fixtures.append(_build_fixture(point))
 		last_kinds = kinds
 	for i in range(points.size()):
 		var f := fixtures[i]

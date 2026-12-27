@@ -5,7 +5,7 @@ extends RefCounted
 const Plan = preload("res://scripts/realm_plan.gd")
 
 
-static func build(parent: Node3D, arena: EyesArena, id: String, side: int) -> void:
+static func build(parent: Node3D, arena: EyesArena, id: String, side: int, flooring: Material) -> void:
 	var m := arena.mats
 	var inside: int = Plan.WIDTH[id]
 	var outside := inside+Plan.EXTENSION
@@ -17,7 +17,7 @@ static func build(parent: Node3D, arena: EyesArena, id: String, side: int) -> vo
 	wing.name = "Loft" if side < 0 else "Cellar"
 	parent.add_child(wing)
 	arena.box(Vector3(side*(outside+0.5),1.75,0),Vector3(1,10.5,32),m.stone,true,wing)
-	arena.box(Vector3(middle,deck.y-0.18,0),Vector3(span,0.36,Plan.LANDING*2),m.floor,true,wing)
+	arena.box(Vector3(middle,deck.y-0.18,0),Vector3(span,0.36,Plan.LANDING*2),flooring,true,wing)
 	if side > 0:
 		arena.box(Vector3(middle,0.6,0),Vector3(span,0.4,Plan.LANDING*2),m.dark,true,wing)
 	var rail: Array[Transform3D] = []
@@ -26,12 +26,12 @@ static func build(parent: Node3D, arena: EyesArena, id: String, side: int) -> vo
 		var edge := Vector3(middle,0,end*Plan.RUN)
 		var upper := Vector3(middle,deck.y,end*Plan.LANDING)
 		var turn := Vector3(middle,-0.18,end*(Plan.RUN+16)*0.5)
-		arena.box(turn,Vector3(span,0.36,16-Plan.RUN),m.floor,true,wing)
+		arena.box(turn,Vector3(span,0.36,16-Plan.RUN),flooring,true,wing)
 		var slope := -atan(deck.y/(end*(Plan.LANDING-Plan.RUN)))
 		var basis := Basis(Vector3.RIGHT,slope)
 		var midpoint := (edge+upper)*0.5
 		var distance := edge.distance_to(upper)
-		var panel := arena.box(midpoint-basis.y*0.18,Vector3(span,0.36,distance),m.floor,true,wing)
+		var panel := arena.box(midpoint-basis.y*0.18,Vector3(span,0.36,distance),flooring,true,wing)
 		panel.basis = basis
 		if side > 0:
 			# Low ceilings hug the descent. A person standing anywhere on

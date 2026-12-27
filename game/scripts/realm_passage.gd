@@ -13,6 +13,7 @@ var width: int
 var gates := {}
 var shortcut := false
 var floor_name := ""
+var flooring := ShaderMaterial.new()
 var obstacles: Array[Rect2]
 var targets: Array[Vector3] = []
 var station: Node3D
@@ -33,6 +34,11 @@ func build(room, realm: String) -> void:
 	width = inside+Plan.EXTENSION
 	obstacles = Plan.walls(id)
 	var m := arena.mats
+	flooring.shader = preload("res://assets/materials/deck.gdshader")
+	flooring.set_shader_parameter("pattern",{"carnival":0,"archive":1,"dollhouse":2,"void":3}[id])
+	flooring.set_shader_parameter("patina",m.floor.albedo_texture)
+	flooring.set_shader_parameter("relief",m.floor.normal_texture)
+	flooring.set_shader_parameter("wear",m.floor.ao_texture)
 	var tint := Color(Plan.TINT[id])
 	# The structural dividing walls and the obstacles along the return paths
 	# use the same extents as the map and path planner.
@@ -44,7 +50,7 @@ func build(room, realm: String) -> void:
 		arena.box(Vector3(centre.x,(top+bottom)/2.0,centre.y),size,m.stone,true,self)
 	for direction: int in [-1,1]:
 		var lane := direction*(12.0+inside)*0.5
-		Gallery.build(self,arena,id,direction)
+		Gallery.build(self,arena,id,direction,flooring)
 		var gate := Barrier.new()
 		add_child(gate)
 		gate.build(arena,Plan.barricade(id,direction))

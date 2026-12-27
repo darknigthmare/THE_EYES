@@ -1,7 +1,7 @@
 extends "res://tests/test_inspection_hall.gd"
 ## Real bodies, wall rays, hearing, anti-spam and non-audio counters.
 const Hunter = preload("res://scripts/hunter.gd")
-const HERE := Vector3(-2,0,7)
+const HERE := Vector3(-2,0,7.75)
 var actor: EyesSurvivor
 var hunter: Hunter
 
@@ -18,6 +18,7 @@ func _run() -> void:
 	actor = game.player
 	actor.set_physics_process(false)
 	game.director.step(8.0)
+	game._set_socket(2,true)
 	await physics_frame
 	await _timing()
 	await _sight()
@@ -39,6 +40,8 @@ func _spawn(kind: String) -> void:
 	for shadow in game.shadows:
 		shadow.node.queue_free()
 	game.shadows.clear()
+	# Let previous blockers leave the physics space before the next cast.
+	await physics_frame
 	actor.health = 100.0
 	actor.respawn_shield = 0.0
 	actor.invulnerability = 0.0

@@ -35,6 +35,7 @@ func _run() -> void:
 	game.player.set_physics_process(false)
 	var ledger_before := _ledger()
 	await _test_admission()
+	await _test_glass_shelter()
 	for id: String in Rules.IDS:
 		await _test_drill(id)
 	await _test_return()
@@ -106,6 +107,44 @@ func _test_admission() -> void:
 	var prior := int(game.practice_journal.trials.threads.completions)
 	game._show_practice_catalog()
 	_check(game.hall == null and int(game.practice_journal.trials.threads.completions) == prior, "abandoning a tether never awards a completion")
+
+
+func _test_glass_shelter() -> void:
+	cases += 1
+	await _start("glass")
+	var rules: Rules = game.director.annex
+	var hall = game.hall
+	var previous := Vector3.ZERO
+	for stage in 3:
+		await physics_frame
+		var shelter := Vector3.ZERO
+		for point in hall.points:
+			var at: Vector3 = hall.to_global(point.position)
+			var solid: bool = point.label.contains("SHIELD")
+			var north := Vector3.FORWARD*2.7
+			var low := at + Vector3.UP*0.68
+			var high := at + Vector3.UP*1.55
+			_check(game.has_sight(low+north,low) != solid,point.label+" transmits the expected low sight ray")
+			_check(game.has_sight(high+north,high) == (point.label != "SHIELD"),point.label+" transmits the expected high sight ray")
+			if solid:
+				shelter = at
+				_place(point.position)
+		if stage > 0:
+			_check(game.has_sight(previous,previous+Vector3.LEFT*2.4),"old side panel removed")
+		var centre := shelter+Vector3.UP*0.73
+		_check(game.has_sight(centre,centre+Vector3.LEFT*2.4),"side entry before the wave")
+		game._interact_player()
+		await physics_frame
+		_check(not game.has_sight(centre,centre+Vector3.LEFT*2.4),"left panel deployed")
+		_check(not game.has_sight(centre,centre+Vector3.RIGHT*2.4),"right panel deployed")
+		_check(game.has_sight(centre,centre+Vector3.BACK*3.0),"retreat stays open")
+		_check(hall.occupies_floor(centre+Vector3.RIGHT*1.35),"do not spawn a hunter inside a wing")
+		previous = centre
+		rules.step(4.1,hall.to_local(shelter),true,0.0,false)
+		hall.advance(0.0)
+		_check(rules.stage == stage+1,"shelter accepts the wave")
+	_check(hall.points.size() == 1 and game.has_sight(previous,previous+Vector3.LEFT*2.4),"last shield retracts at the emitter")
+	game._show_practice_catalog()
 
 
 func _visit(index: int) -> void:

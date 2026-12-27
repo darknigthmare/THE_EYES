@@ -6,10 +6,11 @@ static var masks := {}
 static var coats := {}
 
 
-static func mask(kind: String) -> ArrayMesh:
-	if masks.has(kind):
-		return masks[kind]
-	var shape := BANK.surface_get_arrays(3*int({"Hollow":5,"Seamstress":3,"Usher":7,"Reflection":0}[kind]))
+static func mask(kind: String, detail := 0) -> ArrayMesh:
+	var key := kind+str(detail)
+	if masks.has(key):
+		return masks[key]
+	var shape := BANK.surface_get_arrays(3*int({"Hollow":5,"Seamstress":3,"Usher":7,"Reflection":0}[kind])+detail)
 	var points: PackedVector3Array = shape[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = shape[Mesh.ARRAY_COLOR]
 	var ids: PackedInt32Array = shape[Mesh.ARRAY_INDEX]
@@ -46,8 +47,8 @@ static func mask(kind: String) -> ArrayMesh:
 				tool.add_index(ids[i+j])
 	tool.generate_normals()
 	tool.generate_tangents()
-	masks[kind] = tool.commit()
-	return masks[kind]
+	masks[key] = tool.commit()
+	return masks[key]
 
 
 static func coat(kind: String) -> ArrayMesh:

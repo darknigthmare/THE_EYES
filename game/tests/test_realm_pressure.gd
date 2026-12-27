@@ -1,8 +1,9 @@
 extends "res://tests/test_inspection_routes.gd"
 ## Solo uses the Workshop input driver and the TAB grid, Squad issues Work.
-## Both sessions run with the actual Story Eye and normal clock. Pass one
-## optional role after -- to split the suite across workers.
+## Run both roles against the actual Story Eye by default. To reproduce a
+## particular run, pass -- [survivor|squad|both] [difficulty] [realm].
 var route_failures := 0
+var difficulty := "story"
 
 
 func _run() -> void:
@@ -15,13 +16,22 @@ func _run() -> void:
 	var journal: Dictionary = game.practice_journal.duplicate(true)
 	var ledger := FileAccess.get_sha256("user://last_observance.json") if FileAccess.file_exists("user://last_observance.json") else ""
 	var roles := ["survivor","squad"]
+	var rooms := ["carnival","dollhouse","void","archive"]
 	var args := OS.get_cmdline_user_args()
-	if not args.is_empty():
-		if args.size() != 1 or args[0] not in roles:
-			quit(1)
-			return
+	if args.size() > 3 or (args.size() and args[0] not in roles and args[0] != "both") \
+			or (args.size() >= 2 and args[1] not in ["story","standard","ruthless"]) \
+			or (args.size() == 3 and args[2] not in rooms):
+		_reject("expected -- [survivor|squad|both] [story|standard|ruthless] [realm]")
+		quit(1)
+		return
+	if args.size() >= 1 and args[0] != "both":
 		roles = [args[0]]
-	for id: String in ["carnival","dollhouse","void","archive"]:
+	if args.size() >= 2:
+		difficulty = args[1]
+	if args.size() == 3:
+		rooms = [args[2]]
+	print("PRESSURE ",difficulty," ",rooms," ",roles)
+	for id: String in rooms:
 		for role: String in roles:
 			await _match(role,1,id)
 	game.start_match("survivor","Keeper","story",271126,"first")
@@ -36,7 +46,7 @@ func _run() -> void:
 	game.queue_free()
 	await process_frame
 	await process_frame
-	print("Realm pressure: %d sessions, %d failures" % [roles.size()*4,route_failures])
+	print("Realm pressure: %d sessions, %d failures" % [roles.size()*rooms.size(),route_failures])
 	quit(1 if route_failures else 0)
 
 
@@ -52,7 +62,7 @@ func _live() -> bool:
 func _match(role: String, seed_value: int, id: String) -> void:
 	failure = ""
 	distance = 0.0
-	game.start_match(role,"Keeper","story",seed_value,id)
+	game.start_match(role,"Keeper",difficulty,seed_value,id)
 	if game.inspection == null or game.director.is_practice() or game.hall == null:
 		_reject("missing match for "+role)
 		return
@@ -101,10 +111,50 @@ func _match(role: String, seed_value: int, id: String) -> void:
 		_reject(role+" "+failure+" "+director.phase+" "+director.annex.trial_id+" "+director.annex.hint())
 	await process_frame
 
+
+# Advanced runs play the same rooms, using the HUD to sprint between
+# contacts, take a low profile during waits and mend as soon as possible.
+func _wait(frames: int) -> void:
+	if difficulty == "story" or game.contract != "carnival":
+		await super._wait(frames)
+		return
+	var moving := MOVEMENT.any(func(key): return Input.is_action_pressed(key))
+	var dance := rules.trial_id == "marionette" and rules.hint().begins_with("[ ")
+	var low := not moving and not dance and not Input.is_action_pressed("crouch")
+	if low:
+		Input.action_press("crouch")
+	if moving and not dance and game.player.stamina >= 12.0:
+		Input.action_press("sprint")
+	for i in frames:
+		if not _live():
+			break
+		if game.player.health <= 70.0 and game.player.ability_cooldown <= 0.0:
+			_event("ability",true)
+			_event("ability",false)
+		await super._wait(1)
+	Input.action_release("sprint")
+	if low:
+		Input.action_release("crouch")
+
+
 func _cross() -> void:
 	var room = game.hall.passage
-	var start: float = game.elapsed
+	var rush: bool = difficulty == "ruthless" and room.id == "carnival"
 	while _live() and game.inspection.travelling:
+		# Use the boisterous shortcut on the first leg. On the way back,
+		# the lower gallery offers a sheltered place to catch a breath.
+		if rush and room.crossings == 0 and room.index == 1 and not room.shortcut:
+			var boards: Vector3 = room.gates[room.side].position
+			await _walk(boards + Vector3.FORWARD*1.35)
+			await _tap()
+			if _live() and not room.shortcut:
+				failure = "Could not open the marked boards"
+				return
+		elif rush and room.crossings == 1 and room.index == 2:
+			var rest: float = game.elapsed
+			while _live() and not game.player_seen and game.player.health <= 70 and game.player.ability_cooldown > 0 and game.elapsed-rest < 35.0:
+				await _wait(1)
+		var start: float = game.elapsed
 		var goal: Vector3 = room.station.global_position
 		var point: int = room.index
 		var data := {"path":game._path(game.player.global_position,goal),"path_index":0,"target":goal}
@@ -122,4 +172,4 @@ func _cross() -> void:
 					Input.action_release(MOVEMENT[i])
 			await _wait(1)
 		_stop()
-	print("SOLO_WING ",room.id," ",room.wing," completed=",room.crossings," hp=",game.player.health)
+	print("SOLO_WING ",room.id," ",room.wing," completed=",room.crossings," hp=",game.player.health," breach=",room.shortcut)

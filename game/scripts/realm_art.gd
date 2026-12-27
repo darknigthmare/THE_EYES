@@ -14,6 +14,7 @@ var _paint := SurfaceTool.new()
 var _metal := SurfaceTool.new()
 var _lit := SurfaceTool.new()
 var _sky := SurfaceTool.new()
+var _casts: Array[Transform3D] = []
 var _wall := Transform3D.IDENTITY
 var _rng := RandomNumberGenerator.new()
 
@@ -69,6 +70,21 @@ func _assemble(parent: Node3D, arena: EyesArena, realm: String) -> void:
 		m.vertex_color_use_as_albedo = true
 		m.vertex_color_is_srgb = true
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if realm == "carnival":
+		_stage_drops(parent,arena,paint)
+	elif realm == "dollhouse":
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = preload("res://scripts/hunter_wardrobe.gd").mask("Reflection",1)
+		batch.instance_count = _casts.size()
+		for j in _casts.size():
+			batch.set_instance_transform(j,_casts[j])
+		var china: StandardMaterial3D = paint.duplicate()
+		china.roughness = 0.39
+		china.clearcoat_enabled = true
+		china.clearcoat = 0.28
+		china.clearcoat_roughness = 0.32
+		arena._place_batch(parent,"Porcelain",Vector3.ZERO,batch,china)
 	_batch(parent,_paint,paint,"Relief")
 	_batch(parent,_metal,metal,"Hardware")
 	_batch(parent,_lit,lit,"Marquetry")
@@ -221,6 +237,65 @@ func _big_top() -> void:
 			_rod(Vector3(side*1.91,6.52,z),Vector3(side*1.91,6.52,z+1.16),0.14,BRASS)
 
 
+
+# The side eyes hang above the stage. Fly two velvet legs high enough to
+# jump under. Use the actual folds for sight in both directions. The open
+# ends expose a standing performer to the north and south sockets.
+func _stage_drops(parent: Node3D, arena: EyesArena, material: StandardMaterial3D) -> void:
+	var cloth := SurfaceTool.new()
+	cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: int in [-1,1]:
+		_wall = Transform3D(Basis(Vector3.UP,-side*PI/2),Vector3(side*6.38,0,2.1))
+		_rod(Vector3(-2.78,5.48,0),Vector3(2.78,5.48,0),0.082,BRASS.darkened(0.35))
+		for x in [-2.4,0,2.4]:
+			_rod(Vector3(x,5.48,0),Vector3(x,6.52,0),0.046,INK)
+		var prev := Vector3.ZERO
+		for i in 97:
+			var u := i/96.0
+			var wave := sin(16.0*TAU*u+0.35*cos(3.0*TAU*u))
+			var hem := Vector3(5.2*u-2.6,2.78+0.2*pow(cos(3.0*PI*u),2)+0.016*wave,0.12*wave)
+			if i:
+				var upper := Vector3(hem.x,5.49,hem.z*0.48)
+				var left := Vector3(prev.x,5.49,prev.z*0.48)
+				var a := prev.lerp(left,0.033)
+				var b := hem.lerp(upper,0.033)
+				var c := prev.lerp(left,0.048)
+				var d := hem.lerp(upper,0.048)
+				_quad(cloth,prev,hem,b,a,VELVET)
+				_quad(cloth,a,b,d,c,BRASS.darkened(0.32))
+				_quad(cloth,c,d,upper,left,WINE.lerp(VELVET,0.34+0.21*wave))
+			prev = hem
+	# Two hanging playbills catch the ray to a bowed head. Standing to
+	# step or freeze exposes the operator above the brass rim again.
+	for end: int in [-1,1]:
+		var z := -7.5 if end < 0 else 10.5
+		_wall = Transform3D(Basis(Vector3.UP,0 if end < 0 else PI),Vector3(0,3.14,z))
+		_box(cloth,Vector3.ZERO,Vector3(5.1,0.44,0.072),VELVET)
+		for edge: int in [-1,1]:
+			_rod(Vector3(edge*2.15,0.22,0),Vector3(edge*2.15,3.45,0),0.024,INK)
+			_box(_metal,Vector3(0,edge*0.19,0.036),Vector3(5.1,0.021,0.014),BRASS)
+			_arc(_metal,Vector3(edge*2.12,0,0.043),0.046,0.08,BRASS,0,TAU,12)
+		var signboard := arena.inscription("L O W E R    Y O U R    H E A D",
+			_wall * Vector3(0,0,0.049),LINEN,20,parent)
+		signboard.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		signboard.basis = _wall.basis
+		signboard.outline_size = 1
+		signboard.shaded = true
+	var screen := MeshInstance3D.new()
+	screen.name = "StageDrops"
+	screen.mesh = cloth.commit()
+	screen.material_override = material
+	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	parent.add_child(screen)
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var folds := screen.mesh.create_trimesh_shape()
+	folds.backface_collision = true
+	shape.shape = folds
+	screen.add_child(body)
+	body.add_child(shape)
+
+
 func _drawers(left: float, base: float, cols: int, rows: int) -> void:
 	_box(_paint,Vector3(left+cols*0.475,base+rows*0.26,0.038),Vector3(cols*0.95,rows*0.52,0.09),INK)
 	for i in cols:
@@ -334,21 +409,65 @@ func _cabinet(side: int) -> void:
 			_arc(_metal,p+Vector3.BACK*0.19,0.0,0.071,BRASS,0,TAU,12)
 	for i in range(-5,6):
 		_arc(_paint,Vector3(i*0.151,2.51+0.012*i*i,0.321),0.0,0.163,LINEN,0,TAU,12)
-	# Turn the head around its own pivot. The sockets and painted mouth follow.
+	_effigy(Vector3(0,3.8,0.154),Vector3(10.3,9.3,2.1),side*0.21,side)
+
+
+# The cabinet and the ten hanging bodies are casts from the same mould.
+# A broken eye reflects a pin light on just one side of each cast.
+func _effigy(at: Vector3, size: Vector3, tilt: float, light: int) -> void:
 	var base := _wall
-	_wall *= Transform3D(Basis(Vector3.BACK,side*0.18),Vector3(0,3.79,0.128))
-	_dome(Vector3.ZERO,Vector3(1.03,1.155,0.212),porcelain,32)
-	for eye in [-1,1]:
-		var socket := Vector3(eye*0.415,0.04,0.219)
-		_arc(_paint,socket,0.0,0.232,Color("7d5749"),0,TAU,24)
-		_arc(_paint,socket+Vector3.BACK*0.012,0.0,0.188,INK,0,TAU,24)
-		_arc(_lit,socket+Vector3(-0.06,0.071,0.025),0.0,0.029,LINEN,0,TAU,12)
-		_arc(_paint,socket+Vector3(eye*0.11,-0.328,-0.024),0.0,0.137,Color("c08678"),0,TAU,16)
-	_dome(Vector3(0,-0.184,0.21),Vector3(0.093,0.145,0.062),porcelain)
-	_arc(_paint,Vector3(0,-0.3,0.213),0.234,0.298,VELVET,-2.3,1.46,16)
-	for i in range(-2,3):
-		_panel(_paint,Vector3(i*0.083,-0.566+i*i*0.015,0.229),0.026,0.132,INK,-i*0.19)
+	_wall *= Transform3D(Basis(Vector3.BACK,tilt),at)
+	_casts.append(_wall * Transform3D(Basis(Vector3.UP,PI).scaled_local(size),Vector3.ZERO))
+	for side: int in [-1,1]:
+		var orbit := Vector3(side*0.034,0.009,0.072)*size
+		_dome(orbit,Vector3(0.018,0.013,0.012)*size,INK,10)
+		if side == light:
+			var glint := orbit+Vector3(-0.002,0.0015,0.013)*size
+			_arc(_lit,glint,0.0,0.0016*size.x,LINEN,0,TAU,8)
+		var pin := Vector3(side*0.083,0.003,-0.009)*size
+		_arc(_metal,pin,0.0,size.x*0.007,BRASS,0,TAU,10)
 	_wall = base
+
+
+func _marionette(index: int, side: int, top: float) -> void:
+	var t := index*4.2 + side
+	var face := Vector3(index*0.784,1.77+sin(t)*0.292,0.122)
+	var glaze := Color("bdaf95").darkened(_rng.randf_range(0.05,0.32))
+	var tilt := 0.39*cos(t*2.7)+(0.73*side if index == 0 else 0.0)
+	_rod(face,Vector3(face.x+0.12,top-0.15,0.065),0.009,LINEN)
+	_effigy(face,Vector3(2.18,1.87,1.15),tilt,side if index%2 else 0)
+	# Hinges, shoulders and the collar hold the two pieces of the bodice.
+	var chest := face+Vector3(0,-0.41,-0.002)
+	var waist := chest+Vector3(0,-0.212,0)
+	_dome(chest,Vector3(0.14,0.18,0.1),glaze,12)
+	_dome(waist,Vector3(0.119,0.094,0.077),VELVET)
+	for i in range(-4,5):
+		_arc(_paint,chest+Vector3(i*0.029,0.148+0.002*i*i,0.064),0.0,0.037,LINEN,0,TAU,10)
+	for i in range(-7,7):
+		var a := Vector3(i*0.012,0.044,0.074)
+		var b := Vector3((i+1)*0.012,0.044,0.074)
+		var c := Vector3(b.x*2.21,-0.16+0.023*sin(i*7.+t),0.114 if i%2 else 0.073)
+		var d := Vector3(a.x*2.21,-0.16+0.023*sin((i-1)*7.+t),0.073 if i%2 else 0.114)
+		_quad(_paint,waist+a,waist+b,waist+c,waist+d,VELVET if (i+side)%3 else WINE.darkened(0.33))
+	for edge: int in [-1,1]:
+		var shoulder := chest+Vector3(0.161*edge,0.069,0)
+		var elbow := shoulder+Vector3(0.131*edge,-0.151+0.061*cos(t*edge),0.029)
+		var wrist := elbow+Vector3(edge*0.035,sin(t+edge)*0.202,0.05)
+		var hip := waist+Vector3(0.068*edge,-0.045,-0.019)
+		var knee := hip+Vector3(0.017*edge,-0.27,0.079)
+		var ankle := knee+Vector3(edge*0.086,-0.266,-0.034)
+		_rod(hip,knee,0.088,glaze)
+		_rod(knee,ankle,0.067,glaze)
+		_dome(ankle+Vector3(0,-0.065,0.02),Vector3(0.052,0.097,0.055),INK)
+		_rod(shoulder,elbow,0.067,glaze)
+		_rod(elbow,wrist,0.052,glaze)
+		for p in [shoulder,elbow,wrist,knee,ankle]:
+			_dome(p,Vector3(0.052,0.052,0.049),glaze.darkened(0.15),8)
+			_arc(_metal,p+Vector3.BACK*0.049,0.0,0.017,BRASS,0,TAU,8)
+		for digit in 4:
+			var tip := wrist+Vector3((digit-1.5)*0.02,-0.042,0.02)
+			_rod(tip,tip+Vector3(edge*0.013,-0.08+0.006*digit,0.014),0.014,glaze)
+		_rod(wrist,Vector3(wrist.x,top-0.15,0.107),0.006,LINEN)
 
 
 func _joinery() -> void:
@@ -463,20 +582,7 @@ func _landing(realm: String, side: int) -> void:
 		"dollhouse":
 			_panel(_paint,Vector3(0,top/2,0.018),4.16,top-0.23,Color("241819"))
 			for i in range(-2,3):
-				var face := Vector3(i*0.76,1.52+sin(i*4.2+side)*0.49,0.062)
-				var clay := enamel.darkened(_rng.randf_range(0.04,0.35))
-				_rod(face,Vector3(face.x+0.12,top-0.15,0.05),0.013,LINEN)
-				_dome(face,Vector3(0.231,0.289,0.12),clay)
-				for signum: int in [-1,1]:
-					var hole := face+Vector3(0.089*signum,0.019,0.111)
-					_arc(_paint,hole,0.0,0.054,INK,0,TAU,14)
-					if (i+side)%3 == 0:
-						_arc(_lit,hole+Vector3(0.01,0.015,0.005),0.0,0.009,LINEN,0,TAU,8)
-					var joint := face+Vector3(0.23*signum,-0.36,0)
-					_rod(joint,joint+Vector3(0.076*signum,-0.31,0),0.08,clay)
-					_rod(joint,Vector3(joint.x,top-0.15,0.06),0.007,LINEN)
-				_arc(_paint,face+Vector3(0,-0.112,0.116),0,0.039,INK,0,TAU,12)
-				_box(_paint,face+Vector3(0,-0.52,0),Vector3(0.23,0.44,0.11),Color("583933"))
+				_marionette(i,side,top)
 		"void":
 			_panel(_sky,Vector3(0,top/2,0.02),4.19,top-0.12,Color.WHITE)
 			var centre := Vector3(0,1.6,0.056)

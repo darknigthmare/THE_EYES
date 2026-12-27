@@ -198,10 +198,13 @@ func stations() -> Array[Dictionary]:
 			if stage == 3:
 				return [_station(Vector3(0, 0, -13), "EMITTER", "lever", true)]
 			for i in range(3):
-				var label := "LOW SHIELD" if stage == 1 else "SHIELD"
+				var panel := "low" if stage == 1 else "full"
 				if i != _pick():
-					label = "GLASS" if i == (_pick() + 1) % 3 else "OPEN FRAME"
-				result.append(_station(_lane(i, z), label, "shield", _active and i == _pick(), _active and i != _pick()))
+					panel = "glass" if i == (_pick() + 1) % 3 else "open"
+				var label: String = {"low":"LOW SHIELD","full":"SHIELD","glass":"GLASS","open":"OPEN FRAME"}[panel]
+				var fixture := _station(_lane(i, z), label, "shield", _active and i == _pick(), _active and i != _pick())
+				fixture.panel = panel
+				result.append(fixture)
 		"babel":
 			for i in range(3):
 				result.append(_station(_lane(i, 5), "LOAD %d" % (i + 1), "block", _supports.has(i)))

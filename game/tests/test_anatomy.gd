@@ -55,6 +55,18 @@ func _run() -> void:
 	camera.position = Vector3.FORWARD*28.0
 	distant._process(1.0/60)
 	_check(distant.rig.breath > phase,"nearby costume updates every frame")
+	camera.rotation.y = PI
+	phase = distant.rig.breath
+	for frame in 3:
+		distant._process(1.0/60)
+	_check(distant.rig.breath == phase,"off-camera poses defer three visual ticks")
+	distant._process(1.0/60)
+	_check(distant.rig.breath > phase,"off-camera shadows update on the fourth tick")
+	phase = distant.rig.breath
+	distant._process(1.0/60)
+	camera.rotation.y = 0.0
+	distant._process(1.0/60)
+	_check(distant.rig.breath > phase,"turning back catches up immediately")
 	camera.queue_free()
 	distant.queue_free()
 	for role in EyesSurvivor.ARCHETYPES:

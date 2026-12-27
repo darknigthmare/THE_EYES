@@ -82,6 +82,29 @@ func _prediction() -> void:
 	_check(tracker.position == Vector3.ZERO and tracker.subject == 0,"lost contact forgets movement")
 
 
+func _check_stage_sight(hall) -> void:
+	var standing: Vector3 = hall.to_global(Vector3(0,1.2,4.0))
+	var ducked: Vector3 = hall.to_global(Vector3(0,0.65,7.0))
+	var bow: Vector3 = hall.to_global(Vector3(0,0.65,4.0))
+	for i in 4:
+		var eye: Vector3 = game.socket_points[i]
+		var open := i % 2 == 0
+		_check(not game.has_sight(eye,bow),"bow below both playbills in the middle of the stage")
+		var from_socket := eye+eye.direction_to(standing)*2.65
+		_check(game.has_sight(from_socket,standing) == open,"projected view sees an actor stand")
+		_check(not game.has_sight(from_socket,bow),"projected view loses an actor who bows")
+		_check(game.has_sight(eye,standing) == open,"real cloth occludes the stage only from the sides")
+		_check(game.has_sight(standing,eye) == open,"reverse ray sees the same silhouette")
+		_check(game.has_sight(eye,ducked) == open,"the carousel has two exposed approaches")
+		_check(game.has_sight(eye,hall.to_global(Vector3(0,1.2,-9.0))),"the northern aisle is exposed")
+	_check(game.has_sight(hall.to_global(Vector3(-8,2.65,3)),hall.to_global(Vector3(8,2.65,3))),"jumping players clear both drops")
+	var cue: Vector3 = hall.to_global(Vector3(-3.45,0,7.75))
+	_check(game._summon_status(cue,false) == "blocked","the northern playbill hides a summon site")
+	game._set_socket(2,true)
+	_check(game._summon_status(cue,false) == "ready","the southern socket sees under the sign")
+	game._set_socket(0,true)
+
+
 func _check_room(id: String) -> void:
 	cases += 1
 	game.start_match("survivor","Keeper","standard",1,id)
@@ -90,10 +113,23 @@ func _check_room(id: String) -> void:
 	var hall = game.hall
 	var route = hall.passage
 	var director: TrialDirector = game.director
+	var sample := {"carnival":0,"archive":1,"dollhouse":2,"void":3}
+	_check(route.flooring.get_shader_parameter("pattern") == sample[id],id+" floor pattern")
+	var panels := 0
+	for panel in hall.find_children("*","MeshInstance3D",true,false):
+		if panel.material_override == route.flooring:
+			panels += 1
+	_check(panels == 11,id+" shares one aligned finish across the main floor and both galleries")
 	_check(game.ui.contract_ids.has(id) and route.id == id,id+" is available from the menu")
 	_check(game.ui.observance_label.text == str(Plan.NAMES[id]).to_upper(),"room title")
 	_check(game.navigation.region.size.x == 2*route.width-1,id+" navigation spans both wings")
 	_check(game.navigation.region.size.y == 31,id+" complete north-south area")
+	if id == "carnival":
+		_check_stage_sight(hall)
+	if id == "dollhouse":
+		var casts := route.get_node("Porcelain") as MultiMeshInstance3D
+		_check(casts != null and casts.multimesh.instance_count == 14,"four cabinets and ten hanging casts share one batch")
+		_check(casts.multimesh.mesh.get_surface_count() == 1,"one porcelain surface")
 	var pos: Vector3 = game.player.global_position
 	for side in [-1,1]:
 		for z in [-Plan.APERTURE,Plan.APERTURE]:

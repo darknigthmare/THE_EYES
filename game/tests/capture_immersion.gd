@@ -39,6 +39,9 @@ func _run() -> void:
 	game.player.global_position = point+Vector3.BACK*6.0
 	game.player.rotation.y = 0.0
 	game.player.respawn_shield = 0.0
+	# The northern playbill hides this patch of floor. The opposite socket
+	# can see under the sign from up close.
+	game._set_socket(2,true)
 	game.summon_kind = 0
 	if not game._summon(point):
 		push_error("The Eye could not summon in the centre of Carnival")

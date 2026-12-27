@@ -100,15 +100,20 @@ func _visual_body() -> void:
 func _process(delta: float) -> void:
 	if rig == null or not body_mesh.visible or eliminated:
 		return
-	# Beyond the name tag's range, animate distant bones at 30 Hz. Movement,
-	# sight and collision still run at the full physics rate.
+	# Keep shadows moving at 15 Hz behind the camera. In front, animate
+	# distant bones at 30 Hz and nearby poses at full frame rate. The grace
+	# distance keeps a whole body clear of the near plane before throttling.
 	pose_elapsed += delta
 	var view := get_viewport().get_camera_3d()
 	if view != null:
-		var distance_squared := view.global_position.distance_squared_to(global_position)
+		var offset := global_position - view.global_position
+		var distance_squared := offset.length_squared()
 		rig.choose_detail(distance_squared*detail_bias,view.fov)
-		if not motion_reduced and pose_elapsed < 1.0/30.0 and distance_squared > tag.visibility_range_end**2:
-			return
+		if not motion_reduced:
+			var behind := view.global_basis.z.dot(offset) > 2.0
+			var interval := 1.0/30.0 if distance_squared > tag.visibility_range_end**2 else 0.0
+			if pose_elapsed < (1.0/15.0 if behind else interval):
+				return
 	tag.position.y = rig.pose(self,pose_elapsed)
 	pose_elapsed = 0.0
 
