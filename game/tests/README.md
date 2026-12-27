@@ -78,6 +78,27 @@ or hardware frame-rate measurements.
 
 ## Native presentation
 
+Run the separate observatory checks after the resource import. Use a disposable
+user-data directory for scene-based tests. The last three commands need a display.
+
+```bash
+godot --headless --path game --audio-driver Dummy --fixed-fps 60 --script res://tests/test_presentation.gd
+godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --script res://tests/test_presentation.gd
+godot --path game --rendering-method forward_plus --audio-driver Dummy --fixed-fps 60 --script res://tests/test_presentation.gd
+godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 1180x737 --script res://tests/capture_observatory.gd -- "$PWD/observatory-captures"
+```
+
+`test_presentation.gd` covers the physical floor, materials, lighting, command
+previews, visibility, warning states, motion settings, exit route, audio pools
+and rematches. The dummy rendering server discards MultiMesh buffers. A native
+run must also read back all 220 transforms. Check the renderer banner to confirm
+which material path was exercised. A zero exit code alone is insufficient if
+Godot reports a script, shader or resource error.
+
+`capture_observatory.gd` stages seven cameras and game states with seed 271126.
+The [observatory review](../../docs/qa/observatory/README.md) records the scope
+of these comparisons. The physics controller is suspended for the captures.
+
 `capture_workshop.gd` stages eight v0.5 views: menu, catalogue, practice HUD with
 the guide open and folded, manual, completion, catalogue save error and result
 save error. The folded-guide view checks that all four Strings tags are exposed;

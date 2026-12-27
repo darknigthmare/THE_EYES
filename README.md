@@ -158,6 +158,18 @@ The Eye uses mouse aim, **1–4 / wheel** to change sockets, **left click** for 
 visible trap, **right click** to mark, and **Q / AZERTY A** to summon. Geometry,
 energy, cooldowns, and warnings constrain its actions.
 
+### Read the chamber
+
+The Eye's four command indicators show cost, cooldown and aim. The map only
+marks survivors in sight. A transfer briefly closes the Eye. Survivors see a
+countdown while standing inside an armed floor trap. The ring changes from
+amber to red when the spikes rise. **Tab** shows a walkable route to the north
+door once all three seals break.
+
+**Reduce camera motion & vignette** keeps the warning ring static, suppresses
+particle sprays and skips the eyelid transition. Timers and hazard captions
+remain visible with sound off.
+
 ## Run from source
 
 Use standard **Godot 4.7.2**; .NET is unnecessary. Import `game/project.godot`,
@@ -170,6 +182,11 @@ godot --path game
 
 No API key, account, server, external asset pack, or plugin is required.
 Procedural geometry, original synthesized sounds, and licensed fonts are included.
+
+OpenGL Compatibility remains the default. To try the Eye's subsurface scattering
+on a device that supports Forward+, run `godot --path game --rendering-method forward_plus`.
+See the [observatory rendering and sound notes](docs/qa/observatory/README.md)
+for the renderer differences and the visual checks.
 
 ## Implemented and planned
 
