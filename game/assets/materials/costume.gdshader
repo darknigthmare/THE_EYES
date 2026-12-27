@@ -38,7 +38,19 @@ vec3 complexion(vec2 uv, vec3 tint, float depth, float identity, float pixel) {
 	float patch_y = (y+12.+8.*sin(identity))/17.;
 	float side = step(0.,p.x*cos(3.2*identity));
 	float bruise = exp(-cheek*cheek-patch_y*patch_y)*side*front;
-	tint *= 1.-bruise*vec3(.11,.235,.153);
+	// Dull, bloodless skin near the temples. Soot follows the cheekbone
+	// and creeps into the hairline, it is not painted onto the teeth.
+	float lid = exp(-.0052*(x-30.)*(x-30.)-.0105*(y-2.)*(y-2.))*front;
+	tint *= 1.-lid*vec3(.18,.22,.13);
+	tint *= 1.-bruise*vec3(.19,.235,.16);
+	float streak = x-41.-4.*sin(identity+y*.065);
+	float grime = exp(-.013*streak*streak-.0018*(y+28.)*(y+28.))*front*side;
+	float inner = texture(wear,uv*vec2(4.5,2.1)+identity*.15).r;
+	grime *= smoothstep(.23,.77,inner*.78+pore*.22);
+	tint *= 1.-vec3(.24,.205,.19)*grime;
+	float cheek_fold = x-15.+.53*(y+26.);
+	tint *= 1.-front*exp(-.099*cheek_fold*cheek_fold-.002*(y+43.)*(y+43.))*(.084+age*.061);
+	tint = mix(tint,vec3(dot(tint,vec3(.24,.57,.19))),.105);
 	float wrinkle = (1.-smoothstep(.0,.56,abs(sin(y*.94+.08*x+.7*cos(.14*x)))));
 	float folds = smoothstep(31.,44.,y)*(1.-smoothstep(51.,60.,y));
 	tint *= 1.-folds*wrinkle*front*(.035+age*.092)*edge;
@@ -53,9 +65,12 @@ vec3 cornea(vec2 p, vec3 iris, float pixel) {
 	vec3 pigment = iris*(1.-.33*r+fibre*(1.-smoothstep(.03,.16,pixel)));
 	pigment *= 1.-smoothstep(.79,1.,r)*.64;
 	pigment = mix(vec3(.026,.019,.018),pigment,smoothstep(.48,.54,r));
-	vec3 white = vec3(.75,.718,.67) * (1.-.19*smoothstep(1.,2.,r));
+	float vessel = sin(p.y*18.+.8*sin(p.x*3.)+p.x*8.);
+	vec3 white = vec3(.59,.545,.49) * (1.-.35*smoothstep(1.,2.,r));
+	white *= 1.-vec3(.01,.22,.22)*smoothstep(1.,1.95,r)*smoothstep(.88,.996,vessel);
 	vec3 eye = mix(pigment,white,smoothstep(.94,1.04,r));
-	eye *= 1.-.30*smoothstep(.25,1.3,p.y);
+	eye *= 1.-.41*smoothstep(.04,1.03,p.y);
+	eye *= .58+.42*(1.-smoothstep(.88,1.8,abs(p.x)));
 	return eye;
 }
 
@@ -78,8 +93,8 @@ void fragment() {
 			dye = complexion(UV,dye,UV2.x,UV2.y,pixel*200.);
 			float tear = exp(-.14*length(vec2(abs(UV.x*200.)-30.,UV.y*200.-6.)));
 			rough = .54-.18*tear+.045*(stain.r-.5);
-			float oil = (1.-smoothstep(.02,.102,abs(UV.x)))*smoothstep(.04,.095,-UV2.x);
-			rough -= .137*oil;
+			float oil = (1.-smoothstep(.02,.095,abs(UV.x)))*smoothstep(.04,.095,-UV2.x);
+			rough -= .089*oil;
 			grain = .19;
 		} else if (COLOR.a < .42) {
 			dye = cornea(UV,dye,pixel);
@@ -87,13 +102,17 @@ void fragment() {
 			rough = .14;
 			// A soft box-shaped reflection moves with the corneal normal.
 			vec3 reflected = reflect(-VIEW,NORMAL);
-			float glint = smoothstep(.989,.999,dot(reflected,normalize(vec3(.32,.54,.88))));
+			float glint = smoothstep(.978,.999,dot(reflected,normalize(vec3(.32,.54,.88))));
+			vec2 wet = (UV-vec2(-.37,.32))*vec2(.83,1.27);
+			glint += 1.-smoothstep(.055,.185,length(wet));
+			glint += .39*(1.-smoothstep(.018,.083,length(UV-vec2(-.165,.345))));
 			EMISSION = vec3(.84,.9,1.)*glint*.56;
 		} else {
 			float phase = UV.x*82.+1.3*sin(9.*UV.y+UV.x*3.);
-			float strands = .14*sin(phase)+.112*sin(phase*2.61)+.084*cos(phase*1.21);
+			float strands = .105*sin(phase)+.079*sin(phase*2.61)+.071*cos(phase*1.21);
 			dye *= 1.+strands*(1.-smoothstep(.03,.26,pixel))+.105*cos(UV.x*11.);
-			rough = .57-.082*cos(phase*.4);
+			rough = .5-.056*cos(phase*.4);
+			dye *= .88-.19*smoothstep(.63,1.,UV.y);
 			spec = .175;
 		}
 	} else {
@@ -103,6 +122,10 @@ void fragment() {
 		float resolve = 1.-smoothstep(.8,3.,pixel*640.);
 		dye *= 1.+.12*cloth*weave*resolve;
 		rough += (stain.r-.6)*.07;
+		float grime = texture(wear,UV*vec2(4.5,1.8)+vec2(.1,.3)).g;
+		float seam = sin(414.*UV.x+2.7*sin(31.*UV.y));
+		dye *= 1.-cloth*(.19*smoothstep(.36,.74,grime)+.065*seam*resolve);
+		spec -= .08*cloth;
 	}
 	if (!OUTPUT_IS_SRGB) {
 		dye = mix(dye/12.92,pow(max(vec3(.0),(dye+.055)/1.055),vec3(2.4)),step(vec3(.04045),dye));

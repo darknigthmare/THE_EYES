@@ -5,7 +5,7 @@ extends Node3D
 const CostumeMesh = preload("res://scripts/costume_mesh.gd")
 const LEG := 0.422
 # Primary and alternate roster from the survivor chapter.
-const PALETTE := {"Veil":"39494f","Tinker":"836039","Runner":"405847","Keeper":"344960"}
+const PALETTE := {"Veil":"343d40","Tinker":"6c523b","Runner":"424c40","Keeper":"3a434c"}
 const ALTERNATE := {"Veil":"2d3132","Tinker":"514438","Runner":"434849","Keeper":"603038"}
 
 # Only neutral geometry is shared. Each actor has its own joints and pose.
@@ -144,18 +144,28 @@ func build(role: String, color: Color, alternate: bool) -> void:
 	_sew(spine,[[0.048,0.169,0.115],[0.104,0.16,0.113],[0.12,0.155,0.112],
 			[0.14,0.16,0.12],[0.16,0.159,0.108],[0.187,0.167,0.121],[0.201,0.163,0.117],
 			[0.23,0.165,0.123],[0.34,0.186,0.141],[0.4,0.191,0.134],[0.47,0.204,0.114],
-			[0.505,0.18,0.101],[0.54,0.09,0.084]],cloth,0.042)
-	_welt(spine,Vector3(0,0.105,-0.117),Vector3(0,0.338,-0.144),0.022,edging)
-	_welt(spine,Vector3(0,0.338,-0.144),Vector3(0,0.472,-0.119),0.022,edging)
+			[0.487,0.181,0.106],[0.494,0.134,0.097],[0.518,0.092,0.081]],cloth,0.042)
+	_welt(spine,Vector3(0,0.105,-0.117),Vector3(0,0.338,-0.147),0.023,edging)
+	_welt(spine,Vector3(0,0.338,-0.147),Vector3(0,0.472,-0.122),0.023,edging)
 	_sew(spine,[[0.047,0.174,0.122],[0.106,0.165,0.12]],hide,0.0)
 	_strip(spine,Vector3(0,0.078,-0.123),Vector3(0.077,0.05,0.012),brass)
 	_strip(spine,Vector3(0,0.078,-0.13),Vector3(0.047,0.028,0.004),dark)
 	for i in 4:
 		_oval(spine,Vector3(0,0.19+i*0.075,-[0.127,0.139,0.15,0.136][i]),Vector3(0.01,0.01,0.006),brass)
 	var collar := EyesArena.material(Color("782b23"),0.84) if alternate and role == "Veil" else dark
-	_sew(spine,[[0.467,0.113,0.103],[0.483,0.134,0.127],[0.501,0.131,0.123],
-			[0.513,0.113,0.111],[0.53,0.103,0.105],[0.545,0.094,0.099],
-			[0.559,0.082,0.087],[0.564,0.055,0.057],[0.5575,0.037,0.036]],collar,0.027)
+	# A folded storm collar turns over the sloping shoulder. The inner edge
+	# meets the neck, while the outer seam clears the jacket and straps.
+	if role != "Veil" or alternate:
+		_sew(spine,[[0.466,0.103,0.102],[0.465,0.135,0.133],
+				[0.47,0.148,0.14],[0.482,0.146,0.138],[0.497,0.141,0.131],
+				[0.507,0.128,0.123],[0.512,0.125,0.12],[0.518,0.131,0.122],
+				[0.528,0.121,0.116],[0.536,0.106,0.11],[0.545,0.11,0.106],
+				[0.553,0.102,0.098],[0.561,0.079,0.084],[0.566,0.052,0.054],
+				[0.552,0.039,0.033]],collar,0.019)
+		_sew(spine,[[0.476,0.15,0.143],[0.48,0.149,0.142]],edging,0.019)
+		for side in [-1,1]:
+			_welt(spine,Vector3(0.007*side,0.478,-0.142),Vector3(0.012*side,0.53,-0.118),0.005,hide)
+		_oval(spine,Vector3(0,0.485,-0.138),Vector3(0.006,0.006,0.004),brass)
 	_portrait()
 	for side in [-1,1]:
 		_limb(side,role)
@@ -220,7 +230,7 @@ func _kit(role: String) -> void:
 		_strip(pack,Vector3(0.008,-0.05,0.144),Vector3(0.005,0.031,0.004),dark,Vector3(0,0,-0.68))
 	elif role == "Veil":
 		_sew(spine,[[0.379,0.237,0.155],[0.393,0.235,0.152],[0.454,0.229,0.143],
-				[0.492,0.212,0.131],[0.531,0.16,0.117],[0.559,0.112,0.094]],cloth,0.065)
+				[0.492,0.212,0.131],[0.531,0.16,0.117],[0.559,0.112,0.094],[0.566,0.091,0.086],[0.559,0.049,0.05]],cloth,0.05)
 		_sew(spine,[[0.38,0.239,0.158],[0.394,0.24,0.156]],trim,0.057)
 		_oval(spine,Vector3(0,0.439,-0.151),Vector3(0.032,0.03,0.011),brass)
 		_strip(hips,Vector3(0.123,-0.005,-0.127),Vector3(0.129,0.15,0.069),hide)
@@ -262,24 +272,31 @@ func _harness(side: int, role: String) -> void:
 			[-length*0.23,width*0.94,0.011,0.05],[0,width*0.92,0.011]],
 			cloth if role == "Veil" else trim,0.035,hem)
 	if role != "Veil":
-		var route := [Vector3(0.065*side,0.104,-0.116),Vector3(0.099*side,0.312,-0.126),
-				Vector3(0.136*side,0.465,-0.095),Vector3(0.128*side,0.513,-0.041),
-				Vector3(0.128*side,0.513,0.043),Vector3(0.123*side,0.462,0.101),
+		var route := [Vector3(0.065*side,0.104,-0.127),Vector3(0.077*side,0.176,-0.129),
+				Vector3(0.096*side,0.299,-0.14),Vector3(0.112*side,0.37,-0.129),
+				Vector3(0.135*side,0.456,-0.11),Vector3(0.142*side,0.493,-0.093),
+				Vector3(0.142*side,0.51,-0.061),Vector3(0.14*side,0.526,-0.014),
+				Vector3(0.137*side,0.514,0.055),Vector3(0.123*side,0.462,0.113),
 				Vector3(0,0.335,0.148+side*0.005),Vector3(-0.109*side,0.216,0.103),Vector3(-0.102*side,0.104,0.098)]
 		for builder in builders:
 			builder.strap(spine,route,hide)
 		var angle := Vector3(0.19,0,-side*0.235)
-		_strip(spine,Vector3(0.118*side,0.389,-0.116),Vector3(0.051,0.038,0.011),brass,angle)
-		_strip(spine,Vector3(0.118*side,0.389,-0.122),Vector3(0.036,0.022,0.008),edging,angle)
-		_strip(spine,Vector3(0.075*side,0.12,-0.121),Vector3(0.056,0.031,0.012),edging,angle)
+		_strip(spine,Vector3(0.118*side,0.389,-0.129),Vector3(0.051,0.038,0.011),brass,angle)
+		_strip(spine,Vector3(0.118*side,0.389,-0.135),Vector3(0.036,0.022,0.008),edging,angle)
+		_strip(spine,Vector3(0.075*side,0.12,-0.132),Vector3(0.056,0.031,0.012),edging,angle)
 
 func _limb(side: int, role: String) -> void:
-	var arm := _joint(spine,Vector3(side*0.209,0.441,0))
+	var arm := _joint(spine,Vector3(side*0.2,0.439,0))
 	arms.append(arm)
 	_sew(arm,[[-0.318,0.05,0.05],[-0.265,0.058,0.06],[-0.24,0.069,0.071],
 			[-0.221,0.062,0.065],[-0.204,0.067,0.069],[-0.184,0.061,0.062],
 			[-0.09,0.071,0.075],[-0.061,0.068,0.071],[-0.02,0.08,0.083],
-			[0.032,0.067,0.071],[0.062,0.044,0.044],[0.073,0.0002,0.0002]],cloth)
+			[0.019,0.079,0.078],[0.039,0.073,0.069],[0.058,0.056,0.054],
+			[0.069,0.036,0.035],[0.073,0.017,0.017],[0.074,0.0002,0.0002]],cloth)
+	# A stitched epaulette covers the sleeve head, including the cap seam.
+	_strip(spine,Vector3(side*0.186,0.512,0),Vector3(0.107,0.012,0.056),edging,Vector3(0,0,-0.31*side))
+	_strip(spine,Vector3(side*0.186,0.517,0),Vector3(0.102,0.008,0.053),cloth,Vector3(0,0,-0.31*side))
+	_oval(spine,Vector3(side*0.15,0.534,0),Vector3(0.011,0.005,0.011),brass)
 	if role != "Runner" or side < 0:
 		_sew(arm,[[-0.171,0.074,0.076],[-0.121,0.075,0.078]],bone if role == "Runner" else trim)
 	var elbow := _joint(arm,Vector3(0,-0.286,0))

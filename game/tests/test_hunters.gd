@@ -25,13 +25,14 @@ func _run() -> void:
 	await _reflection()
 	await _thread()
 	await _guard()
+	_shapes()
 	await _selection()
 	game.soundscape.stop_all()
 	game.queue_free()
 	await process_frame
 	await process_frame
 	print("Hunters: %d cases, %d assertions, %d failures" % [cases,assertions,failures])
-	quit(1 if failures or cases != 7 else 0)
+	quit(1 if failures or cases != 8 else 0)
 
 
 func _spawn(kind: String) -> void:
@@ -178,9 +179,10 @@ func _guard() -> void:
 	var at := hunter.global_position
 	game._update_shadows(0.25)
 	_check(hunter.state == "watch" and "STAND STILL" in hunter.caption(actor).text,"guard declares silence")
+	_check(hunter.signal_ring.visible and hunter.signal_ring.material_override == game.arena.mats.bone,"visible quiet boundary before provoking guard")
 	actor.noise = 0.61
 	game._update_shadows(0.24)
-	_check(hunter.state == "windup","footsteps break silence")
+	_check(hunter.state == "windup" and hunter.signal_ring.material_override == game.arena.mats.amber,"footsteps break silence")
 	actor.noise = 0.0
 	game._update_shadows(1.2)
 	_check(actor.health == 100 and hunter.global_position.slide(Vector3.UP).is_equal_approx(at.slide(Vector3.UP)),"guard holds position and respects silence")
@@ -200,3 +202,48 @@ func _selection() -> void:
 		_check(game.director.energy == energy and game.shadows.is_empty(),"selection is free")
 		_check(Hunter.KINDS[game.summon_kind].to_upper() in game.ui.command_rows.summon.title.text,"command row names current species")
 	_check(not game.ui.hunt_panel.visible,"no survivor caption in Eye mode")
+	var bot: EyesSurvivor = game.bots[0].actor
+	bot.set_physics_process(false)
+	bot.global_position = Vector3(0,0.06,5)
+	var guard := Hunter.new()
+	game.add_child(guard)
+	guard.setup(game,Vector3(0,0,3),"Usher")
+	guard.locked = bot
+	guard._enter("windup",1.02)
+	guard.left = 0.87
+	bot.rotation.y = 0
+	guard._warn_bot()
+	_check(bot.hush_left == 0,"bots cannot anticipate telegraphs")
+	guard.left = 0.54
+	bot.rotation.y = PI
+	guard._warn_bot()
+	_check(bot.hush_left == 0,"bots cannot read cues behind their backs")
+	bot.rotation.y = 0
+	guard._warn_bot()
+	_check(bot.hush_left > guard.left,"forward tell leaves time to duck")
+	guard.queue_free()
+
+func _shapes() -> void:
+	cases += 1
+	for kind in Hunter.KINDS:
+		var form := Hunter.Form.new()
+		game.add_child(form)
+		form.build(game.arena,kind)
+		var dressed: bool = kind in ["Hollow","Seamstress","Usher"]
+		_check((form.suit != null) == dressed,kind+" uses the correct pose rig")
+		if dressed:
+			_check(form.suit.garment.skin.get_bind_count() == 9 and form.suit.garment.mesh.get_surface_count() == 1,kind+" continuous garment")
+		for state in ["stalk","windup","strike"]:
+			var valid := true
+			for i in 12:
+				form.pose(1./30.,2.6 if state == "stalk" else 0.,state,i/11.,false)
+				valid = valid and form.used <= form.parts.instance_count
+				if dressed:
+					for bone in 9:
+						var transform := form.suit.get_bone_pose(bone)
+						valid = valid and transform.is_finite() and transform.basis.determinant() > 0.04
+					for shoulder in [0,4]:
+						valid = valid and is_equal_approx(form.suit.get_bone_pose_scale(shoulder).y,0.48)
+						valid = valid and is_equal_approx(form.suit.get_bone_pose_scale(shoulder+1).y,0.43)
+			_check(valid,kind+" keeps bounded instances and limb lengths during "+state)
+		form.queue_free()

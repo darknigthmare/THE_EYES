@@ -93,3 +93,44 @@ static func coat(kind: String) -> ArrayMesh:
 	tool.generate_tangents()
 	coats[kind] = tool.commit()
 	return coats[kind]
+
+
+# A single folded acoustic membrane. Both sides share the mesh but rotate
+# independently as the Listener rises from a crouch.
+static var pinna: ArrayMesh
+
+
+static func ear() -> ArrayMesh:
+	if pinna != null:
+		return pinna
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SECTORS := 57
+	const RINGS := 19
+	for i in RINGS:
+		var t := i/float(RINGS-1)
+		var r := 0.002+0.998*t
+		for j in SECTORS:
+			var u := j/float(SECTORS-1)
+			var a := u*TAU
+			var ridge := pow(maxf(0.0,cos(a*13.0+1.4*t+cos(5*a))),8.0)
+			var edge := 1.0+0.049*sin(a*7)+0.029*sin(a*19)
+			var flare := r*edge
+			var tip := maxf(0.0,sin(a))
+			var x := 0.164*flare*cos(a)*(1.0+0.28*tip)
+			var y := 0.158+0.231*flare*sin(a)+0.067*pow(tip,6)*r
+			var lip := exp(-pow((r-0.893)*16.0,2))
+			var z := 0.057-0.114*r-0.021*lip-0.019*ridge*r-0.016*tip
+			var shade := Color("180f0f").lerp(Color("8e5e50"),smoothstep(0.05,0.84,r))
+			shade = shade.lerp(Color("b29778"),ridge*0.56+0.40*lip)
+			tool.set_color(shade.darkened(0.49*smoothstep(0.94,1.0,r)))
+			tool.set_uv(Vector2(x*2.,y*2.))
+			tool.add_vertex(Vector3(x,y,z))
+			if i and j:
+				var k := i*SECTORS+j
+				for idx in [k-SECTORS-1,k-1,k,k-SECTORS-1,k,k-SECTORS]:
+					tool.add_index(idx)
+	tool.generate_normals()
+	tool.generate_tangents()
+	pinna = tool.commit()
+	return pinna

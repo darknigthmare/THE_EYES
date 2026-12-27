@@ -66,6 +66,14 @@ func _run() -> void:
 	print("Anatomy: %d assertions, %d failures" % [assertions,failures])
 	quit(1 if failures else 0)
 
+func _valid_normals(garments: Array[ArrayMesh]) -> bool:
+	for mesh in garments:
+		for normal: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]:
+			if not normal.is_finite() or normal.length_squared() < 0.91:
+				return false
+	return true
+
+
 func _test_costume(role: String) -> void:
 	var actor := EyesSurvivor.new()
 	root.add_child(actor)
@@ -93,6 +101,7 @@ func _test_costume(role: String) -> void:
 	_check(duplicate.mesh == suit.mesh and duplicate.skin != suit.skin,role+" shares neutral geometry but owns the pose")
 	second.set_character_name("Alternate")
 	_check(second.rig.meshes[0] != suit.mesh and second.rig.meshes[2].get_surface_count() == 1,role+" alternate identity has its own costume and LODs")
+	_check(_valid_normals(rig.meshes) and _valid_normals(second.rig.meshes),role+" finite normals across folds and faces")
 	_check(rig.identity != second.rig.identity and rig.eyelids[0] != second.rig.eyelids[0],role+" two independent facial rigs")
 	_check(rig.skull.global_position.y > 1.5,role+" standing")
 	actor.velocity = Vector3.FORWARD*5.0

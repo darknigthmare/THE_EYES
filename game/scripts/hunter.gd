@@ -65,6 +65,9 @@ func _enter(next: String, seconds: float = 0.0) -> void:
 	state = next
 	duration = seconds
 	left = seconds
+	if kind == "Usher" and next in ["watch","ambush"]:
+		signal_ring.material_override = game.arena.mats.bone
+		signal_ring.show()
 	if next in ["recover","dissolve"]:
 		locked = null
 		observed = 0
@@ -112,9 +115,10 @@ func hear(point: Vector3, loudness: float) -> void:
 
 
 func _watching(actor: EyesSurvivor) -> bool:
-	var to_mask := global_position+Vector3.UP*1.60-actor.target_point()
+	var origin := actor.target_point() if actor.is_bot else actor.camera.global_position
+	var to_mask := form.mask.global_position-origin
 	var forward := -actor.global_basis.z if actor.is_bot else -actor.camera.global_basis.z
-	return to_mask.length() < 7.7 and forward.dot(to_mask.normalized()) > 0.86 and _clear(actor)
+	return to_mask.length() < 7.7 and forward.dot(to_mask.normalized()) > 0.86 and game.has_sight(origin,form.mask.global_position)
 
 
 func _exposed(delta: float) -> bool:
@@ -213,6 +217,18 @@ func _prepare(actor: EyesSurvivor) -> void:
 	_face(actor.global_position,1.0)
 	var sound := "rattle" if kind in ["Listener","Seamstress"] else "inhale"
 	game.soundscape.play_at(sound,global_position,0.92 if kind == "Usher" else 1.0,-8)
+
+
+func _warn_bot() -> void:
+	# A visible tell buys the same crouch response as the HUD. A flanking
+	# summon, blind corner or committed jump can still catch an AI survivor.
+	if kind not in ["Listener","Usher"] or duration-left < 0.36 or not _valid(locked):
+		return
+	if not locked.is_bot or locked.bot_jump or locked.hush_left > 0.0:
+		return
+	var toward := (global_position-locked.global_position).slide(Vector3.UP).normalized()
+	if (-locked.global_basis.z).dot(toward) > 0.42 and _clear(locked):
+		locked.hush_left = left+0.18
 
 
 func _impact() -> void:
@@ -324,6 +340,8 @@ func advance(delta: float) -> bool:
 		"windup":
 			if left <= 0.0:
 				_impact()
+			else:
+				_warn_bot()
 		"thread":
 			_thread()
 		"strike":

@@ -34,6 +34,7 @@ var move_target: Vector3 = Vector3.ZERO
 var bot_sprint: bool = false
 var bot_jump: bool = false
 var bot_crouch: bool = false
+var hush_left := 0.0
 var bot_hold: bool = false
 var mouse_sensitivity: float = 0.0022
 var invert_y: bool = false
@@ -116,6 +117,8 @@ func reset_body(at: Vector3, role: String, bot: bool) -> void:
 	archetype = role if ARCHETYPES.has(role) else "Veil"
 	params = ARCHETYPES[archetype]
 	is_bot = bot
+	hush_left = 0.0
+	bot_crouch = false
 	bot_jump = false
 	health = 100.0
 	stamina = params.stamina
@@ -197,7 +200,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var movement = Vector3.ZERO
 	var sprinting = false
-	crouching = bot_crouch if is_bot else Input.is_action_pressed("crouch")
+	hush_left = maxf(0.0,hush_left-delta)
+	crouching = (bot_crouch or hush_left > 0.0) if is_bot else Input.is_action_pressed("crouch")
 	if is_bot:
 		movement = move_target-global_position
 		movement.y = 0

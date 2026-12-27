@@ -84,7 +84,10 @@ func sew(joint: Node3D, profile: Array, mat: StandardMaterial3D, fold: float,
 		var ring: Array = profile[row]
 		var lo: Array = profile[maxi(row-1,0)]
 		var hi: Array = profile[mini(row+1,profile.size()-1)]
-		var slope: float = (hi[1]+hi[2]-lo[1]-lo[2]) / (2.0*(hi[0]-lo[0]))
+		# Keep the unnormalised tangent. A fold can turn horizontally at
+		# the collar or cuff, so its vertical component may be zero.
+		var rise: float = hi[0]-lo[0]
+		var run: float = 0.5*(hi[1]+hi[2]-lo[1]-lo[2])
 		var offset: float = ring[3] if ring.size() > 3 else 0.0
 		if hem:
 			var fraction: float = ring[0]/profile[0][0]
@@ -104,7 +107,7 @@ func sew(joint: Node3D, profile: Array, mat: StandardMaterial3D, fold: float,
 				var low := smoothstep(0.0,0.077,-ring[0])
 				var right := smoothstep(-0.31,0.31,cos(a))
 				surface.set_weights(PackedFloat32Array([1-low,low*(1-right),low*right,0]))
-			var normal := Vector3(cos(a),-slope,sin(a)*ring[1]/ring[2])
+			var normal := Vector3(cos(a)*rise,-run,sin(a)*rise*ring[1]/ring[2])
 			surface.set_normal((normals*normal).normalized())
 			surface.set_uv(Vector2(u*TAU*profile[1][1],ring[0])*1.5)
 			surface.add_vertex(frame*Vector3(cos(a)*ring[1]*wave,ring[0],depth))
