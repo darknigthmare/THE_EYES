@@ -19,6 +19,7 @@ var motes: Array[Node3D] = []
 var trap_meshes: Array[MeshInstance3D] = []
 var trap_materials: Array[StandardMaterial3D] = []
 var trap_spikes: Array[Node3D] = []
+var trap_rims: Array[MeshInstance3D] = []
 var trap_ticks: Array[MultiMeshInstance3D] = []
 var door_seals: Dictionary = {}
 var door_trim: Array[MeshInstance3D] = []
@@ -428,7 +429,7 @@ func _build_traps() -> void:
 		trap_materials.append(tm)
 		var mesh = cylinder(p+Vector3(0,0.06,0),1.65,0.1,tm)
 		trap_meshes.append(mesh)
-		ring(p+Vector3(0,0.12,0),1.55,1.65,mats.brass)
+		trap_rims.append(ring(p+Vector3(0,0.12,0),1.55,1.65,mats.brass))
 		var marks := _place_batch(self, "TrapTicks%d" % trap_ticks.size(), p+Vector3.UP*0.13,
 			_box_batch(Vector3(0.115,0.035,0.2),ticks), mats.amber)
 		marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -442,6 +443,22 @@ func _build_traps() -> void:
 			var spike = cylinder(Vector3(cos(a)*0.75,0.8,sin(a)*0.75),0.15,1.6,mats.brass,spikes)
 			(spike.mesh as CylinderMesh).top_radius = 0.01
 		trap_spikes.append(spikes)
+
+# Move the same four sockets and eight plates between rooms. Materials,
+# countdown buffers and authored spike heights stay shared.
+func move_devices(room: Node3D, sockets: Array, plates: Array, size: float) -> void:
+	for i in eyes.size():
+		var eye := eyes[i]
+		eye.reparent(room,false)
+		eye.position = sockets[i]
+		eye.scale = Vector3.ONE*size
+		eye.look_at(room.to_global(Vector3.UP*1.5))
+	for i in plates.size():
+		set_trap(i,"idle")
+		for part: Node3D in [trap_meshes[i],trap_ticks[i],trap_rims[i],trap_spikes[i]]:
+			part.reparent(room,false)
+			part.position = plates[i]+Vector3.UP*part.position.y
+
 
 func _build_exit() -> void:
 	for x in [-2.8,2.8]:

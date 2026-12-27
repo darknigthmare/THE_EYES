@@ -8,6 +8,21 @@ Utilise **E** pour interagir, **Tab** pour la carte locale et **H** pour replier
 le guide. Le carnet conserve les anciens résultats. Les sections chronométrées
 peuvent être retentées sans perdre les étapes déjà validées.
 
+## The Inspection dans la version 0.6.0
+
+Choisis **The Inspection** avant de lancer Solo, Squad ou Eye. Pour découvrir le
+contrat, essaie **Story / Keeper / graine 2**. Les graines 1 à 16 commencent
+par les épreuves des pages 2 et 3 de l’atelier, dans l’ordre. Le jeu en tire
+deux autres sans répétition. Tu as huit secondes de répit. Utilise les cloisons
+latérales pour couper la ligne de vue de l’Œil et **Tab** pour situer les pièges.
+Approche-toi à moins de 1,9 m d’une station visible pour agir avec **E**.
+
+En escouade, **B** délègue le mécanisme à un allié, **F** te rend la main et
+**V** demande aux alliés de garder leur position. Les étapes validées restent
+acquises. Après trois sceaux, maintiens **E** pendant 1,5 s à la porte nord.
+Les [captures et le bilan des tests](qa/inspection-contract/README.md)
+concernent la version candidate. Les instructions ci-dessous concernent la 0.5.0.
+
 ## Version Windows publiée
 
 Le prototype **0.5.0, The Trial Workshop**, ajoute un atelier pour apprendre

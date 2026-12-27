@@ -49,6 +49,8 @@ var escaped_count: int = 0
 var trial_set: TrialSetRules = TrialSetRules.new()
 var practice: PracticeRules = PracticeRules.new()
 var annex: TrialSetRules.Annex
+var inspection_slot := ""
+var inspection_seed := 1
 
 var _relay_checkpoint: float = 0.0
 var _escape_duration: float = 65.0
@@ -108,8 +110,12 @@ func _configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_coun
 	trial_set = TrialSetRules.new()
 	practice = PracticeRules.new()
 	annex = null
+	inspection_slot = ""
 	if practice_trial.is_empty():
 		trial_set.configure(p_seed, p_contract)
+		if trial_set.contract == "inspection":
+			inspection_seed = posmod(p_seed-1, TrialSetRules.PRACTICE_MAX_SEED) + 1
+			_begin_inspection("silent")
 	else:
 		practice.configure(practice_trial, p_seed)
 		trial_set.configure_practice(practice_trial, p_seed)
@@ -280,9 +286,23 @@ func _complete_seal(seal_id: String) -> void:
 		_change_phase("escape")
 
 
+func _begin_inspection(slot: String) -> void:
+	inspection_slot = slot
+	annex = TrialSetRules.Annex.new()
+	annex.configure(trial_for_slot(slot),inspection_seed)
+
+
 func settle_annex() -> void:
-	if phase == "practice" and annex != null and annex.completed:
+	if annex == null or not annex.completed:
+		return
+	if phase == "practice":
 		_finish_drill(annex.trial_id)
+	elif phase == "hunt" and not inspection_slot.is_empty() and trial_for_slot(inspection_slot) == annex.trial_id:
+		var cleared := inspection_slot
+		inspection_slot = ""
+		_complete_seal(cleared)
+		if phase == "hunt":
+			_begin_inspection("echoes" if cleared == "silent" else "relay")
 
 
 func _finish_drill(id: String) -> void:
@@ -306,7 +326,7 @@ func trial_for_slot(slot: String) -> String:
 
 
 func progress_for_slot(slot: String) -> float:
-	if slot == "annex" and annex != null:
+	if (slot == "annex" or (not inspection_slot.is_empty() and slot == inspection_slot)) and annex != null:
 		return annex.progress()
 	if not seals.has(slot):
 		return 0.0

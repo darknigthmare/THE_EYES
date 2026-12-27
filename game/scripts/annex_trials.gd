@@ -30,6 +30,7 @@ var _selected := -1
 var _active := false
 var _passed := false
 var _contact := false
+var _return_to_plate := false
 var _supports: Array[int] = []
 var _braked: Array[int] = []
 
@@ -64,6 +65,15 @@ func _reset_section() -> void:
 	_active = false
 	_passed = false
 	_contact = false
+	_return_to_plate = false
+
+
+func hand_over() -> void:
+	# A replacement cannot inherit a carried object or another actor's stance.
+	if not completed:
+		_reset_section()
+		_return_to_plate = trial_id == "gauntlet" and stage == 1
+		feedback = "New operator. Continue from the last checkpoint."
 
 
 func _count() -> int:
@@ -556,6 +566,12 @@ func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: b
 				elif absf(_feet.z - _z()) <= 0.45:
 					_passed = true
 		"gauntlet":
+			# A replacement can start beyond the gate. Retreat onto the plate
+			# side without a strike or credit for crossing the armed line.
+			if _return_to_plate:
+				if _feet.z <= _z() + 0.5:
+					return
+				_return_to_plate = false
 			if stage == 1 and grounded and _feet.distance_to(Vector3(-5, 0, _z() + 2)) < 1.5:
 				_remaining = 5.0
 			if stage == 1 and _remaining == 0.0:

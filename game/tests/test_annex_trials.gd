@@ -15,6 +15,7 @@ func _initialize() -> void:
 			_complete(id, seed_value)
 		_recover(id)
 	_test_timing()
+	_test_gauntlet_handover()
 	_test_sound_events()
 	print("Annex trials: %d cases, %d assertions, %d failures" % [cases, assertions, failures])
 	quit(1 if failures > 0 else 0)
@@ -305,6 +306,21 @@ func _test_timing() -> void:
 	_check(rules.stage == 0, "interrupted stabilizer cannot bank")
 	rules.step(0.4, points[1].position, true, 0, true)
 	_check(rules.stage == 1, "continuous hold banks at the far stabilizer")
+
+
+func _test_gauntlet_handover() -> void:
+	cases += 1
+	var rules := Rules.new()
+	rules.configure("gauntlet", 271126)
+	_section(rules, Callable())
+	rules.hand_over()
+	_walk(rules, Vector3(0, 0, -4), Vector3(0, 0, 1))
+	_check(rules.errors == 0 and rules.stage == 1, "replacement can return to the plate side safely")
+	_check(not rules.stations()[1].lit, "retreat grants no door access")
+	_walk(rules, Vector3(0, 0, 1), Vector3(0, 0, -1))
+	_check(rules.errors == 1 and not rules.stations()[1].lit, "passing forward still requires a fresh latch")
+	_section(rules, Callable())
+	_check(rules.stage == 2 and rules.errors == 1, "the replacement can press the plate and complete the crossing")
 
 
 func _test_sound_events() -> void:

@@ -148,6 +148,33 @@ def generate_environment():
                 + (.20*inhale + .09*exhale)*air(noise))
     write("breath", 1.22, breath)
 
+    # A collapsing air pocket rises in pitch just after the water strikes.
+    # A much smaller satellite drop follows it, then the room takes over.
+    splash = band(2540, 1150)
+    def drip(t, d, rng):
+        noise = splash(rng.uniform(-1, 1))
+        value = 0.0
+        for start, weight, hz in [(0, .68, 720), (.089, .23, 1280), (.143, .095, 1820)]:
+            age = t - start
+            if age > 0:
+                bubble = math.sin(math.tau * hz * age * (1 + 3.7*age))
+                value += weight * min(1, age*680) * (bubble*math.exp(-40*age)
+                                                     + noise*.62*math.exp(-147*age))
+        return value
+    write("drip", .42, drip)
+
+    # Air is drawn slowly through a wet slit, then expelled through a
+    # porous surface. A low scraping flutter follows the retreating veil.
+    hollow, rasp, hiss = band(134, 16), band(634, 31), band(2960, 880)
+    def apparition(t, d, rng):
+        noise = rng.uniform(-1, 1)
+        pressure = pulse(t, 0, 2.45)
+        release = pulse(t, 1.31, .75) + .58*pulse(t, 2, d-2)
+        flutter = .48 + .52*math.sin(13*t + 39*t*t)**4
+        return (.36*pressure*hollow(noise) + .20*(pressure + release)*flutter*rasp(noise)
+                + .19*release*hiss(noise))
+    write("apparition", 3.15, apparition)
+
 
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
@@ -163,7 +190,7 @@ def main():
     write("heartbeat", .45, lambda t, d, r: .6*sine(65,t)*math.exp(-t*16)*min(1,t*120))
     generate_effects()
     generate_environment()
-    print(f"Generated 29 original PCM WAV files in {DEST}")
+    print(f"Generated 31 original PCM WAV files in {DEST}")
 
 
 if __name__ == "__main__":

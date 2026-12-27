@@ -35,7 +35,7 @@ ERROR_LINE = re.compile(
     r"(?im)^\s*(?:SCRIPT\s+)?ERROR\s*:|\bParse Error\s*:|\bFailed to export project\b"
 )
 
-QUICK_START_EN = """THE EYES — THE TRIAL WORKSHOP
+QUICK_START_EN = """THE EYES — THE INSPECTION
 Windows x64 prototype v{version}
 
 START
@@ -49,7 +49,7 @@ For your first match, choose Story / Keeper / First Observance, then select:
   ENTER THE TRIAL WORKSHOP — practise one trial without an Eye or countdown.
 
 THE TRIAL WORKSHOP
-Choose one of nine trials, an archetype and a seed, read its steps and controls,
+Choose one of 25 trials, an archetype and a seed, read its steps and controls,
 then start. Walk from the normal spawn to the real apparatus. Only the selected
 trial is active. Cargo, puzzle rules, checkpoints and abilities work normally;
 there is no Eye damage, time limit or escape after the selected seal.
@@ -93,7 +93,14 @@ First Observance selects the original three trials below. Second Observance
 selects Memory Vault, Ritual Circle and Clock Room. Third Observance selects
 Light in the Darkness, Strings of Despair and Chimes of Doom. Seeded Mix selects
 one of three trials per bay: 27 layouts from nine trials. A seed is stable
-within this game version. Mix changed from v0.3 to v0.4; v0.5 retains that pool.
+within this game version. Mix retains the same nine trials introduced by v0.4.
+
+THE INSPECTION
+Play three of the sixteen hall trials in sequence against the Eye. Seeds 1–16
+start with the corresponding trial on pages 2 and 3 of the Workshop. As squad
+leader you start as the operator. B delegates to an ally. F takes over.
+A change restarts the unfinished section. Completed checkpoints stay secured.
+Each new trial starts in the south. Hold E at the north exit for 1.5 seconds.
 
 FIRST OBSERVANCE
 Silent Countdown: collect and deliver three motes; use cover and quiet movement.
@@ -134,7 +141,7 @@ On Windows, open %APPDATA%\\THE_EYES in File Explorer. Old title-based folders
 are left untouched and are not automatically imported.
 settings.cfg stores options. last_observance.json (schema 3) stores an ordinary
 match result; practice_records.json (schema 1) is the separate bounded notebook.
-There are nine trial records with four archetype profiles each, without an
+There are 25 trial records with four archetype profiles each, without an
 unbounded history. One practice_records.json.bak preserves the previous notebook
 before replacement. It is loaded only if the primary is absent and the backup
 is valid. An unreadable or unknown-schema primary is preserved without fallback.
@@ -144,21 +151,19 @@ controller support and Eye training remain future work.
 
 SCOPE
 This is a local playable Godot prototype, not the completed UE5 multiplayer game.
-Nine trials support four match contracts and individual Workshop drills.
+Twenty-five trials support five match contracts and individual Workshop drills.
 The full 25-trial design and UE5 Blueprint foundation
 are in the source repository. There is no online matchmaking in this build.
 
 VERIFICATION AND CREDITS
 SHA256SUMS.txt lists package file hashes. BUILD_INFO.json records export/format
 checks. A PE header check does not prove execution on a Windows machine.
-The official release also provides WINDOWS_SMOKE.json: its gate is 21 native
-headless startups (12 ordinary mode/contract cases and nine practice trials).
-Those startup checks do not replace a graphical Windows playthrough.
+This unsigned candidate is for testing. Consult the CI run for Windows startup results.
 See THIRD_PARTY_NOTICES.md and licenses/ for engine and font attributions.
 Source: https://github.com/darknigthmare/THE_EYES
 """
 
-QUICK_START_FR = """THE EYES — THE TRIAL WORKSHOP
+QUICK_START_FR = """THE EYES — THE INSPECTION
 Prototype Windows x64 v{version}
 
 DEMARRER
@@ -173,7 +178,7 @@ pour ta première partie contre l'Œil.
   ENTER THE TRIAL WORKSHOP : apprends une épreuve sans Œil ni compte à rebours.
 
 L'ATELIER DES ÉPREUVES
-Choisis une des neuf épreuves, ta classe et une graine. Lis les étapes et les
+Choisis une des 25 épreuves, ta classe et une graine. Lis les étapes et les
 commandes, puis démarre. Rejoins les vrais objets depuis le point de départ
 habituel. Une seule épreuve est active ; elle conserve ses transports, règles,
 paliers et pouvoirs de classe. Aucun dégât de l'Œil, délai ou sortie finale.
@@ -219,7 +224,15 @@ Second Observance choisit Memory Vault, Ritual Circle et Clock Room. Third
 Observance ajoute Light in the Darkness, Strings of Despair et Chimes of Doom.
 Seeded Mix choisit une des trois épreuves de chaque zone : 27 configurations.
 La graine reste stable dans une même version. Mix a changé entre v0.3 et v0.4 ;
-la v0.5 garde ce même ensemble de neuf épreuves.
+le contrat Mix garde ce même ensemble de neuf épreuves.
+
+THE INSPECTION
+Affronte l'Œil sur trois des seize épreuves de la salle d'inspection. Les graines
+1 à 16 sélectionnent la première épreuve dans l'ordre des pages 2 et 3 de
+l'atelier. En escouade, tu commences aux commandes. B délègue à un allié et F
+te rend le contrôle. Seule la section en cours redémarre quand on change
+d'opérateur. Chaque épreuve commence au sud. Après le troisième, maintiens
+E devant la porte nord pendant 1,5 seconde.
 
 FIRST OBSERVANCE
 Silent Countdown : collecte et rapporte trois orbes, en utilisant les couverts.
@@ -261,7 +274,7 @@ Sous Windows, ouvre %APPDATA%\\THE_EYES dans l'Explorateur. Les anciens dossiers
 portant le titre du jeu restent intacts, sans importation automatique.
 settings.cfg conserve les options. last_observance.json (schéma 3) conserve le
 résultat d'une partie ; practice_records.json (schéma 1) est le carnet séparé
-de l'atelier, avec neuf épreuves et quatre fiches de classe chacune. Il ne crée
+de l'atelier, avec 25 épreuves et quatre fiches de classe chacune. Il ne crée
 pas un historique sans limite. practice_records.json.bak conserve une seule
 copie précédente. Elle est chargée uniquement si le principal manque et si elle
 est valide. Un principal illisible ou de schéma inconnu reste intact, sans
@@ -272,7 +285,7 @@ pas une session interrompue. Touches personnalisables, manettes et entraînement
 de l'Œil restent à ajouter.
 
 CONTENU DE CETTE VERSION
-Prototype Godot jouable en local. Neuf épreuves, quatre contrats et un atelier
+Prototype Godot jouable en local. 25 épreuves, cinq contrats et un atelier
 pour apprendre chaque épreuve séparément sont disponibles. La bible complète
 des 25 épreuves et la préparation UE5 entièrement en Blueprints sont dans le dépôt.
 Le multijoueur en ligne et le jeu UE5 complet ne sont pas inclus dans ce prototype.
@@ -280,9 +293,7 @@ Le multijoueur en ligne et le jeu UE5 complet ne sont pas inclus dans ce prototy
 VERIFICATION ET CREDITS
 SHA256SUMS.txt contient les empreintes des fichiers. BUILD_INFO.json décrit les
 contrôles d'export et de format. Un contrôle PE ne prouve pas une exécution Windows.
-La publication officielle joint WINDOWS_SMOKE.json : le gate exige 21 démarrages
-natifs sans affichage, soit 12 cas mode/contrat et neuf entraînements.
-Ce contrôle ne remplace pas une partie graphique complète sous Windows.
+Cette version de test est non signée. Les vérifications Windows figurent dans GitHub Actions.
 Les licences du moteur et des polices figurent dans THIRD_PARTY_NOTICES.md et licenses/.
 Sources : https://github.com/darknigthmare/THE_EYES
 """

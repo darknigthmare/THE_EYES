@@ -31,7 +31,11 @@ godot --headless --path game --editor --import
 | `test_annex_trials.gd` | Sixteen rule sets, three seeds, recovery, timing and one-shot sound events |
 | `test_inspection_hall.gd` | Simulated routes with physical reach, occlusion, pause, persistence and cleanup checks |
 | `test_inspection_routes.gd` | Sixteen Keeper drills through movement, jump, crouch and interact inputs |
-| `test_anatomy.gd` | Eye transitions, reduced motion, survivor poses and collision invariants |
+| `test_inspection_state.gd` | Seed coverage, transfer, powers, admission, live map and order changes |
+| `test_inspection_pilot.gd` | Physical AI routes for all sixteen trials without an opposing Eye |
+| `test_inspection_contract.gd` | Three full matches with one result per session and restoration of the observatory |
+| `test_hauntings.gd` | Decay geometry, positional sound, occlusion, reduced motion and room lifecycle |
+| `test_anatomy.gd` | Eye transitions, reduced motion, skinned costumes, garment movement and collision invariants |
 | `test_soundscape.gd` | Audio buses, wall occlusion, breath, ducking and lifecycle |
 
 Use the same fixed-step invocation as CI for any suite.
@@ -42,7 +46,7 @@ godot --headless --path game --fixed-fps 60 --audio-driver Dummy --script res://
 godot --headless --path game --fixed-fps 60 --audio-driver Dummy --script res://tests/test_third_survivor_route.gd
 ```
 
-The Linux verification workflow enumerates the 22 scripts above, then runs
+The Linux verification workflow enumerates the 26 scripts above, then runs
 the native presentation suite separately. It rejects engine diagnostics even
 when Godot returns zero and gives each process a bounded timeout.
 Measured counts and outcomes are in the [v0.5 verification report](../../docs/qa/V0_5_VERIFICATION.md).
@@ -118,15 +122,17 @@ Native software-renderer output does not establish a hardware performance target
 
 ## Windows checks and profiling from source
 
-The separate verification workflow runs 37 startup checks on Windows. The
-first 12 cover three roles across four contracts. The remaining 25 start one
-Workshop trial each. It runs the sound and presentation suites, six headless
+The Windows workflow starts 40 scenarios from source and the same 40 from
+the exact x64 candidate ZIP. Fifteen cover three roles across five contracts.
+The remaining 25 start one Workshop trial each. It checks the archive and
+executable hashes, source commit and clean worktree before running the build.
+It also runs sound, hauntings, inspection state and presentation, six headless
 profiles, nine native ANGLE captures and six short native profiles. The
 artifact includes logs, frame times and the adapter reported by Godot.
 See the [inspection review](../../docs/qa/inspection/README.md) for profiling
 instructions and the distinction between software and hardware.
 
-## Windows publication gate
+## Windows publication gate for the historical 0.5.0 release
 
 The release workflow imports the exact revision, passes all seventeen gameplay
 suites, exports with the pinned official Windows template and transfers the

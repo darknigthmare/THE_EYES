@@ -1,6 +1,6 @@
 extends Node3D
-## The inspection hall is isolated from competitive geometry. All rule positions
-## are local. Only the player and physics rays use world coordinates.
+## The hall uses local trial coordinates. Actors, navigation and physics rays
+## use world coordinates in a room separate from the observatory.
 const Rules = preload("res://scripts/annex_trials.gd")
 const REACH := 1.9
 const STEP_HEIGHT := 0.075
@@ -16,16 +16,35 @@ var previous_errors := 0
 var previous_feedback := ""
 var last_kinds: Array[String] = []
 var sled: Node3D
+var layout: Node3D
+var cover: Array[Rect2] = []
 var banks: Array[MeshInstance3D] = []
 
 
 func configure(controller) -> void:
 	game = controller
 	arena = game.arena
-	rules = game.director.annex
 	position = EyesSoundscape.HALL_CENTER
-	rules.cue.connect(_cue)
 	_shell()
+	start_layout()
+
+
+func start_layout() -> void:
+	if layout != null:
+		rules.cue.disconnect(_cue)
+		remove_child(layout)
+		layout.queue_free()
+		sled = null
+		banks.clear()
+		previous_stage = 0
+		previous_errors = 0
+		previous_feedback = ""
+	rules = game.director.annex
+	rules.cue.connect(_cue)
+	layout = Node3D.new()
+	add_child(layout)
+	cover.clear()
+	_build_layout(arena.mats)
 	_refresh()
 
 
@@ -46,11 +65,26 @@ func _shell() -> void:
 		var lamp := arena.light(Vector3(0,5.55,z),Color("b1bdb5"),3.45,13,self)
 		lamp.shadow_enabled = z == 4
 	arena.inscription("NORTH  /  04",Vector3(0,4.7,-15.35),Color("bdab88"),32,self).billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	preload("res://scripts/service_works.gd").build(arena,self,Vector2(11,15.5))
+
+
+func partition(centre: Vector3, size: Vector3, parent: Node3D) -> void:
+	arena.box(centre,size,arena.mats.stone,true,parent)
+	var footprint := Vector2(size.x,size.z)
+	cover.append(Rect2(Vector2(centre.x,centre.z)-footprint*0.5,footprint))
+
+
+func _build_layout(m: Dictionary) -> void:
+	if game.contract == "inspection":
+		for side in [-1,1]:
+			for z in [-9.0,0.0,9.0]:
+				partition(Vector3(side*9.3,1.55,z),Vector3(0.55,3.1,3.2),layout)
+				arena.box(Vector3(side*9.3,3.12,z),Vector3(0.65,0.12,3.36),m.iron,false,layout)
 	for i in range(4 if rules.trial_id in ["labyrinth","glass"] else 3):
-		banks.append(arena.sphere(Vector3(i*0.68-0.8,3.7,-15.21),0.17,m.iron,self))
+		banks.append(arena.sphere(Vector3(i*0.68-0.8,3.7,-15.21),0.17,m.iron,layout))
 	if rules.trial_id == "threads":
 		sled = Node3D.new()
-		add_child(sled)
+		layout.add_child(sled)
 		arena.box(Vector3(0,0.17,0),Vector3(1.05,0.12,1.52),m.iron,false,sled)
 		arena.box(Vector3(0,0.4,0),Vector3(0.82,0.37,1.28),m.dark,false,sled)
 		for side in [-1,1]:
@@ -59,14 +93,13 @@ func _shell() -> void:
 	if rules.trial_id == "labyrinth":
 		for x in [-3,3]:
 			for z in [-7,0,7]:
-				arena.box(Vector3(x,1.64,z),Vector3(2.4,3.28,3.35),m.stone,true,self)
-				arena.box(Vector3(x,3.3,z),Vector3(2.4,0.12,3.35),m.iron,false,self)
+				partition(Vector3(x,1.64,z),Vector3(2.4,3.28,3.35),layout)
+				arena.box(Vector3(x,3.3,z),Vector3(2.4,0.12,3.35),m.iron,false,layout)
 	if rules.trial_id in ["spiral","carousel"]:
-		arena.ring(Vector3(0,0.03,0),6.89,7.05,m.brass,self)
-		arena.cylinder(Vector3(0,0.42,0),0.66,0.84,m.iron,self)
+		arena.ring(Vector3(0,0.03,0),6.89,7.05,m.brass,layout)
+		arena.cylinder(Vector3(0,0.42,0),0.66,0.84,m.iron,layout)
 		if rules.trial_id == "carousel":
-			arena.box(Vector3(0,0.02,5),Vector3(10,0.025,0.08),m.amber,false,self)
-	preload("res://scripts/service_works.gd").build(arena,self,Vector2(11,15.5))
+			arena.box(Vector3(0,0.02,5),Vector3(10,0.025,0.08),m.amber,false,layout)
 
 
 func _build_fixture(kind: String) -> Dictionary:
@@ -207,31 +240,41 @@ func _refresh() -> void:
 			rail.material_override = arena.mats.red if line.danger else arena.mats.cyan
 
 
-func _nearest() -> int:
-	var feet := to_local(game.player.global_position)
+func _nearest(actor: EyesSurvivor) -> int:
+	var feet := to_local(actor.global_position)
 	var distance := REACH
 	var index := -1
 	for i in range(points.size()):
 		var at: Vector3 = points[i].position
-		if feet.distance_to(at) <= distance and game.has_sight(game.player.target_point(),to_global(at+Vector3.UP*0.75)):
+		if feet.distance_to(at) <= distance and game.has_sight(actor.target_point(),to_global(at+Vector3.UP*0.75)):
 			index = i
 			distance = feet.distance_to(at)
 	return index
 
 
 func prompt() -> String:
-	var index := _nearest()
+	var index := _nearest(game.player)
 	if index < 0:
 		return "TAB   /   Locate the apparatus"
 	return "[ E ]   " + str(points[index].label)
 
 
-func interact() -> void:
-	if not game.director.practice.active or get_tree().paused:
+func _admitted(actor: EyesSurvivor) -> bool:
+	if get_tree().paused or rules.completed or rules != game.director.annex or actor.downed or actor.eliminated:
+		return false
+	if game.director.is_practice():
+		return game.director.practice.active
+	return game.director.phase == "hunt" and game.inspection != null and actor == game.inspection.operator
+
+
+func interact(actor: EyesSurvivor = null) -> void:
+	if actor == null:
+		actor = game.player
+	if not _admitted(actor):
 		return
 	# Timed platforms can move between an input event and the previous physics tick.
 	points = rules.stations()
-	var index := _nearest()
+	var index := _nearest(actor)
 	if index < 0:
 		game.ui.toast("Move closer to a marked station in clear sight.",1.8)
 		return
@@ -239,19 +282,21 @@ func interact() -> void:
 	_present(true)
 
 
-func advance(delta: float) -> void:
-	if not game.director.practice.active or get_tree().paused:
+func advance(delta: float, actor: EyesSurvivor = null) -> void:
+	if actor == null:
+		actor = game.player
+	if not _admitted(actor):
 		return
-	var actor: EyesSurvivor = game.player
 	var speed := Vector2(actor.velocity.x,actor.velocity.z).length()
-	rules.step(delta,to_local(actor.global_position),actor.crouching,speed,Input.is_action_pressed("interact"))
+	rules.step(delta,to_local(actor.global_position),actor.crouching,speed,actor.bot_hold if actor.is_bot else Input.is_action_pressed("interact"))
 	_present(false)
 
 
 func _present(used: bool) -> void:
 	_refresh()
 	if rules.completed:
-		game.soundscape.play("seal")
+		if game.director.is_practice():
+			game.soundscape.play("seal")
 		game.director.settle_annex()
 		return
 	if rules.errors != previous_errors:

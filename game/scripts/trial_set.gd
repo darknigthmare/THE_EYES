@@ -81,7 +81,7 @@ func _configure(p_seed: int, p_contract: String, practice_trial: String = "") ->
 	contract = p_contract.to_lower()
 	if not practice_trial.is_empty():
 		contract = "practice"
-	elif contract not in ["first", "second", "mix", "third"]:
+	elif contract not in ["first", "second", "mix", "third", "inspection"]:
 		contract = "first"
 	live = false
 	completed = {"silent": false, "echoes": false, "relay": false}
@@ -99,6 +99,13 @@ func _configure(p_seed: int, p_contract: String, practice_trial: String = "") ->
 		slot_trials[slot] = SLOT_VARIANTS[slot][variant]
 		if contract == "practice":
 			slot_trials[slot] = practice_trial if slot == slot_for_trial(practice_trial) else ""
+	if contract == "inspection":
+		# Each block of 16 seeds starts every possible trial once. Shuffle the
+		# other two from the remaining IDs using only the selection stream.
+		var choices := Annex.IDS.duplicate()
+		slot_trials.silent = choices.pop_at(posmod(p_seed-1,choices.size()))
+		for slot in ["echoes","relay"]:
+			slot_trials[slot] = choices.pop_at(selection_rng.randi_range(0,choices.size()-1))
 	# Separate random streams keep the same trial's puzzle stable across contracts
 	# and prevent any change to the original director's Echo random stream.
 	var vault_rng: RandomNumberGenerator = RandomNumberGenerator.new()

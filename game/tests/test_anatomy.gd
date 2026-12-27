@@ -52,6 +52,7 @@ func _run() -> void:
 	distant.queue_free()
 	for role in EyesSurvivor.ARCHETYPES:
 		_test_costume(role)
+	await _test_jump()
 	arena.queue_free()
 	await process_frame
 	print("Anatomy: %d assertions, %d failures" % [assertions,failures])
@@ -63,12 +64,33 @@ func _test_costume(role: String) -> void:
 	actor.reset_body(Vector3.ZERO,role,true)
 	var rig := actor.rig
 	var collision := actor.collider.transform
+	var shapes := rig.find_children("*","MeshInstance3D",true,false)
+	_check(shapes.size() == 1,role+" one visible costume mesh")
+	var suit := shapes[0] as MeshInstance3D
+	_check(suit.mesh.get_surface_count() == 1 and suit.skin.get_bind_count() == rig.skeleton.get_bone_count(),role+" one surface bound to the articulated skeleton")
+	var second := EyesSurvivor.new()
+	root.add_child(second)
+	second.reset_body(Vector3.ZERO,role,true)
+	var duplicate := second.rig.skeleton.get_node("Costume") as MeshInstance3D
+	_check(duplicate.mesh == suit.mesh and duplicate.skin != suit.skin,role+" shares neutral geometry but owns the pose")
+	second.queue_free()
 	_check(rig.skull.global_position.y > 1.5,role+" standing")
 	actor.velocity = Vector3.FORWARD*5.0
 	actor.bob_time = 1.2
+	rig.pose(actor,1.0/60)
+	_check(rig.hem_speed[0].length() > 0.1 and absf(rig.hems[0].rotation.x) < 0.1,role+" fabric responds with inertia")
 	rig.pose(actor,0.2)
+	_check(rig.hems[0].rotation.x != rig.hems[1].rotation.x,role+" hems move independently")
 	_check(rig.thighs[0].rotation.x < rig.thighs[1].rotation.x and rig.arms[0].rotation.x > rig.arms[1].rotation.x,role+" opposing arm and leg swing")
 	actor.velocity = Vector3.ZERO
+	actor.carrying = 0
+	rig.pose(actor,0.2)
+	_check(absf(rig.wrists[0].rotation.y) > 0.3 and rig.wrists[0].rotation.y*rig.wrists[1].rotation.y < 0.0,role+" two-handed grip")
+	actor.carrying = -1
+	actor.respawn_shield = 0.0
+	actor.damage(10.0)
+	rig.pose(actor,0.07)
+	_check(rig.recoil > 0.0 and rig.spine.rotation.y > 0.1,role+" reacts to actual damage")
 	actor.crouching = true
 	rig.pose(actor,0.2)
 	_check(rig.skull.global_position.y < 1.0 and rig.shins[0].rotation.x < -1.0,role+" crouching")
@@ -81,4 +103,32 @@ func _test_costume(role: String) -> void:
 	var previous := rig.skull.global_transform
 	rig.pose(actor,0.5)
 	_check(rig.skull.global_transform == previous,role+" reduced idle motion")
+	_check(rig.hem_speed[0] == Vector2.ZERO and rig.hems[0].rotation == Vector3.ZERO and rig.recoil == 0.0,role+" reduced motion clears spring and recoil state")
+	actor.queue_free()
+
+func _test_jump() -> void:
+	var actor := EyesSurvivor.new()
+	root.add_child(actor)
+	actor.bot_jump = true
+	actor.reset_body(EyesArena.SPAWN,"Runner",true)
+	_check(not actor.bot_jump,"reset clears queued jump")
+	for i in 12:
+		await physics_frame
+		if actor.is_on_floor():
+			break
+	_check(actor.is_on_floor(),"jump starts grounded")
+	actor.stamina = 0.0
+	actor.bot_jump = true
+	await physics_frame
+	_check(not actor.bot_jump and actor.is_on_floor(),"failed jump is consumed with no impulse")
+	actor.stamina = 50.0
+	actor.bot_jump = true
+	await physics_frame
+	_check(actor.velocity.y > 5.0 and not actor.bot_jump,"single jump impulse")
+	var impulse := actor.velocity.y
+	actor.bot_jump = true
+	await physics_frame
+	_check(actor.velocity.y < impulse and not actor.bot_jump,"no second impulse in midair")
+	actor.rig.pose(actor,0.15)
+	_check(actor.rig.airborne > 0.9 and actor.rig.shins[0].rotation.x != actor.rig.shins[1].rotation.x,"asymmetric leg tuck in flight")
 	actor.queue_free()

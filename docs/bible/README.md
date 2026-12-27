@@ -6,8 +6,9 @@
 
 This bible turns the supplied concept and all twenty-five proposed games into a consistent production design. It is a specification, not a claim that every listed feature already exists. The Godot prototype implements the central encounter; Unreal Engine 5, using Blueprints for gameplay, is the production destination.
 
-**Current Godot source.** The nine observatory trials still define match selection.
-The [inspection hall](../qa/inspection/README.md) adds 16 solo Workshop adaptations.
+**Current Godot source 0.6.0** · Four contracts use the nine observatory trials.
+[The Inspection](../qa/inspection-contract/README.md) draws three of the sixteen
+[hall trials](../qa/inspection/README.md). All 25 also have solo Workshop drills.
 The production rules and historical release notes remain separate references.
 
 ## Reading order

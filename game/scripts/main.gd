@@ -69,6 +69,10 @@ var qa_trial: String = "silent"
 var practice_records = PracticeRecords.new()
 var practice_journal: Dictionary = {}
 var practice_entry: Dictionary = {}
+const InspectionMatch = preload("res://scripts/inspection_match.gd")
+var inspection: InspectionMatch
+var socket_points: Array[Vector3] = EyesArena.SOCKETS
+var trap_points: Array[Vector3] = EyesArena.TRAP_POSITIONS
 var hall: InspectionHall
 const InspectionHall = preload("res://scripts/inspection_hall.gd")
 var last_practice_trial: String = "silent"
@@ -208,7 +212,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 		arena.set_seal(key,false)
 	arena.open_exit(false)
 	arena.show_echo(-1)
-	for i in range(EyesArena.TRAP_POSITIONS.size()):
+	for i in range(trap_points.size()):
 		traps.append({"state":"idle","left":0.0,"hit":[]})
 		arena.set_trap(i,"idle")
 	director = TrialDirector.new()
@@ -231,17 +235,15 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	noise_memory = 0.0
 	sight_memory = 0.0
 	marked_until.clear()
+	if director.annex != null:
+		hall = InspectionHall.new()
+		add_child(hall)
+		hall.configure(self)
+		soundscape.set_hall(true)
+		arena.hide()
+		apparatus.hide()
 	if mode == "survivor":
-		if director.annex != null:
-			hall = InspectionHall.new()
-			add_child(hall)
-			hall.configure(self)
-			soundscape.set_hall(true)
-			arena.hide()
-			apparatus.hide()
-			player.reset_body(hall.to_global(TrialSet.Annex.SPAWN),archetype,false)
-		else:
-			player.reset_body(EyesArena.SPAWN,archetype,false)
+		player.reset_body(hall.to_global(TrialSet.Annex.SPAWN) if hall != null else EyesArena.SPAWN,archetype,false)
 		actors.append(player)
 		if not player.footstep.is_connected(_player_step):
 			player.footstep.connect(_player_step)
@@ -267,6 +269,10 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 		squad_world = EyesSquadWorld.new()
 		squad_world.configure(self)
 		spectator_index = 0
+	if contract == "inspection":
+		inspection = InspectionMatch.new()
+		inspection.configure(self)
+	soundscape.set_room(hall if hall != null else arena)
 	_set_socket(0,true)
 	for eye in arena.eyes:
 		eye.visible = session_mode != "practice"
@@ -280,6 +286,8 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 			ui.toast("",0)
 		else:
 			ui.toast("One trial, at your own pace. F1 opens the field manual.",6.0)
+	elif inspection != null:
+		ui.toast(inspection.briefing(),6.0)
 	else:
 		ui.toast("Eight seconds of grace. Learn the chamber.",6.0)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -345,6 +353,9 @@ func _cleanup_match() -> void:
 	pressure_second = 0
 	socket_warning_left = 0.0
 	active_hint = ""
+	if inspection != null:
+		inspection.shutdown()
+		inspection = null
 	if hall != null:
 		hall.hide()
 		hall.queue_free()
@@ -473,8 +484,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if hall != null:
 			if event.is_action_pressed("interact"):
 				_interact_player()
-			elif event.is_action_pressed("ability") and player.use_ability():
-				soundscape.play("recover")
+			elif event.is_action_pressed("ability"):
+				if squad_world != null:
+					squad_world.try_ability(player)
+				elif player.use_ability():
+					soundscape.play("recover")
 			return
 		if event.is_action_pressed("drop"):
 			if player.carrying >= 0 or trial_world.has_cargo(player):
@@ -502,7 +516,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if squad_world != null:
 		squad_world.state.set_live(director.phase in ["hunt","escape"])
-	if hall != null:
+	if hall != null and director.is_practice():
 		hall.advance(delta)
 		return
 	noise_memory = maxf(0.0,noise_memory-delta)
@@ -525,6 +539,13 @@ func _physics_process(delta: float) -> void:
 		squad_world.step(delta)
 		if director.phase == "ended":
 			return
+	if inspection != null:
+		inspection.step(delta)
+		if mode == "survivor" and not punishment:
+			metrics.distance += Vector2(player.velocity.x,player.velocity.z).length()*delta
+		arena.eyes[director.eye_socket].look_at(socket_points[director.eye_socket]+eye_forward*15.0)
+		return
+	if squad_world != null:
 		var combined_rate: float = _update_player_objectives(delta,false)+_update_bots(delta,false)
 		director.charge_relay(delta*minf(1.8,combined_rate) if combined_rate > 0 else delta,combined_rate > 0)
 		if combined_rate > 0:
@@ -541,7 +562,7 @@ func _physics_process(delta: float) -> void:
 		_update_echo(delta)
 	if mode == "survivor":
 		metrics.distance += Vector2(player.velocity.x,player.velocity.z).length()*delta
-	arena.eyes[director.eye_socket].look_at(EyesArena.SOCKETS[director.eye_socket]+eye_forward*15.0)
+	arena.eyes[director.eye_socket].look_at(socket_points[director.eye_socket]+eye_forward*15.0)
 
 func _process(delta: float) -> void:
 	if mode == "menu":
@@ -586,7 +607,7 @@ func _set_socket(index: int, initial: bool = false) -> bool:
 			ui.toast("Blink needs 8 energy and a ready cooldown.",2.0)
 		return false
 	director.eye_socket = index
-	var target = Vector3(0,1,0)-EyesArena.SOCKETS[index]
+	var target = (hall.global_position if inspection != null else Vector3.ZERO)+Vector3.UP-socket_points[index]
 	eye_yaw = atan2(-target.x,-target.z)
 	eye_pitch = atan2(target.y,Vector2(target.x,target.z).length())
 	_update_eye_rotation()
@@ -600,10 +621,10 @@ func _set_socket(index: int, initial: bool = false) -> bool:
 func _update_eye_rotation() -> void:
 	eye_camera.rotation = Vector3(eye_pitch,eye_yaw,0)
 	eye_forward = -eye_camera.transform.basis.z
-	eye_camera.position = EyesArena.SOCKETS[director.eye_socket]+eye_forward*2.8
+	eye_camera.position = socket_points[director.eye_socket]+eye_forward*2.8
 
 func eye_origin() -> Vector3:
-	return EyesArena.SOCKETS[director.eye_socket]+eye_forward*2.65
+	return socket_points[director.eye_socket]+eye_forward*2.65
 
 func has_sight(origin: Vector3, target: Vector3) -> bool:
 	var query = PhysicsRayQueryParameters3D.create(origin,target,1)
@@ -629,14 +650,16 @@ func _update_eye_ai(delta: float) -> void:
 		last_seen = observed.target_point()
 		sight_memory = 3.0
 	var look_target = Vector3(sin(elapsed*0.27)*18,1.0,cos(elapsed*0.21)*17)
+	if inspection != null:
+		look_target = hall.to_global(Vector3(sin(elapsed*0.27)*8,1.0,cos(elapsed*0.21)*12))
 	if sight_memory > 0:
 		look_target = last_seen
 	elif noise_memory > 0:
 		look_target = last_noise
-	var desired = (look_target-EyesArena.SOCKETS[director.eye_socket]).normalized()
+	var desired = (look_target-socket_points[director.eye_socket]).normalized()
 	var tracking_speed: float = 0.65 if director.difficulty == "story" else 1.15
 	eye_forward = eye_forward.slerp(desired,minf(1.0,delta*tracking_speed)).normalized()
-	eye_camera.position = EyesArena.SOCKETS[director.eye_socket]+eye_forward*2.8
+	eye_camera.position = socket_points[director.eye_socket]+eye_forward*2.8
 	eye_camera.look_at(eye_camera.position+eye_forward)
 	eye_switch_left -= delta
 	if eye_switch_left <= 0:
@@ -648,16 +671,16 @@ func _update_eye_ai(delta: float) -> void:
 			for i in range(4):
 				if i == director.eye_socket:
 					continue
-				if has_sight(EyesArena.SOCKETS[i],remembered) and EyesArena.SOCKETS[i].distance_to(remembered) < best_distance:
-					best_distance = EyesArena.SOCKETS[i].distance_to(remembered)
+				if has_sight(socket_points[i],remembered) and socket_points[i].distance_to(remembered) < best_distance:
+					best_distance = socket_points[i].distance_to(remembered)
 					next_socket = i
 		_set_socket(next_socket)
 	ai_decision_left -= delta
 	if ai_decision_left > 0 or not visible_player:
 		return
 	ai_decision_left = 3.0 if director.difficulty == "story" else 1.45
-	for i in range(EyesArena.TRAP_POSITIONS.size()):
-		if observed.global_position.distance_to(EyesArena.TRAP_POSITIONS[i]) < 3.3 and traps[i].state == "idle":
+	for i in range(trap_points.size()):
+		if observed.global_position.distance_to(trap_points[i]) < 3.3 and traps[i].state == "idle":
 			if _activate_trap(i):
 				return
 	var mark_threshold: float = 60.0 if director.difficulty == "story" else 30.0
@@ -693,6 +716,9 @@ func _update_gaze(delta: float) -> void:
 		if a == player:
 			player_seen = seen
 		var gain = {"story":8.0,"standard":20.0,"ruthless":27.0}[director.difficulty]
+		# Tighter angles and less cover in the hall lengthen acquisition.
+		if inspection != null:
+			gain *= 0.6
 		if a.crouching:
 			gain *= 0.6
 		if a.archetype == "Veil" and a.ability_left > 0:
@@ -739,16 +765,16 @@ func _ally_step(loudness: float, actor: EyesSurvivor) -> void:
 func _activate_trap(index: int) -> bool:
 	if index < 0 or index >= traps.size() or traps[index].state != "idle":
 		return false
-	if not director.try_use("trap",eye_sees(EyesArena.TRAP_POSITIONS[index]+Vector3.UP*0.18)):
+	if not director.try_use("trap",eye_sees(trap_points[index]+Vector3.UP*0.18)):
 		return false
 	traps[index] = {"state":"warning","left":EyesArena.TRAP_WARNING,"hit":[]}
 	arena.set_trap(index,"warning")
 	metrics.traps_triggered += 1
-	soundscape.play_at("tension",EyesArena.TRAP_POSITIONS[index],1.0,-13)
+	soundscape.play_at("tension",trap_points[index],1.0,-13)
 	return true
 
 func _in_trap(actor: EyesSurvivor, index: int) -> bool:
-	var offset := actor.global_position - EyesArena.TRAP_POSITIONS[index]
+	var offset := actor.global_position - trap_points[index]
 	return Vector2(offset.x,offset.z).length() < EyesArena.TRAP_RADIUS and actor.global_position.y < 1.25
 
 func _trap_alert(actor: EyesSurvivor) -> Dictionary:
@@ -772,8 +798,8 @@ func _update_traps(delta: float) -> void:
 			t.state = "active"
 			t.left = 1.2
 			arena.set_trap(i,"active")
-			soundscape.play_at("trap",EyesArena.TRAP_POSITIONS[i])
-			arena.spray(EyesArena.TRAP_POSITIONS[i]+Vector3.UP*0.35,Color("f49e58"),0.55)
+			soundscape.play_at("trap",trap_points[i])
+			arena.spray(trap_points[i]+Vector3.UP*0.35,Color("f49e58"),0.55)
 		elif t.state == "active":
 			for a in actors:
 				if a.eliminated or a.downed or t.hit.has(a.get_instance_id()):
@@ -785,15 +811,15 @@ func _update_traps(delta: float) -> void:
 				t.state = "cooling"
 				t.left = 3.0
 				arena.set_trap(i,"idle")
-				soundscape.play_at("retract",EyesArena.TRAP_POSITIONS[i],1.0,-16)
+				soundscape.play_at("retract",trap_points[i],1.0,-16)
 		elif t.state == "cooling" and t.left <= 0:
 			t.state = "idle"
 
 func _aimed_trap() -> int:
 	var result = -1
 	var best: float = 0.975
-	for i in range(EyesArena.TRAP_POSITIONS.size()):
-		var p = EyesArena.TRAP_POSITIONS[i]+Vector3.UP*0.2
+	for i in range(trap_points.size()):
+		var p = trap_points[i]+Vector3.UP*0.2
 		var alignment = eye_forward.dot((p-eye_origin()).normalized())
 		if alignment > best and eye_sees(p):
 			best = alignment
@@ -852,7 +878,7 @@ func _eye_summon_input() -> void:
 func _summon_status(point: Vector3, preview: bool) -> String:
 	if shadows.size() >= 2:
 		return "limit"
-	if absf(point.x) > 24 or absf(point.z) > 21 or point.y > 0.3:
+	if point.y > 0.3 or (inspection == null and (absf(point.x) > 24 or absf(point.z) > 21)):
 		return "range"
 	var cell = Vector2i(roundi(point.x),roundi(point.z))
 	if not navigation.is_in_boundsv(cell) or navigation.is_point_solid(cell):
@@ -995,10 +1021,10 @@ func _drop_mote(actor: EyesSurvivor) -> void:
 func _interact_player() -> void:
 	if get_tree().paused or director == null or not director.is_live() or player.eliminated or player.downed:
 		return
+	if squad_world != null and squad_world.nearby_downed(player) != null:
+		return
 	if hall != null:
 		hall.interact()
-		return
-	if squad_world != null and squad_world.nearby_downed(player) != null:
 		return
 	if director.phase == "preparation":
 		ui.toast("The trials awaken when the grace ends.",2)
@@ -1125,7 +1151,7 @@ func _close_echo() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if director.phase == "ended" or get_tree().paused or mode == "menu" else Input.MOUSE_MODE_CAPTURED
 
 func _nearest_cell(at: Vector3) -> Vector2i:
-	var center = Vector2i(clampi(roundi(at.x),-25,25),clampi(roundi(at.z),-22,22))
+	var center := Vector2i(roundi(at.x),roundi(at.z)).clamp(navigation.region.position,navigation.region.end-Vector2i.ONE)
 	if not navigation.is_point_solid(center):
 		return center
 	for radius in range(1,8):
@@ -1134,7 +1160,7 @@ func _nearest_cell(at: Vector3) -> Vector2i:
 				var c = center+Vector2i(x,y)
 				if navigation.is_in_boundsv(c) and not navigation.is_point_solid(c):
 					return c
-	return Vector2i(0,20)
+	return navigation.region.get_center() if inspection != null else Vector2i(0,20)
 
 func _path(from: Vector3, to: Vector3) -> PackedVector2Array:
 	return navigation.get_point_path(_nearest_cell(from),_nearest_cell(to))
@@ -1260,8 +1286,8 @@ func _update_bots(delta: float, integrate_relay: bool = true) -> float:
 		a.bot_crouch = a.carrying >= 0 or trial_world.has_cargo(a) or (a.gaze > 25 and data.task != "hide")
 		# Avoid a warned trap by taking a perpendicular step into open navigation.
 		for t in range(traps.size()):
-			if traps[t].state == "warning" and a.global_position.distance_to(EyesArena.TRAP_POSITIONS[t]) < 2.6:
-				var away = (a.global_position-EyesArena.TRAP_POSITIONS[t]).normalized()
+			if traps[t].state == "warning" and a.global_position.distance_to(trap_points[t]) < 2.6:
+				var away = (a.global_position-trap_points[t]).normalized()
 				var escape_to = a.global_position+away*2.8
 				a.move_target = escape_to
 				a.bot_sprint = true
@@ -1352,7 +1378,7 @@ func _punishment_input() -> void:
 			player.respawn_shield = 5.0
 			player.invulnerability = 2.0
 			player.gaze = 0
-			player.global_position = EyesArena.SPAWN
+			player.global_position = hall.to_global(TrialSet.Annex.SPAWN) if inspection != null else EyesArena.SPAWN
 			metrics.punishments_survived += 1
 			soundscape.play("recover")
 			ui.toast("A second chance. Your next fall is final.",4)
@@ -1436,15 +1462,18 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 			arena.open_exit(true)
 			ui.toast("THREE SEALS BROKEN — the north door is open.",6)
 			soundscape.play("exit",1.0,-7)
-			arena.spray(EyesArena.EXIT_POSITION+Vector3.UP*2.0,Color("89d8c5"),1.45)
+			if inspection != null:
+				inspection.open_exit()
+			arena.spray((inspection.exit_point if inspection != null else EyesArena.EXIT_POSITION)+Vector3.UP*2.0,Color("89d8c5"),1.45)
 			for data in bots:
 				data.think = 0
 				data.hiding = 0
 	elif kind == "seal":
 		arena.set_seal(payload.seal,true)
-		ui.toast("%s — seal broken." % EyesTrialApparatus.TRIAL_NAMES[director.trial_for_slot(payload.seal)],4)
+		var title: String = ui.trial_name(director.trial_for_slot(payload.seal))
+		ui.toast("%s — seal broken." % title,4)
 		soundscape.play("seal",1,-10)
-		arena.spray(EyesArena.STATIONS[payload.seal]+Vector3.UP*2.0,Color("89d8c5"),0.65)
+		arena.spray((inspection.exit_point if inspection != null else EyesArena.STATIONS[payload.seal])+Vector3.UP*2.0,Color("89d8c5"),0.65)
 	elif kind == "delivery":
 		ui.toast("Whisper delivered  /  %d of 3" % payload.delivered,3)
 		arena.receivers[int(payload.delivered)-1].material_override = arena.mats.cyan
@@ -1508,6 +1537,7 @@ func _third_trial_feedback(kind: String, payload: Dictionary) -> void:
 			soundscape.play("blink",0.8,-20)
 
 func _end_practice(payload: Dictionary) -> void:
+	soundscape.set_room(null)
 	soundscape.set_exertion(0.0)
 	for actor in actors:
 		actor.active = false
@@ -1524,6 +1554,7 @@ func _end_practice(payload: Dictionary) -> void:
 	ui.show_practice_result(EyesPracticeGuide.snapshot(self,practice_journal))
 
 func _end_match(payload: Dictionary) -> void:
+	soundscape.set_room(null)
 	soundscape.set_exertion(0.0)
 	if squad_world != null:
 		squad_world.state.set_live(false)
@@ -1541,7 +1572,7 @@ func _end_match(payload: Dictionary) -> void:
 	if qa_capture.is_empty():
 		var file = FileAccess.open("user://last_observance.json",FileAccess.WRITE)
 		if file:
-			file.store_string(JSON.stringify({"schema_version":3,"game_version":"0.5.0","mode":session_mode,"session_mode":session_mode,"contract":contract,"trials":director.trial_set.slot_trials,"seed":seed_value,"difficulty":director.difficulty,"result":payload,"elapsed":elapsed,"metrics":metrics,"squad_summary":squad_world.summary() if squad_world != null else {},"events":event_log},"\t"))
+			file.store_string(JSON.stringify({"schema_version":3,"game_version":ProjectSettings.get_setting("application/config/version"),"mode":session_mode,"session_mode":session_mode,"contract":contract,"trials":director.trial_set.slot_trials,"seed":seed_value,"difficulty":director.difficulty,"result":payload,"elapsed":elapsed,"metrics":metrics,"squad_summary":squad_world.summary() if squad_world != null else {},"events":event_log},"\t"))
 
 func _update_hud() -> void:
 	var eye_mode = mode == "eye"
@@ -1580,7 +1611,7 @@ func _update_hud() -> void:
 		objective = "THE UNSEEN DOOR IS OPEN\nTAB shows the route north. Hold E at the door."
 	# The map uses the same walkable grid as the allies. Replan only on a
 	# change of cell and only for a survivor looking at the escape map.
-	if not eye_mode and director.phase == "escape" and ui.minimap.visible and not punishment:
+	if inspection == null and not eye_mode and director.phase == "escape" and ui.minimap.visible and not punishment:
 		var origin_cell := _nearest_cell(hud_actor.global_position)
 		if ui.map_route.is_empty() or ui.map_route[0] != Vector2(origin_cell):
 			ui.map_route = navigation.get_point_path(origin_cell,_nearest_cell(EyesArena.EXIT_POSITION))
@@ -1638,10 +1669,21 @@ func _update_hud() -> void:
 	var direction = ["NORTH  /  THE UNSEEN DOOR","WEST  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("silent"),"INACTIVE BAY")),"SOUTH  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("relay"),"INACTIVE BAY")),"EAST  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("echoes"),"INACTIVE BAY"))][int(angle/90)%4]
 	if hall != null:
 		direction = ["NORTH","WEST","SOUTH","EAST"][int(angle/90)%4] + "  /  INSPECTION HALL"
-		hint = hall.prompt()
-		objective = director.annex.hint()
+		if inspection != null:
+			for i in bot_positions.size():
+				bot_positions[i] = hall.to_local(bot_positions[i])
+			if not eye_mode and not punishment and not player.downed and not player.eliminated:
+				hint = inspection.prompt()
+				objective = inspection.objective()
+			elif punishment:
+				objective = "SECOND SIGHT / Return to the hall"
+		else:
+			hint = hall.prompt()
+			objective = director.annex.hint()
 	ui.update_hud({
 		"annex":hall != null, "stations":hall.points if hall != null else [],
+		"cover":hall.cover if hall != null else [], "plates":InspectionMatch.PLATES if inspection != null else [],
+		"hazards":traps if inspection != null else [],
 		"time":display_time, "phase":phase_text, "eye_commands":eye_commands, "trap_alert":_trap_alert(hud_actor),
 		"health_text":"ENERGY  %d / 100" % int(director.energy) if eye_mode else "%s  /  VITALITY  %d" % [hud_actor.archetype.to_upper(),int(hud_actor.health)],
 		"health":director.energy if eye_mode else hud_actor.health,
@@ -1650,7 +1692,7 @@ func _update_hud() -> void:
 		"ability":ability, "objective":objective, "hint":hint, "socket":director.eye_socket, "compass":direction,
 		"socket_warning":socket_warning_left,
 		"seals":director.seals, "progress":{"silent":director.progress_for_slot("silent"),"echoes":director.progress_for_slot("echoes"),"relay":director.progress_for_slot("relay")},
-		"position":hall.to_local(hud_actor.global_position) if hall != null else hud_actor.global_position,"bots":bot_positions,
+		"position":hall.to_local(socket_points[director.eye_socket] if eye_mode else hud_actor.global_position) if hall != null else hud_actor.global_position,"bots":bot_positions,
 	})
 	var mark_left := float(marked_until.get(hud_actor.get_instance_id(),0.0)) - elapsed
 	ui.flash_label.text = "DOWNED" if player.downed else ("MARKED  /  %d s" % ceili(mark_left) if mark_left > 0 and not eye_mode else "")

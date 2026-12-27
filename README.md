@@ -1,6 +1,6 @@
 # THE EYES
 
-### The Trial Workshop · Inspection Hall development branch
+### The Inspection · 0.6.0 Windows candidate
 
 **It cannot follow you. It only needs to see you.**
 
@@ -8,9 +8,9 @@ An original asymmetrical nightmare game by **Darknigthmare**. Break three seals
 and escape a hostile observatory while an enormous, immobile Eye watches real
 sightlines, commands traps, and summons stalking shadows. Lead four AI allies,
 choose their priorities and rescue one another under pressure. **The Trial
-Workshop** has 25 solo exercises across three pages. The first nine share
-their mechanisms with competitive matches. The other sixteen use the inspection
-hall to teach one trial family at a time.
+Workshop** has 25 solo exercises across three pages. All 25 can also appear in matches. The first nine belong
+to the observatory. **The Inspection** takes three of the other sixteen and
+runs them in sequence while the same Eye watches the changing room.
 
 This repository contains the playable **Godot prototype**, a detailed English
 **game bible covering all 25 source trials**, and a **UE5 Blueprint-only
@@ -22,8 +22,11 @@ one Eye; the new five-survivor Squad is local, with one human and four AI allies
 ## Start here
 
 **Current source** · Open `game/project.godot` with Godot 4.7.2 and press
-**F5**. In the Workshop choose **Next** to reach the new drills. See the
-[inspection hall guide and visual review](docs/qa/inspection/README.md).
+**F5**. Choose **The Inspection** under *Choose your observance*, then Solo,
+Squad or Eye. Try **Story / Keeper / seed 2** for a first run. See the
+[contract, controls and captures](docs/qa/inspection-contract/README.md)
+or the [individual exercise guide](docs/qa/inspection/README.md).
+The Windows verification workflow builds the 0.6.0 candidate from this branch.
 The downloadable package below remains the earlier nine-drill version.
 
 **[Windows x64 package — THE EYES 0.5.0](https://github.com/darknigthmare/THE_EYES/releases/download/v0.5.0/THE_EYES_v0.5.0_Windows_x64.zip)**
@@ -61,7 +64,7 @@ performance remain separate checks. The package is an unsigned development build
 
 Begin with **Trial Workshop** to learn an individual objective, or choose
 **Story / Keeper / First Observance** for a complete introductory match. The three
-match modes support First, Second, Third and Seeded Mix. The workshop selects a
+match modes support First, Second, Third, Seeded Mix and The Inspection. The workshop selects a
 trial directly. There is no online lobby or second local human controller.
 
 ### Practise, understand and retry
@@ -111,7 +114,12 @@ The first valid escape still wins for the whole team.
 
 ![Actual Squad HUD and physical allies](docs/qa/v0.4/squad.png)
 
-## Nine trials, three seals
+## Five contracts, three seals
+
+**The Inspection** uses a single hall, a single operator and three different
+trials. In Squad, **B** delegates the trial and **F** takes back control. A
+handover keeps completed checkpoints. Hold **E** at the north door for 1.5 s
+after the third seal. The other four contracts use three observatory bays.
 
 | Contract | Northwest | Northeast | South |
 | --- | --- | --- | --- |
@@ -199,8 +207,8 @@ for the renderer differences and the visual checks.
 | Area | Local prototype | Production direction |
 | --- | --- | --- |
 | World | A 54 × 48 m observatory with four sockets and a separate inspection hall | Four complete nightmare realms |
-| Sessions | Solo, local Squad, human Eye; four contracts; 25 individual practice drills | Networked 5–7 versus 1 play |
-| Content | Nine match trials and 16 additional solo adaptations, four archetypes | Full multiplayer rules, final rigs, animation and narrative assets |
+| Sessions | Solo, local Squad, human Eye; five contracts; 25 individual practice drills | Networked 5–7 versus 1 play |
+| Content | Nine observatory and sixteen inspection hall trials, four archetypes | Full multiplayer rules, final rigs, animation and narrative assets |
 | Cooperation | Orders, physical rescue, Keeper support, roster and ally spectating | Expanded cooperative kits and online coordination |
 | Persistence | Settings, schema-3 last-match ledger, separate schema-1 practice notebook with 25 × 4 records | Profile, reconnect and progression; no current mid-match save |
 | Unreal | Project foundation, ten CSV tables and Blueprint recipes | Playable maps and compiled Blueprint assets |

@@ -10,7 +10,88 @@ permissions:
   contents: read
 
 jobs:
+  candidate:
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.package.outputs.archive_sha256 }}
+    env:
+      GODOT_VERSION: 4.7.2
+      WINDOWS_TEMPLATE_SHA256: d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install the verified Godot version
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/eyes-godot"
+          curl --fail --location --retry 3 \
+            https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip \
+            --output "$RUNNER_TEMP/eyes-godot.zip"
+          printf '%s  %s\n' cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4 "$RUNNER_TEMP/eyes-godot.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/eyes-godot.zip" -d "$RUNNER_TEMP/eyes-godot"
+          chmod +x "$RUNNER_TEMP/eyes-godot/Godot_v4.7.2-stable_linux.x86_64"
+      - name: Import the checked-out project
+        run: |
+          "$RUNNER_TEMP/eyes-godot/Godot_v4.7.2-stable_linux.x86_64" --headless --path game --editor --import
+      - name: Retrieve and verify the official Windows template
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/fetch_export_templates.py \
+            --version "$GODOT_VERSION" \
+            --destination "$RUNNER_TEMP/eyes-templates" \
+            --platform windows
+          printf '%s  %s\n' "$WINDOWS_TEMPLATE_SHA256" "$RUNNER_TEMP/eyes-templates/windows_release_x86_64.exe" | sha256sum --check
+
+      - name: Export and structurally verify the Windows package
+        shell: bash
+        run: |
+          python3 tools/build_windows.py \
+            --godot "$RUNNER_TEMP/eyes-godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" \
+            --template "$RUNNER_TEMP/eyes-templates/windows_release_x86_64.exe" \
+            --output "$RUNNER_TEMP/eyes-windows-build"
+
+      - name: Prepare the unchanged candidate archive and provenance
+        id: package
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, shutil
+          from pathlib import Path
+          temporary = Path(os.environ['RUNNER_TEMP'])
+          built = temporary / 'eyes-windows-build'
+          assets = temporary / 'eyes-release-assets'
+          assets.mkdir()
+          archive, = built.glob("THE_EYES_v*_Windows_x64.zip")
+          info = json.loads((built / 'BUILD_INFO.json').read_text(encoding='utf-8'))
+          assert info['source_commit'] == os.environ['GITHUB_SHA'], info
+          assert info['source_worktree_dirty'] is False, info
+          assert archive.stem == f"THE_EYES_v{info['project_version']}_Windows_x64", info
+          assert info['template_sha256'] == os.environ['WINDOWS_TEMPLATE_SHA256'], info
+          assert info['godot_version'].startswith(os.environ['GODOT_VERSION'] + '.stable'), info
+          shutil.copy2(archive, assets / archive.name)
+          shutil.copy2(built / 'BUILD_INFO.json', assets / 'BUILD_INFO.json')
+          with archive.open('rb') as stream:
+              digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+          (assets / 'SHA256SUMS.txt').write_text(f'{digest}  {archive.name}\n', encoding='utf-8')
+          with Path(os.environ['GITHUB_OUTPUT']).open('a', encoding='utf-8') as output:
+              output.write(f'archive_sha256={digest}\n')
+
+      - name: Keep the Windows candidate for testing
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: THE_EYES-Windows-x64-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/eyes-release-assets/
+          if-no-files-found: error
+          retention-days: 14
+
   windows:
+    needs: candidate
     runs-on: windows-latest
     timeout-minutes: 25
     defaults:
@@ -39,9 +120,16 @@ jobs:
           with zipfile.ZipFile(archive) as source:
               source.extractall(temp / "godot")
 
-      - name: Import, verify 37 Windows startups, run presentation and sound tests, and profile simulation
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact }}
+          path: ${{ runner.temp }}/candidate
+
+      - name: Verify 40 Windows startups from source and 40 from the exact export, then profile simulation
+        env:
+          ARCHIVE_SHA256: ${{ needs.candidate.outputs.sha256 }}
         run: |
-          import json, os, re, subprocess, sys
+          import hashlib, json, os, re, subprocess, sys, zipfile
           from pathlib import Path
           temp = Path(os.environ["RUNNER_TEMP"])
           exe = temp / "godot" / (os.environ["GODOT"] + "_console.exe")
@@ -78,8 +166,21 @@ jobs:
           trials += json.loads(re.search(r"^const IDS\s*=\s*(\[.*?\])", annex, re.M | re.S)[1])
           if len(trials) != 25 or len(set(trials)) != 25 or not all(re.fullmatch("[a-z_]+", t) for t in trials):
               raise SystemExit("Expected 25 unique Workshop IDs")
-          scenarios = [(r, c, "") for c in ("first", "second", "third", "mix") for r in ("survivor", "eye", "squad")]
+          scenarios = [(r, c, "") for c in ("first", "second", "third", "mix", "inspection") for r in ("survivor", "eye", "squad")]
           scenarios += [("practice", "practice", t) for t in trials]
+          archive, = (temp / "candidate").rglob("THE_EYES_v*_Windows_x64.zip")
+          if hashlib.sha256(archive.read_bytes()).hexdigest() != os.environ["ARCHIVE_SHA256"]:
+              raise RuntimeError("Export archive checksum mismatch")
+          with zipfile.ZipFile(archive) as source:
+              source.extractall(temp / "unpacked")
+          package = temp / "unpacked" / archive.stem
+          build = json.loads((package / "BUILD_INFO.json").read_text(encoding="utf-8"))
+          if build["source_commit"] != os.environ["GITHUB_SHA"] or build["source_worktree_dirty"] is not False:
+              raise RuntimeError("Unexpected export provenance")
+          binary = package / "THE_EYES.exe"
+          if hashlib.sha256(binary.read_bytes()).hexdigest() != build["executable_sha256"]:
+              raise RuntimeError("Export executable checksum mismatch")
+          editor = common
           passed = []
           for role, contract, trial in scenarios:
               label = f"{contract}-{trial or role}"
@@ -89,15 +190,19 @@ jobs:
               if trial:
                   args.append(f"--trial={trial}")
                   marker += f" trial_id={trial}"
-              if marker not in run(label, *args):
-                  raise RuntimeError(f"{label} did not confirm {marker}")
-              passed.append(label)
+              for origin, common in [("source", editor), ("export", [binary, "--headless", "--audio-driver", "Dummy"])]:
+                  case = origin + "-" + label
+                  if marker not in run(case, *args):
+                      raise RuntimeError(f"{case} did not confirm {marker}")
+                  passed.append(case)
+          common = editor
 
           def script(name, *args):
               return run(name, "--fixed-fps", "60", "--script", f"res://tests/{name}.gd", *args)
 
           suites = []
-          for name, title in [("test_presentation", "Presentation"), ("test_soundscape", "Soundscape")]:
+          for name, title in [("test_presentation", "Presentation"), ("test_soundscape", "Soundscape"),
+                              ("test_hauntings", "Hauntings"), ("test_inspection_state", "Inspection state")]:
               summary = next((line for line in script(name)
                               if re.fullmatch(title + r": [1-9]\d* cases, [1-9]\d* assertions, 0 failures", line)), None)
               if not summary:
@@ -113,11 +218,12 @@ jobs:
                   p["frames"] != 120 or p["display"] != "headless" for p in profiles):
               raise RuntimeError("Incomplete simulation profile")
           report = {"commit": os.environ["GITHUB_SHA"], "engine": os.environ["GODOT"],
-                    "archive_sha512": os.environ["GODOT_SHA512"], "mode": "Windows headless from source",
+                    "archive_sha512": os.environ["GODOT_SHA512"], "mode": "Windows headless source and export",
+                    "candidate_sha256": os.environ["ARCHIVE_SHA256"],
                     "startups": passed, "suites": suites, "simulation_profiles": profiles}
           (logs / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
-              print(f"Passed {len(passed)} Windows headless startups from source and both suites. "
+              print(f"Passed {len(passed)} Windows headless startups across source and export, plus four suites. "
                     "Six simulation profiles are included. These timings exclude graphics.", file=file)
 
       - name: Verify native Windows rendering with ANGLE

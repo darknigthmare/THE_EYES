@@ -6,6 +6,17 @@ Page one contains the nine match drills described below. Use Next for the
 E interacts, Tab opens the local map and H folds the guide. The local schema-1
 notebook also accepts older records and tracks 25 trials across four roles.
 
+## The Inspection in 0.6.0
+
+Select **The Inspection** before starting Solo, Squad or Eye. Seeds 1–16
+open with each trial on Workshop pages two and three in catalogue order.
+The next two trials are drawn without replacement. Try **Story / Keeper / 2**.
+You have eight seconds of grace. Keep moving between the side partitions,
+check **Tab** for traps and reach a station within 1.9 m with a clear view.
+In Squad, **B** lets an ally operate, **F** returns control and **V** holds
+position. Changing operators keeps secured checkpoints. After three seals,
+hold **E** at the north door for 1.5 s. See the [contract guide](qa/inspection-contract/README.md).
+
 ## Published Windows version
 
 Version **0.5.0** is a local 3D Godot prototype with **Solo Survivor, a human-plus-four-AI

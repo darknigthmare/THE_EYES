@@ -12,6 +12,10 @@ var tube := CylinderMesh.new()
 static func build(arena, parent: Node3D, half_size: Vector2) -> void:
 	var works = new()
 	works._assemble(arena,parent,half_size)
+	var decay := preload("res://scripts/environmental_decay.gd").new()
+	decay.name = "EnvironmentalDecay"
+	parent.add_child(decay)
+	decay.build(arena,half_size)
 
 
 func _assemble(arena, parent: Node3D, half_size: Vector2) -> void:

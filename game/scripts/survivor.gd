@@ -32,6 +32,7 @@ var respawn_shield: float = 0.0
 var facing: float = 0.0
 var move_target: Vector3 = Vector3.ZERO
 var bot_sprint: bool = false
+var bot_jump: bool = false
 var bot_crouch: bool = false
 var bot_hold: bool = false
 var mouse_sensitivity: float = 0.0022
@@ -112,6 +113,7 @@ func reset_body(at: Vector3, role: String, bot: bool) -> void:
 	archetype = role if ARCHETYPES.has(role) else "Veil"
 	params = ARCHETYPES[archetype]
 	is_bot = bot
+	bot_jump = false
 	health = 100.0
 	stamina = params.stamina
 	gaze = 0.0
@@ -171,6 +173,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		head.rotation.x = pitch
 
 func _physics_process(delta: float) -> void:
+	var requested_jump := bot_jump
+	bot_jump = false
 	if not active or eliminated:
 		return
 	invulnerability = maxf(0.0,invulnerability-delta)
@@ -224,7 +228,7 @@ func _physics_process(delta: float) -> void:
 	velocity.z = move_toward(velocity.z,movement.z*speed,delta*25.0)
 	if not is_on_floor():
 		velocity.y -= 21.0*delta
-	elif not is_bot and not controls_locked and Input.is_action_just_pressed("jump") and stamina >= 8.0:
+	elif not controls_locked and (requested_jump if is_bot else Input.is_action_just_pressed("jump")) and stamina >= 8.0:
 		velocity.y = 6.2
 		stamina -= 8.0
 	move_and_slide()
@@ -251,6 +255,8 @@ func damage(amount: float) -> bool:
 	if eliminated or downed or not is_finite(amount) or amount <= 0 or invulnerability > 0 or respawn_shield > 0:
 		return false
 	health = maxf(0.0,health-amount)
+	if rig != null and not motion_reduced:
+		rig.recoil = 1.0
 	invulnerability = 1.35
 	return true
 

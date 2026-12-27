@@ -2,7 +2,7 @@
 
 Open the source project with Godot 4.7.2. Choose **Trial Workshop** and use
 **Next** for the inspection hall. The nine drills on page one also appear in
-matches. The other sixteen are solo adaptations of the [trial catalogue](../../bible/06_TRIAL_CATALOGUE.md).
+matches. The other sixteen are hall adaptations of the [trial catalogue](../../bible/06_TRIAL_CATALOGUE.md).
 They share a room, with a different layout, set of mechanisms and rules for each
 exercise. Each attempt starts with the selected seed and a fresh set of checkpoints.
 The same local schema-1 notebook records attempts, completions and best times for
@@ -39,8 +39,8 @@ No global timer runs in the Workshop. Individual mechanisms have their own windo
 [Labyrinth with the guide open](labyrinth.png) · [Masks with the guide folded](masks.png)
 
 The solo rules use a sled in place of a second human, timed lane admission for the
-maze, and floor markings to represent elevated paths. Full realms, online co-op,
-match AI and competitive balancing for these sixteen designs remain open.
+maze, and floor markings to represent elevated paths. [The Inspection](../inspection-contract/README.md) adds competitive matches and AI for all sixteen.
+Full realms, online co-op and wider playtesting remain open.
 
 ## Art and audio
 

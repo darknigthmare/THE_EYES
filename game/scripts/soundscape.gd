@@ -6,8 +6,9 @@ const CUES = [
 	"step","warning","seal","fail","echo","pickup","blink","heartbeat",
 	"tension","trap","retract","mark","shadow","checkpoint","deposit","drop",
 	"cut","exit","sight","hidden","hurt","recover","victory","defeat",
-	"rumble","duct","creak","breath"
+	"rumble","duct","creak","breath","drip","apparition"
 ]
+const DECAY_RANGE = {"drip":22.0, "apparition":33.0}
 const VOICES = {"echo":4, "pickup":2, "step":2, "warning":2, "seal":3, "deposit":2}
 const COOLDOWN_MS = {"step":75, "pickup":80, "hurt":120, "fail":120, "warning":100}
 const FOREGROUND = ["warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
@@ -32,6 +33,7 @@ var _room_bus: StringName
 var _blocked_bus: StringName
 var _reverb: AudioEffectReverb
 var _hall := false
+var _decay
 var _spatial: Array[AudioStreamPlayer3D] = []
 var _probe_left := 0.0
 var _probe_index := 0
@@ -115,6 +117,25 @@ func set_hall(active: bool) -> void:
 		_reverb.room_size = 0.56 if active else 0.78
 		_reverb.predelay_msec = 18.0 if active else 36.0
 
+# The room owns its visuals even when playback is disabled. Switching rooms
+# also cuts off the previous impact and apparition without touching the result cue.
+func set_room(room: Node3D) -> void:
+	if is_instance_valid(_decay):
+		_decay.activate(null)
+	_decay = null
+	if room != null:
+		_decay = room.get_node_or_null("EnvironmentalDecay")
+		if _decay != null:
+			_decay.activate(self)
+
+func stop_decay() -> void:
+	for key in DECAY_RANGE:
+		for voice in _voices.get(key + "_world",[]):
+			voice.stop()
+
+func foreground_active() -> bool:
+	return _duck_left > 0.0
+
 func set_exertion(fraction: float) -> void:
 	if not enabled or sounds.is_empty():
 		return
@@ -167,15 +188,18 @@ func _probe_sources() -> void:
 		_probe_index = (_probe_index + 1) % _spatial.size()
 		if not source.playing:
 			continue
-		# Layer 1 is architecture. A small lift avoids counting the floor as
-		# an obstacle for vents, floor traps and low summon anchors.
-		var ray := PhysicsRayQueryParameters3D.create(camera.global_position,source.global_position + Vector3.UP*0.15,1)
-		var bus := _room_bus if space.intersect_ray(ray).is_empty() else _blocked_bus
-		if source.bus != bus:
-			source.bus = bus
+		_route_source(source,camera.global_position,space)
 		budget -= 1
 		if budget == 0:
 			break
+
+func _route_source(source: AudioStreamPlayer3D, listener: Vector3, space: PhysicsDirectSpaceState3D) -> void:
+	# Layer 1 is architecture. A small lift avoids counting the floor as
+	# an obstacle for vents, floor traps and low summon anchors.
+	var ray := PhysicsRayQueryParameters3D.create(listener,source.global_position + Vector3.UP*0.15,1)
+	var bus := _room_bus if space.intersect_ray(ray).is_empty() else _blocked_bus
+	if source.bus != bus:
+		source.bus = bus
 
 func play(key: String, pitch: float = 1.0, volume: float = -10.0) -> void:
 	_play(key,Vector3.INF,pitch,volume)
@@ -204,7 +228,7 @@ func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
 			voice = AudioStreamPlayer3D.new()
 			# Linear attenuation across the observatory keeps nearby warnings legible.
 			voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
-			voice.max_distance = 65.0
+			voice.max_distance = DECAY_RANGE.get(key,65.0)
 			_spatial.append(voice)
 		else:
 			voice = AudioStreamPlayer.new()
@@ -216,9 +240,14 @@ func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
 		voice.global_position = point
 	if spatial or key in ["step","cut","checkpoint","deposit","drop","exit"]:
 		voice.bus = _room_bus
+	# A drip's transient ends before the next periodic occlusion probe.
+	if spatial and key == "drip" and Engine.is_in_physics_frame():
+		var camera := get_viewport().get_camera_3d()
+		if camera != null:
+			_route_source(voice,camera.global_position,camera.get_world_3d().direct_space_state)
 	if key in FOREGROUND:
 		_duck_left = maxf(_duck_left,voice.stream.get_length()/pitch)
-	if key in ROOM_SOUNDS or key == "breath":
+	if key in ROOM_SOUNDS or key in DECAY_RANGE or key == "breath":
 		_bed_levels[voice] = volume
 		volume += _duck_db
 	voice.pitch_scale = pitch
@@ -233,11 +262,15 @@ func set_enabled(value: bool) -> void:
 	if enabled:
 		_start_ambience.call_deferred()
 	else:
-		clear_effects()
+		_reset_voices()
 		if is_instance_valid(ambience):
 			ambience.stop()
 
 func clear_effects() -> void:
+	set_room(null)
+	_reset_voices()
+
+func _reset_voices() -> void:
 	for pool in _voices.values():
 		for voice in pool:
 			voice.stop()
@@ -255,6 +288,7 @@ func _exit_tree() -> void:
 	stop_all()
 
 func stop_all() -> void:
+	set_room(null)
 	set_physics_process(false)
 	for child in get_children():
 		if child is AudioStreamPlayer or child is AudioStreamPlayer3D:

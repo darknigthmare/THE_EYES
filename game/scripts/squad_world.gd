@@ -219,8 +219,8 @@ func _move(data: Dictionary, point: Vector3, delta: float, sprint: bool) -> void
 		actor.move_target = actor.global_position
 	# Real trap telegraphs interrupt a stationary hold and make allies move away.
 	for index in range(game.traps.size()):
-		if game.traps[index].state == "warning" and actor.global_position.distance_to(EyesArena.TRAP_POSITIONS[index]) < 2.6:
-			var away = actor.global_position-EyesArena.TRAP_POSITIONS[index]
+		if game.traps[index].state == "warning" and actor.global_position.distance_to(game.trap_points[index]) < 2.6:
+			var away = actor.global_position-game.trap_points[index]
 			away.y = 0.0
 			if away.length() < 0.1:
 				away = Vector3.RIGHT
@@ -249,7 +249,10 @@ func drive_bot(data: Dictionary, number: int, delta: float) -> bool:
 		return true
 	state.cancel_revive(id)
 	var follow = order == "follow" and eligible(game.player)
-	if game.director.phase != "escape" and (follow or order == "hold"):
+	# Once the leader falls, the replacement must be able to leave a hold
+	# position to operate the inspection, even before a rescue finishes.
+	var replacing: bool = game.inspection != null and actor == game.inspection.operator
+	if game.director.phase != "escape" and not replacing and (follow or order == "hold"):
 		var point: Vector3 = hold_points.get(id,actor.global_position)
 		data.task = "follow" if follow else "hold"
 		if follow:
