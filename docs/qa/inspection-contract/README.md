@@ -72,8 +72,12 @@ godot --path game --rendering-method gl_compatibility --resolution 640x400 --aud
 | Squad, delegated work against AI | 3 | Illusions → Marionette → Gauntlet | 3 seals, 1 escape |
 
 These three routes test complete matches. A separate pilot test runs every
-hall trial in isolation. Competitive balance against a human Eye remains
-unmeasured.
+hall trial in isolation. The pressure test plays each of the 16 openings
+until the first seal. It attempts to mark the operator, arm the southwest
+plate, summon a shadow on the approach and blink east after five seconds of
+hunting. The usual range, sight, energy and cooldown checks apply. A fast
+finish can pre-empt the blink. Competitive balance against a human Eye
+remains unmeasured.
 
 | Draw calls by camera on llvmpipe | Previous branch revision 77fd58e | 0.6.0 |
 | --- | ---: | ---: |

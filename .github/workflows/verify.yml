@@ -50,7 +50,8 @@ jobs:
                     'test_practice_state.gd', 'test_practice_records.gd', 'test_practice_ui.gd',
                     'test_practice_world.gd', 'test_practice_routes.gd',
                     'test_annex_trials.gd', 'test_inspection_hall.gd', 'test_inspection_routes.gd',
-                    'test_inspection_state.gd', 'test_inspection_pilot.gd', 'test_inspection_contract.gd',
+                    'test_inspection_state.gd', 'test_inspection_pilot.gd',
+                    'test_inspection_pressure.gd', 'test_inspection_contract.gd',
                     'test_hauntings.gd', 'test_soundscape.gd', 'test_anatomy.gd']
           for suite in suites:
               cases.append((suite, [godot, '--headless', '--path', 'game', '--fixed-fps', '60',

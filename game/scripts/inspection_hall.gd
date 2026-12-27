@@ -260,7 +260,7 @@ func prompt() -> String:
 
 
 func _admitted(actor: EyesSurvivor) -> bool:
-	if get_tree().paused or rules.completed or rules != game.director.annex or actor.downed or actor.eliminated:
+	if get_tree().paused or rules != game.director.annex or actor.downed or actor.eliminated:
 		return false
 	if game.director.is_practice():
 		return game.director.practice.active
@@ -270,7 +270,7 @@ func _admitted(actor: EyesSurvivor) -> bool:
 func interact(actor: EyesSurvivor = null) -> void:
 	if actor == null:
 		actor = game.player
-	if not _admitted(actor):
+	if rules.completed or not _admitted(actor):
 		return
 	# Timed platforms can move between an input event and the previous physics tick.
 	points = rules.stations()
@@ -287,6 +287,8 @@ func advance(delta: float, actor: EyesSurvivor = null) -> void:
 		actor = game.player
 	if not _admitted(actor):
 		return
+	# A movement sample can finish a trial between station interactions.
+	# The rules ignore further steps but the director still needs the result.
 	var speed := Vector2(actor.velocity.x,actor.velocity.z).length()
 	rules.step(delta,to_local(actor.global_position),actor.crouching,speed,actor.bot_hold if actor.is_bot else Input.is_action_pressed("interact"))
 	_present(false)

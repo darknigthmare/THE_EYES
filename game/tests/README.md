@@ -33,6 +33,7 @@ godot --headless --path game --editor --import
 | `test_inspection_routes.gd` | Sixteen Keeper drills through movement, jump, crouch and interact inputs |
 | `test_inspection_state.gd` | Seed coverage, transfer, powers, admission, live map and order changes |
 | `test_inspection_pilot.gd` | Physical AI routes for all sixteen trials without an opposing Eye |
+| `test_inspection_pressure.gd` | All sixteen competitive openings with a scripted Eye using live powers |
 | `test_inspection_contract.gd` | Three full matches with one result per session and restoration of the observatory |
 | `test_hauntings.gd` | Decay geometry, positional sound, occlusion, reduced motion and room lifecycle |
 | `test_anatomy.gd` | Eye transitions, reduced motion, skinned costumes, garment movement and collision invariants |
@@ -46,7 +47,7 @@ godot --headless --path game --fixed-fps 60 --audio-driver Dummy --script res://
 godot --headless --path game --fixed-fps 60 --audio-driver Dummy --script res://tests/test_third_survivor_route.gd
 ```
 
-The Linux verification workflow enumerates the 26 scripts above, then runs
+The Linux verification workflow enumerates the 27 scripts above, then runs
 the native presentation suite separately. It rejects engine diagnostics even
 when Godot returns zero and gives each process a bounded timeout.
 Measured counts and outcomes are in the [v0.5 verification report](../../docs/qa/V0_5_VERIFICATION.md).
@@ -126,7 +127,7 @@ The Windows workflow starts 40 scenarios from source and the same 40 from
 the exact x64 candidate ZIP. Fifteen cover three roles across five contracts.
 The remaining 25 start one Workshop trial each. It checks the archive and
 executable hashes, source commit and clean worktree before running the build.
-It also runs sound, hauntings, inspection state and presentation, six headless
+It also runs sound, hauntings, inspection state, hall and presentation, six headless
 profiles, nine native ANGLE captures and six short native profiles. The
 artifact includes logs, frame times and the adapter reported by Godot.
 See the [inspection review](../../docs/qa/inspection/README.md) for profiling

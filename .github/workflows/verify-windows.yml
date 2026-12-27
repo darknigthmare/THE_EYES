@@ -202,7 +202,8 @@ jobs:
 
           suites = []
           for name, title in [("test_presentation", "Presentation"), ("test_soundscape", "Soundscape"),
-                              ("test_hauntings", "Hauntings"), ("test_inspection_state", "Inspection state")]:
+                              ("test_hauntings", "Hauntings"), ("test_inspection_state", "Inspection state"),
+                              ("test_inspection_hall", "Inspection hall")]:
               summary = next((line for line in script(name)
                               if re.fullmatch(title + r": [1-9]\d* cases, [1-9]\d* assertions, 0 failures", line)), None)
               if not summary:
@@ -223,7 +224,7 @@ jobs:
                     "startups": passed, "suites": suites, "simulation_profiles": profiles}
           (logs / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
-              print(f"Passed {len(passed)} Windows headless startups across source and export, plus four suites. "
+              print(f"Passed {len(passed)} Windows headless startups across source and export, plus five suites. "
                     "Six simulation profiles are included. These timings exclude graphics.", file=file)
 
       - name: Verify native Windows rendering with ANGLE
