@@ -56,6 +56,8 @@ var punishment_room: Node3D
 var punishment_ring: MeshInstance3D
 var active_hint: String = ""
 var marked_until: Dictionary = {}
+var player_seen := false
+var pressure_second := 0
 var metrics: Dictionary = {}
 var event_log: Array[Dictionary] = []
 var qa_capture: String = ""
@@ -317,6 +319,14 @@ func _release_gameplay_input() -> void:
 
 func _cleanup_match() -> void:
 	_release_gameplay_input()
+	soundscape.clear_effects()
+	arena.clear_bursts()
+	for i in range(traps.size()):
+		arena.set_trap(i,"idle")
+	player_seen = false
+	pressure_second = 0
+	socket_warning_left = 0.0
+	active_hint = ""
 	practice_records.abandon_attempt()
 	if director != null:
 		director.trial_set.set_live(false)
@@ -437,6 +447,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					_close_echo()
 			return
 		if event.is_action_pressed("drop"):
+			if player.carrying >= 0 or trial_world.has_cargo(player):
+				soundscape.play("drop")
 			trial_world.release(player)
 			ui.toast("Hands free. Required cargo returns safely to its source.",3)
 		elif event.is_action_pressed("reverse"):
@@ -448,7 +460,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ability") and (squad_world.try_ability(player) if squad_world != null else player.use_ability()):
 			if squad_world == null or player.archetype != "Keeper":
 				ui.toast({"Veil":"Quiet Step — your presence fades.","Tinker":"Overclock — the mechanism answers.","Runner":"Second Wind — keep moving.","Keeper":"Mend — thirty vitality restored."}[player.archetype],3)
-			soundscape.play("pickup",0.8)
+				soundscape.play("recover" if player.archetype == "Keeper" else "pickup",0.8)
 
 func _physics_process(delta: float) -> void:
 	if mode == "menu" or director == null or director.phase == "ended" or get_tree().paused:
@@ -464,6 +476,10 @@ func _physics_process(delta: float) -> void:
 	socket_warning_left = maxf(0.0,socket_warning_left-delta)
 	mote_notice_left = maxf(0.0,mote_notice_left-delta)
 	if not director.is_practice():
+		var remaining := ceili(director.escape_left if director.phase == "escape" else director.time_left)
+		if remaining <= 10 and remaining != pressure_second:
+			soundscape.play("heartbeat",1.0,-17)
+		pressure_second = remaining
 		if mode == "survivor":
 			_update_eye_ai(delta)
 		_update_gaze(delta)
@@ -495,7 +511,8 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if mode == "menu":
-		menu_elapsed += delta
+		if not arena.reduced_motion:
+			menu_elapsed += delta
 		menu_camera.position = Vector3(-13+sin(menu_elapsed*0.10)*1.2,5.8,19)
 		menu_camera.look_at(Vector3(3,6,-16))
 	elif director != null:
@@ -631,11 +648,16 @@ func _perceived_squad_target() -> EyesSurvivor:
 
 func _update_gaze(delta: float) -> void:
 	if director.phase == "preparation" or socket_warning_left > 0:
+		player_seen = false
 		return
+	var was_seen := player_seen
+	player_seen = false
 	for a in actors:
 		if a.eliminated or a.downed or (a == player and punishment):
 			continue
 		var seen = eye_sees(a.target_point()) and a.respawn_shield <= 0
+		if a == player:
+			player_seen = seen
 		var gain = {"story":8.0,"standard":20.0,"ruthless":27.0}[director.difficulty]
 		if a.crouching:
 			gain *= 0.6
@@ -656,6 +678,8 @@ func _update_gaze(delta: float) -> void:
 		if a.gaze >= 100.0:
 			a.gaze = 35.0
 			_hurt(a,{"story":22.0,"standard":30.0,"ruthless":40.0}[director.difficulty],"The gaze found you. Break line of sight.")
+	if player_seen != was_seen and not punishment and not player.downed and not player.eliminated:
+		soundscape.play("sight" if player_seen else "hidden",1.0,-17)
 
 func _player_step(loudness: float) -> void:
 	if mode != "survivor" or punishment or player.downed or player.eliminated:
@@ -683,11 +707,23 @@ func _activate_trap(index: int) -> bool:
 		return false
 	if not director.try_use("trap",eye_sees(EyesArena.TRAP_POSITIONS[index]+Vector3.UP*0.18)):
 		return false
-	traps[index] = {"state":"warning","left":1.5,"hit":[]}
+	traps[index] = {"state":"warning","left":EyesArena.TRAP_WARNING,"hit":[]}
 	arena.set_trap(index,"warning")
 	metrics.traps_triggered += 1
-	soundscape.play("warning",1.0,-13)
+	soundscape.play_at("tension",EyesArena.TRAP_POSITIONS[index],1.0,-13)
 	return true
+
+func _in_trap(actor: EyesSurvivor, index: int) -> bool:
+	var offset := actor.global_position - EyesArena.TRAP_POSITIONS[index]
+	return Vector2(offset.x,offset.z).length() < EyesArena.TRAP_RADIUS and actor.global_position.y < 1.25
+
+func _trap_alert(actor: EyesSurvivor) -> Dictionary:
+	if mode == "eye" or director.is_practice() or actor.eliminated or actor.downed or punishment:
+		return {}
+	for i in range(traps.size()):
+		if traps[i].state in ["warning","active"] and _in_trap(actor,i):
+			return {"state":traps[i].state,"left":traps[i].left}
+	return {}
 
 func _update_traps(delta: float) -> void:
 	for i in range(traps.size()):
@@ -695,22 +731,27 @@ func _update_traps(delta: float) -> void:
 		if t.state == "idle":
 			continue
 		t.left -= delta
-		if t.state == "warning" and t.left <= 0:
+		if t.state == "warning":
+			if t.left > 0:
+				arena.update_trap_warning(i,t.left)
+				continue
 			t.state = "active"
 			t.left = 1.2
 			arena.set_trap(i,"active")
+			soundscape.play_at("trap",EyesArena.TRAP_POSITIONS[i])
+			arena.spray(EyesArena.TRAP_POSITIONS[i]+Vector3.UP*0.35,Color("f49e58"),0.55)
 		elif t.state == "active":
 			for a in actors:
 				if a.eliminated or a.downed or t.hit.has(a.get_instance_id()):
 					continue
-				var offset = a.global_position-EyesArena.TRAP_POSITIONS[i]
-				if Vector2(offset.x,offset.z).length() < 1.85 and a.global_position.y < 1.25:
+				if _in_trap(a,i):
 					_hurt(a,35.0,"The floor was marked. Leave the warning ring.")
 					t.hit.append(a.get_instance_id())
 			if t.left <= 0:
 				t.state = "cooling"
 				t.left = 3.0
 				arena.set_trap(i,"idle")
+				soundscape.play_at("retract",EyesArena.TRAP_POSITIONS[i],1.0,-16)
 		elif t.state == "cooling" and t.left <= 0:
 			t.state = "idle"
 
@@ -755,30 +796,43 @@ func _mark(actor: EyesSurvivor) -> bool:
 	if actor not in actors or actor.eliminated or actor.downed or not director.try_use("mark",eye_sees(actor.target_point())):
 		return false
 	marked_until[actor.get_instance_id()] = elapsed+6.0
-	soundscape.play("warning",0.72,-14)
+	soundscape.play("mark",1.0,-14)
+	arena.pulse_iris(director.eye_socket)
 	if actor == player:
 		ui.toast("MARKED — the gaze grows faster. Find cover.",4)
 	return true
 
-func _eye_summon_input() -> void:
+func _aimed_floor() -> Dictionary:
 	var query = PhysicsRayQueryParameters3D.create(eye_camera.global_position,eye_camera.global_position+eye_forward*62.0,1)
 	var hit = get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty() or hit.normal.y < 0.8:
+	return hit if not hit.is_empty() and hit.normal.y >= 0.8 else {}
+
+func _eye_summon_input() -> void:
+	var hit := _aimed_floor()
+	if hit.is_empty():
 		ui.toast("Aim at an open floor area to call a shadow.",2.5)
 		return
 	if not _summon(hit.position):
 		ui.toast("Need 45 energy, open ground and 3 m from survivors.",2.5)
 
-func _summon(point: Vector3) -> bool:
-	if shadows.size() >= 2 or absf(point.x) > 24 or absf(point.z) > 21 or point.y > 0.3:
-		return false
+func _summon_status(point: Vector3, preview: bool) -> String:
+	if shadows.size() >= 2:
+		return "limit"
+	if absf(point.x) > 24 or absf(point.z) > 21 or point.y > 0.3:
+		return "range"
 	var cell = Vector2i(roundi(point.x),roundi(point.z))
 	if not navigation.is_in_boundsv(cell) or navigation.is_point_solid(cell):
-		return false
+		return "blocked"
+	# A preview must not turn a wall into a proximity detector. The actual
+	# command still checks every survivor, including those behind cover.
 	for a in actors:
 		if not a.eliminated and a.global_position.distance_to(point) < 3.0:
-			return false
-	if not director.try_use("summon",eye_sees(point+Vector3.UP*0.25)):
+			if not preview or eye_sees(a.target_point()):
+				return "blocked"
+	return "ready" if eye_sees(point+Vector3.UP*0.25) else "blocked"
+
+func _summon(point: Vector3) -> bool:
+	if _summon_status(point,false) != "ready" or not director.try_use("summon"):
 		return false
 	var node = CharacterBody3D.new()
 	node.collision_layer = 0
@@ -797,10 +851,11 @@ func _summon(point: Vector3) -> bool:
 	arena.sphere(Vector3(0,1.85,0),0.24,arena.mats.black,node)
 	arena.sphere(Vector3(-0.08,1.9,-0.22),0.045,arena.mats.red,node)
 	arena.sphere(Vector3(0.08,1.9,-0.22),0.045,arena.mats.red,node)
-	arena.ring(Vector3(0,0.05,0),0.65,0.74,arena.mats.red,node)
-	shadows.append({"node":node,"warmup":2.0,"life":20.0,"path":PackedVector2Array(),"index":0,"think":0.0,"target":point})
+	var anchor := arena.ring(Vector3(0,0.05,0),0.65,0.74,arena.mats.red,node)
+	var arrival := arena.inscription("SHADOW  /  2.0 s",Vector3(0,2.4,0),Color("edab89"),23,node)
+	shadows.append({"node":node,"anchor":anchor,"arrival":arrival,"warmup":2.0,"life":20.0,"path":PackedVector2Array(),"index":0,"think":0.0,"target":point})
 	metrics.shadows_called += 1
-	soundscape.play("warning",0.6,-12)
+	soundscape.play_at("shadow",point,1.0,-12)
 	return true
 
 func _update_shadows(delta: float) -> void:
@@ -813,7 +868,13 @@ func _update_shadows(delta: float) -> void:
 			continue
 		s.warmup -= delta
 		if s.warmup > 0:
+			s.arrival.text = "SHADOW  /  %.1f s" % (ceilf(s.warmup*10.0)/10.0)
+			s.anchor.scale = Vector3.ONE if arena.reduced_motion else Vector3.ONE*(1.0+s.warmup*0.45)
 			continue
+		if s.arrival.visible:
+			s.arrival.hide()
+			s.anchor.scale = Vector3.ONE
+			arena.spray(s.node.position+Vector3.UP*0.55,Color("ad99cf"))
 		s.think -= delta
 		if s.think <= 0:
 			s.think = 0.6
@@ -844,7 +905,10 @@ func _hurt(actor: EyesSurvivor, amount: float, reason: String) -> void:
 	if squad_world != null:
 		squad_world.interrupt_actor(actor)
 	metrics.wounds += 1
-	soundscape.play("fail",0.75,-10)
+	if actor == player or mode == "eye" and eye_sees(actor.target_point()):
+		soundscape.play("hurt")
+	elif squad_world != null:
+		soundscape.play_at("hurt",actor.global_position,1.0,-16)
 	if actor == player:
 		ui.toast(reason,3)
 	if actor.health <= 0:
@@ -1253,6 +1317,7 @@ func _punishment_input() -> void:
 			player.gaze = 0
 			player.global_position = EyesArena.SPAWN
 			metrics.punishments_survived += 1
+			soundscape.play("recover")
 			ui.toast("A second chance. Your next fall is final.",4)
 	else:
 		punishment_left = maxf(0,punishment_left-2.0)
@@ -1272,7 +1337,8 @@ func _on_squad_event(kind: String, payload: Dictionary) -> void:
 			soundscape.play("warning",0.8,-13)
 		"squad_revived":
 			ui.toast("%s is back — five seconds of protection. Their next fall is final." % actor.display_name,5)
-			soundscape.play("pickup",0.9,-12)
+			soundscape.play("recover",0.9,-12)
+			arena.spray(actor.global_position+Vector3.UP*0.9,Color("89d8c5"))
 		"squad_eliminated":
 			ui.toast("%s is out. The remaining survivors can still win." % actor.display_name,4)
 			if actor == player:
@@ -1281,6 +1347,7 @@ func _on_squad_event(kind: String, payload: Dictionary) -> void:
 				_switch_spectator(0)
 		"squad_heal":
 			var recipient: EyesSurvivor = squad_world.roster.get(int(payload.target_id))
+			soundscape.play("recover")
 			ui.toast("MEND / %s restores %d vitality to %s." % [actor.display_name,int(payload.amount),recipient.display_name],3)
 
 func _spectator_actor() -> EyesSurvivor:
@@ -1329,7 +1396,8 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 		elif payload.phase == "escape":
 			arena.open_exit(true)
 			ui.toast("THREE SEALS BROKEN — the north door is open.",6)
-			soundscape.play("seal",0.7,-7)
+			soundscape.play("exit",1.0,-7)
+			arena.spray(EyesArena.EXIT_POSITION+Vector3.UP*2.0,Color("89d8c5"),1.45)
 			for data in bots:
 				data.think = 0
 				data.hiding = 0
@@ -1337,11 +1405,16 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 		arena.set_seal(payload.seal,true)
 		ui.toast("%s — seal broken." % EyesTrialApparatus.TRIAL_NAMES[director.trial_for_slot(payload.seal)],4)
 		soundscape.play("seal",1,-10)
+		arena.spray(EyesArena.STATIONS[payload.seal]+Vector3.UP*2.0,Color("89d8c5"),0.65)
 	elif kind == "delivery":
 		ui.toast("Whisper delivered  /  %d of 3" % payload.delivered,3)
-		soundscape.play("pickup",0.85,-12)
+		arena.receivers[int(payload.delivered)-1].material_override = arena.mats.cyan
+		soundscape.play("deposit",1.0,-12)
+	elif kind == "relay_checkpoint":
+		soundscape.play("checkpoint",1.0,-12)
+		arena.spray(EyesArena.STATIONS.relay+Vector3.UP*2,Color("dfbd79"))
 	elif kind in ["vault_pickup","vault_deposit","ember_taken","ritual_vessel"]:
-		soundscape.play("pickup",1.0,-14)
+		soundscape.play("deposit" if kind in ["vault_deposit","ritual_vessel"] else "pickup",1.0,-14)
 		if kind == "vault_deposit":
 			ui.toast("Vault cradle locked / %d of 4" % payload.deposited,3)
 		elif kind == "ritual_vessel":
@@ -1379,7 +1452,7 @@ func _third_trial_feedback(kind: String, payload: Dictionary) -> void:
 			if int(payload.get("actor_id",0)) == player.get_instance_id():
 				ui.toast("LANTERN EMPTY / Return to the starting refuge or a lit lamp. You can still move.",4)
 		"strings_cut":
-			soundscape.play("pickup",0.7,-12)
+			soundscape.play("cut",1.0,-12)
 			ui.toast("Safety stage %d of 3 locked. Read the next two clues." % int(payload.stage),3.5)
 		"strings_error":
 			soundscape.play("warning",0.8,-14)
@@ -1422,6 +1495,7 @@ func _end_match(payload: Dictionary) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var reasons = {"first_escape":"A survivor reached the Unseen Door. The entire team wins.","all_eliminated":"Every survivor has fallen. The chamber belongs to the Eye.","hunt_timeout":"The hunt clock expired before the three seals were broken.","escape_timeout":"The open door closed before any survivor could escape."}
 	var won = (payload.winner == "eye") == (mode == "eye")
+	soundscape.play("victory" if won else "defeat")
 	ui.show_result(won,reasons.get(payload.reason,"The observance has ended."),"TIME  %02d:%02d    SEALS  %d/3    WOUNDS  %d\nSEED  %d    DIFFICULTY  %s" % [int(elapsed)/60,int(elapsed)%60,director.seals.values().count(true),metrics.wounds,seed_value,director.difficulty.to_upper()])
 	if qa_capture.is_empty():
 		var file = FileAccess.open("user://last_observance.json",FileAccess.WRITE)
@@ -1462,14 +1536,23 @@ func _update_hud() -> void:
 	if not eye_mode and hud_actor.archetype == "Tinker" and player.ability_left > 0 and director.trial_for_slot("relay") == "clock" and not director.seals.relay:
 		objective += "\nOVERCLOCK / " + trial_world.clock_hint()
 	if director.phase == "escape":
-		objective = "THE UNSEEN DOOR IS OPEN\nNorth side. Hold E at the doorway."
+		objective = "THE UNSEEN DOOR IS OPEN\nTAB shows the route north. Hold E at the door."
+	# The map uses the same walkable grid as the allies. Replan only on a
+	# change of cell and only for a survivor looking at the escape map.
+	if not eye_mode and director.phase == "escape" and ui.minimap.visible and not punishment:
+		var origin_cell := _nearest_cell(hud_actor.global_position)
+		if ui.map_route.is_empty() or ui.map_route[0] != Vector2(origin_cell):
+			ui.map_route = navigation.get_point_path(origin_cell,_nearest_cell(EyesArena.EXIT_POSITION))
+	elif not ui.map_route.is_empty():
+		ui.map_route = PackedVector2Array()
 	if eye_mode:
 		objective = "%d SURVIVORS REMAIN\nVisible survivors appear on your map." % director.alive_count
 	if squad_world != null and player.eliminated:
 		objective = "SPECTATING %s\nYour allies can still win for the entire team." % hud_actor.display_name
 	var ability = ""
+	var eye_commands := {}
 	if eye_mode:
-		ability = "TRAP %02d  MARK %02d  CALL %02d" % [ceili(director.cooldowns.trap),ceili(director.cooldowns.mark),ceili(director.cooldowns.summon)]
+		ability = "IN SIGHT  /  %d OF %d SURVIVORS" % [bot_positions.size(),director.alive_count]
 	else:
 		ability = "Q  %s  /  %s" % [{"Veil":"QUIET STEP","Tinker":"OVERCLOCK","Runner":"SECOND WIND","Keeper":"MEND"}[hud_actor.archetype],"READY" if player.ability_cooldown <= 0 else "%ds" % ceili(player.ability_cooldown)]
 	var hint = active_hint
@@ -1482,27 +1565,58 @@ func _update_hud() -> void:
 	if eye_mode:
 		var target = _aimed_actor()
 		var trap = _aimed_trap()
-		hint = "[ RMB ]  Mark %s" % target.params.name if target != null else ("[ LMB ]  Trigger floor trap  /  25 energy" if trap >= 0 else "Look for movement. Switch sockets with 1–4.")
+		var floor_hit := _aimed_floor()
+		eye_commands = {
+			"phase":director.phase, "cooldowns":director.cooldowns,
+			"trap":traps[trap].state if trap >= 0 else "none", "mark":target != null,
+			"summon":_summon_status(floor_hit.position,true) if not floor_hit.is_empty() else "floor",
+		}
+		hint = "Look for movement. Switch sockets with 1–4."
+		if target != null:
+			hint = "[ RMB ]  Mark %s" % target.params.name
+		elif trap >= 0:
+			hint = "[ LMB ]  Trigger floor trap" if eye_commands.trap == "idle" else "Floor trap  /  %s" % str(eye_commands.trap).to_upper()
 		if director.phase == "preparation":
 			hint = "PREPARATION  /  The survivors have eight seconds of grace."
 	var gaze_text = "UNSEEN"
-	if hud_actor.gaze > 0:
-		gaze_text = "BREAK THE GAZE  /  %d%%" % int(hud_actor.gaze)
-	if punishment:
-		gaze_text = "SECOND SIGHT"
 	if eye_mode:
 		gaze_text = "TERROR  /  %d%%" % int(director.terror)
-	var direction = "NORTH  /  THE UNSEEN DOOR"
-	if not eye_mode:
-		var angle = fposmod(hud_actor.rotation_degrees.y+45,360)
-		direction = ["NORTH  /  THE UNSEEN DOOR","WEST  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("silent"),"INACTIVE BAY")),"SOUTH  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("relay"),"INACTIVE BAY")),"EAST  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("echoes"),"INACTIVE BAY"))][int(angle/90)%4]
-	ui.update_hud({"time":display_time,"phase":phase_text,"health_text":"INFLUENCE  %d / 100" % int(director.energy) if eye_mode else "%s  /  VITALITY  %d" % [hud_actor.archetype.to_upper(),int(hud_actor.health)],"health":director.energy if eye_mode else hud_actor.health,"stamina":100 if eye_mode else hud_actor.stamina/hud_actor.params.stamina*100,"gaze":director.terror if eye_mode else hud_actor.gaze,"gaze_text":gaze_text,"ability":ability,"objective":objective,"hint":hint,"socket":director.eye_socket,"compass":direction,"seals":director.seals,"progress":{"silent":director.progress_for_slot("silent"),"echoes":director.progress_for_slot("echoes"),"relay":director.progress_for_slot("relay")},"position":hud_actor.global_position,"bots":bot_positions})
-	ui.flash_label.text = "DOWNED" if player.downed else ("MARKED" if marked_until.has(hud_actor.get_instance_id()) and not eye_mode else "")
+	elif punishment:
+		gaze_text = "SECOND SIGHT"
+	elif hud_actor.downed:
+		gaze_text = "DOWNED  /  WAIT FOR HELP"
+	elif not director.is_practice() and director.phase != "preparation" and hud_actor.respawn_shield > 0:
+		gaze_text = "PROTECTED  /  %d s" % ceili(hud_actor.respawn_shield)
+	elif socket_warning_left > 0:
+		gaze_text = "EYE REOPENING  /  %.1f s" % (ceilf(socket_warning_left*10.0)/10.0)
+	elif hud_actor.gaze > 0 or player_seen:
+		var exposed := player_seen if hud_actor == player else eye_sees(hud_actor.target_point())
+		gaze_text = ("BREAK THE GAZE  /  %d%%" if exposed else "IN COVER  /  %d%%") % int(hud_actor.gaze)
+	var facing := eye_camera.rotation_degrees.y if eye_mode else hud_actor.rotation_degrees.y
+	var angle := fposmod(facing+45,360)
+	var direction = ["NORTH  /  THE UNSEEN DOOR","WEST  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("silent"),"INACTIVE BAY")),"SOUTH  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("relay"),"INACTIVE BAY")),"EAST  /  "+str(EyesTrialApparatus.TRIAL_NAMES.get(director.trial_for_slot("echoes"),"INACTIVE BAY"))][int(angle/90)%4]
+	ui.update_hud({
+		"time":display_time, "phase":phase_text, "eye_commands":eye_commands, "trap_alert":_trap_alert(hud_actor),
+		"health_text":"ENERGY  %d / 100" % int(director.energy) if eye_mode else "%s  /  VITALITY  %d" % [hud_actor.archetype.to_upper(),int(hud_actor.health)],
+		"health":director.energy if eye_mode else hud_actor.health,
+		"stamina":100 if eye_mode else hud_actor.stamina/hud_actor.params.stamina*100,
+		"gaze":director.terror if eye_mode else hud_actor.gaze, "gaze_text":gaze_text,
+		"ability":ability, "objective":objective, "hint":hint, "socket":director.eye_socket, "compass":direction,
+		"socket_warning":socket_warning_left,
+		"seals":director.seals, "progress":{"silent":director.progress_for_slot("silent"),"echoes":director.progress_for_slot("echoes"),"relay":director.progress_for_slot("relay")},
+		"position":hud_actor.global_position, "bots":bot_positions,
+	})
+	var mark_left := float(marked_until.get(hud_actor.get_instance_id(),0.0)) - elapsed
+	ui.flash_label.text = "DOWNED" if player.downed else ("MARKED  /  %d s" % ceili(mark_left) if mark_left > 0 and not eye_mode else "")
 	if director.is_practice():
 		ui.update_practice(EyesPracticeGuide.snapshot(self,practice_journal))
 
 func _apply_settings(values: Dictionary, save: bool = true) -> void:
 	soundscape.set_enabled(values.audio and not mute_requested)
+	arena.reduced_motion = values.reduced_motion
+	if arena.reduced_motion:
+		arena.clear_bursts()
+		arena.set_socket(director.eye_socket if director != null else 0)
 	player.mouse_sensitivity = 0.0022*values.sensitivity
 	player.invert_y = values.invert_y
 	player.motion_reduced = values.reduced_motion

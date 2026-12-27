@@ -27,6 +27,73 @@ def write(name, seconds, sample):
         output.writeframes(frames)
 
 
+def generate_effects():
+    """Original one-shots, mono like the existing palette for in-world panning."""
+    def effect(name, seconds, synth):
+        # A low-pass noise layer gives each mechanism friction without harsh hiss.
+        noise = 0.0
+        def frame(t, d, rng):
+            nonlocal noise
+            noise += .12 * (rng.uniform(-1, 1) - noise)
+            fade = min(1, t * 600, (d - t) * 55)
+            return fade * synth(t, noise)
+        write(name, seconds, frame)
+
+    def strike(t, hz, decay):
+        if t < 0:
+            return 0
+        phase = math.tau * t * hz
+        return (math.sin(phase) + .32 * math.sin(phase * 2.71)) * math.exp(-decay * t)
+
+    def sweep(t, hz, change):
+        return math.sin(math.tau * (hz * t + .5 * change * t * t))
+
+    def swell(t, seconds):
+        return math.sin(math.pi * t / seconds) ** 2
+
+    # Spring loading, blade impact and the return pawl are three separate events.
+    effect("tension", 1.5, lambda t, n:
+        (.13 + .15*t) * sweep(t, 170, 265) + (.12 + .25*t) * n
+        + .10 * sweep(t, 610, 190) * sweep(t, 6, 9))
+    effect("trap", .65, lambda t, n:
+        .42 * strike(t, 99, 14) + .25 * strike(t-.018, 1137, 9)
+        + .16 * strike(t-.055, 762, 14) + .64 * n * math.exp(-11*t))
+    effect("retract", .54, lambda t, n:
+        .19 * sweep(t, 309, -470) * swell(t, .54)
+        + .31 * strike(t-.36, 152, 28) + .48 * n * swell(t, .54))
+    effect("mark", .54, lambda t, n: .31 * strike(t, 506, 14) + .36 * strike(t-.18, 739, 11))
+    effect("shadow", 1.65, lambda t, n:
+        (.8*n + .19*sweep(t, 68, 34) + .11*sweep(t, 658, -231)) * (t/1.65)**2
+        + .25 * strike(t-1.42, 91, 13))
+
+    effect("checkpoint", .24, lambda t, n:
+        .41 * strike(t, 204, 39) + .27 * strike(t-.04, 486, 28) + n * math.exp(-35*t))
+    effect("deposit", .64, lambda t, n:
+        .36 * strike(t, 181, 24) + .19 * strike(t-.058, 880, 7) + .16 * strike(t-.06, 1441, 10))
+    effect("drop", .43, lambda t, n:
+        .31 * strike(t, 131, 18) + .16 * strike(t-.12, 294, 21) + .48*n * math.exp(-11*t))
+    effect("cut", .38, lambda t, n:
+        (.83*n + .27*sweep(t, 620, -1780)) * math.exp(-14*t) + .19 * strike(t-.025, 159, 16))
+    effect("exit", 1.92, lambda t, n:
+        .30 * strike(t, 124, 9) + .22 * strike(t-.15, 263, 16) + .25 * strike(t-.38, 89, 11)
+        + (.19 * sweep(t, 66, 14) + .79*n) * swell(t, 1.92) + .31 * strike(t-1.52, 141, 13))
+
+    # Breath, impact and result cues use distinct envelopes even in mono.
+    effect("sight", .85, lambda t, n:
+        (.81*n + .22*sweep(t, 79, 41) + .12*sweep(t, 98, 36)) * (t/.85)**1.5)
+    effect("hidden", .59, lambda t, n: (.65*n + .20*sweep(t, 125, -118)) * math.exp(-5*t))
+    effect("hurt", .35, lambda t, n:
+        (.44*sweep(t, 154, -395) + .61*n) * math.exp(-11*t) + .18 * strike(t-.048, 78, 16))
+    effect("recover", .84, lambda t, n:
+        (.35*n + .24*sweep(t, 186, 215) + .11*sweep(t, 385, 417)) * swell(t, .84))
+    effect("victory", 1.63, lambda t, n:
+        .27 * strike(t, 313, 2.6) + .21 * strike(t-.12, 939, 2.2)
+        + .13 * strike(t-.21, 1563, 3) + .50*n * swell(t, 1.63))
+    effect("defeat", 1.56, lambda t, n:
+        (.27*sweep(t, 143, -62) + .52*n) * math.exp(-1.9*t)
+        + .34 * strike(t-.32, 73, 4) + .23 * strike(t-.65, 58, 6))
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -39,7 +106,8 @@ def main():
     write("pickup", .75, lambda t, d, r: (.26*sine(660,t)+.2*sine(990,t))*math.exp(-t*6)*min(1,t*70))
     write("blink", .85, lambda t, d, r: (.3*math.sin(math.tau*(240*t-80*t*t))+.1*sine(60,t))*math.sin(math.pi*t/d)**2)
     write("heartbeat", .45, lambda t, d, r: .6*sine(65,t)*math.exp(-t*16)*min(1,t*120))
-    print(f"Generated 9 original PCM WAV files in {DEST}")
+    generate_effects()
+    print(f"Generated 25 original PCM WAV files in {DEST}")
 
 
 if __name__ == "__main__":

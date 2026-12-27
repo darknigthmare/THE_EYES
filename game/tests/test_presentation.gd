@@ -1,0 +1,303 @@
+extends SceneTree
+## Scene and physics contracts. Native captures validate the rendered result.
+
+const MAIN_SCENE = preload("res://scenes/main.tscn")
+var failures: int = 0
+var assertions: int = 0
+var cases: int = 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	Engine.physics_ticks_per_second = 60
+	var game = MAIN_SCENE.instantiate()
+	root.add_child(game)
+	await process_frame
+	await physics_frame
+	game.qa_capture = "test-only-no-file"
+	game.qa_done = true
+	game.soundscape.set_enabled(false)
+	_test_instancing(game)
+	_test_lighting(game)
+	game.ui.settings.audio = false
+	game.ui.settings.reduced_motion = false
+	game.set_physics_process(false)
+	_test_eye(game)
+	await _test_warnings(game)
+	_test_progress(game)
+	await _test_audio(game.soundscape)
+	game.soundscape.stop_all()
+	game.queue_free()
+	await process_frame
+	await process_frame
+	print("Presentation: %d cases, %d assertions, %d failures" % [cases, assertions, failures])
+	quit(1 if failures > 0 else 0)
+
+
+func _check(condition: bool, description: String) -> void:
+	assertions += 1
+	if not condition:
+		failures += 1
+		printerr("FAIL: " + description)
+
+
+func _check_batch(parent: Node3D, batch_name: String, size: Vector3, mat: Material, expected: Array[Transform3D]) -> void:
+	var group := parent.get_node_or_null(batch_name) as MultiMeshInstance3D
+	_check(group != null and group.multimesh != null, batch_name + " exists under its moving or static parent")
+	if group == null or group.multimesh == null:
+		return
+	var batch := group.multimesh
+	var box := batch.mesh as BoxMesh
+	_check(group.material_override == mat, batch_name + " retains its material")
+	_check(box != null and box.size.is_equal_approx(size), batch_name + " preserves box dimensions")
+	_check(batch.instance_count == expected.size(), batch_name + " has the expected number of instances")
+	_check(group.visible and batch.visible_instance_count in [-1, expected.size()], batch_name + " displays every instance")
+	# The dummy rendering server discards the instance buffer. Read it back
+	# in the native run, not from its identity placeholder in headless mode.
+	if DisplayServer.get_name() == "headless":
+		return
+	for i in range(mini(batch.instance_count, expected.size())):
+		var actual := group.transform * batch.get_instance_transform(i)
+		_check(actual.is_equal_approx(expected[i]), "%s[%d] preserves position, rotation and scale" % [batch_name, i])
+
+
+func _test_instancing(game) -> void:
+	var arena: EyesArena = game.arena
+	print("Instance readback: ", "requires native renderer" if DisplayServer.get_name() == "headless" else "220 native transforms")
+	cases += 1
+	var batches := arena.find_children("*", "MultiMeshInstance3D", true, false)
+	var trap_ticks := arena.find_children("TrapTicks*", "MultiMeshInstance3D", true, false)
+	_check(batches.size() - trap_ticks.size() == 21, "220 decorations use 21 local batches")
+	for x in range(-24, 25, 6):
+		var tiles: Array[Transform3D] = []
+		for z in range(-21, 22, 6):
+			tiles.append(Transform3D(Basis.IDENTITY, Vector3(x, 0.005, z)))
+		_check_batch(arena, "FloorTiles_%d" % x, Vector3(5.92, 0.05, 5.92), arena.mats.floor, tiles)
+
+	cases += 1
+	for z in [-23, 23]:
+		var wall := "North" if z < 0 else "South"
+		var pillars: Array[Transform3D] = []
+		var trim: Array[Transform3D] = []
+		for x in [-24, -18, -12, -6, 6, 12, 18, 24]:
+			pillars.append(Transform3D(Basis.IDENTITY, Vector3(x, 5, z)))
+			trim.append(Transform3D(Basis.IDENTITY, Vector3(x, 3.2, z)))
+		_check_batch(arena, wall + "Pillars", Vector3(0.85, 10, 1.3), arena.mats.dark, pillars)
+		_check_batch(arena, wall + "Trim", Vector3(0.1, 5.5, 1.4), arena.mats.brass, trim)
+	for x in [-26, 26]:
+		var wall := "West" if x < 0 else "East"
+		var pillars: Array[Transform3D] = []
+		var trim: Array[Transform3D] = []
+		for z in [-18, -10, 0, 10, 18]:
+			pillars.append(Transform3D(Basis.IDENTITY, Vector3(x, 5, z)))
+			trim.append(Transform3D(Basis.IDENTITY, Vector3(x, 3, z)))
+		_check_batch(arena, wall + "Pillars", Vector3(1.3, 10, 0.85), arena.mats.dark, pillars)
+		_check_batch(arena, wall + "Trim", Vector3(1.4, 5.6, 0.1), arena.mats.brass, trim)
+
+	cases += 1
+	_check(arena.eyes.size() == 4, "four Eye sockets retain their independent orientation")
+	var rays: Array[Transform3D] = []
+	for j in range(24):
+		var angle := deg_to_rad(j * 15.0)
+		var pos := Vector3(cos(angle) * 1.02, sin(angle) * 1.02, -1.4)
+		rays.append(Transform3D(Basis(Vector3.BACK, angle - PI / 2), pos))
+	for eye in arena.eyes:
+		_check_batch(eye, "IrisRays", Vector3(0.035, 0.45, 0.05), arena.mats.brass, rays)
+
+	cases += 1
+	var space := arena.get_world_3d().direct_space_state
+	for point: Vector3 in [EyesArena.SPAWN, Vector3(-24, 0, -21), Vector3(24, 0, 21)]:
+		var query := PhysicsRayQueryParameters3D.create(point + Vector3.UP, point + Vector3.DOWN, 1)
+		var hit := space.intersect_ray(query)
+		_check(not hit.is_empty() and hit.collider is StaticBody3D and hit.position.distance_to(point) < 0.001,
+			"physical floor remains at ground level beneath the decorative tiles at %s" % point)
+
+
+func _test_lighting(game) -> void:
+	cases += 1
+	var arena: EyesArena = game.arena
+	var worlds := arena.find_children("*", "WorldEnvironment", false, false)
+	var moons := arena.find_children("*", "DirectionalLight3D", false, false)
+	_check(worlds.size() == 1 and worlds[0].environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "arena uses Filmic tone mapping")
+	_check(moons.size() == 1 and moons[0].shadow_enabled, "directional moon casts shadows")
+	_check(arena.mats.floor.albedo_color.is_equal_approx(Color("28363b")), "floor albedo")
+	_check(arena.mats.dark.albedo_color.is_equal_approx(Color("17232c")), "pillar albedo")
+	_check(arena.mats.brass.albedo_color.is_equal_approx(Color("ad8c53")), "trim and iris ray albedo")
+	var env: Environment = worlds[0].environment
+	_check(env.sky.sky_material is PhysicalSkyMaterial and env.fog_enabled and env.fog_sun_scatter > 0, "sky and atmospheric scattering")
+	var shafts := 0
+	for node in arena.find_children("*","MeshInstance3D",false,false):
+		var mat = node.mesh.material
+		if mat is ShaderMaterial and mat.shader == EyesArena.SHAFT_SHADER:
+			shafts += 1
+			_check(node.basis.y.normalized().is_equal_approx(moons[0].basis.z), "shaft follows moon direction")
+	_check(shafts == 3, "three bounded shafts")
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		_check(arena.mats.sclera.subsurf_scatter_enabled, "sclera uses native SSS")
+	else:
+		_check(arena.mats.sclera.backlight_enabled and not arena.mats.bone.backlight_enabled, "transmission fallback is local to the sclera")
+
+
+func _test_eye(game) -> void:
+	cases += 1
+	game.start_match("eye","Keeper","story",271126)
+	game._update_hud()
+	var ui: EyesInterface = game.ui
+	_check(ui.command_panel.visible and not ui.stamina_bar.visible, "Eye shows commands instead of stamina")
+	for key in TrialDirector.POWER_SPECS:
+		var row: Dictionary = ui.command_rows[key]
+		_check(row.cost.text == "%d ENERGY" % int(TrialDirector.POWER_SPECS[key].cost), "authoritative cost for " + key)
+		_check(row.status.text == "LOCKED", "grace period locks " + key)
+	game.director.step(8.0)
+	game._update_hud()
+	_check(ui.command_rows.blink.status.text == "READY", "socket available after preparation")
+	_check(game._set_socket(1), "switch socket")
+	game._update_hud()
+	_check(ui.command_rows.blink.status.text == "2.0 s" and ui.compass_label.text.begins_with("WEST"), "compass follows camera and Blink cools down")
+	_check(ui.overlay_material.get_shader_parameter("blink") == 1.0, "eyelid closes on socket transfer")
+	ui.settings.reduced_motion = true
+	game._update_hud()
+	_check(ui.overlay_material.get_shader_parameter("blink") == 0.0, "reduced motion keeps socket switch unobstructed")
+	ui.settings.reduced_motion = false
+	game.director.energy = 7
+	game.director.step(0.01)
+	game._update_hud()
+	_check(ui.command_rows.trap.status.text == "LOW ENERGY", "insufficient energy")
+	_check(game.director.energy < 8 and game.shadows.is_empty(), "preview does not spend, regenerate or cast")
+
+	cases += 1
+	game._set_socket(0,true)
+	game.director.energy = 100
+	var point := Vector3(0,0,-5)
+	var actor: EyesSurvivor = game.actors[0]
+	actor.global_position = Vector3(0,0,-2.5)
+	_check(not game.eye_sees(actor.target_point()), "actor hidden inside the central blocker for the visibility fixture")
+	_check(game._summon_status(point,true) == "ready" and game._summon_status(point,false) == "blocked", "preview does not disclose an occluded occupant")
+	_check(not game._summon(point) and game.director.energy == 100, "real cast enforces proximity without spending")
+	actor.global_position = Vector3(0,0,-12)
+	_check(game._summon_status(point,true) == "ready" and game._summon(point), "unoccupied ground admits the summon")
+	if not game.shadows.is_empty():
+		var shadow: Dictionary = game.shadows[0]
+		game._update_shadows(0.5)
+		_check(shadow.arrival.visible and "1.5 s" in shadow.arrival.text, "summon time is visible")
+		game._update_shadows(1.51)
+		_check(not shadow.arrival.visible and shadow.anchor.scale == Vector3.ONE, "summon warning ends when the shadow deploys")
+
+
+func _test_warnings(game) -> void:
+	cases += 1
+	game.start_match("survivor","Keeper","story",271126)
+	game.director.step(8.0)
+	game.player.active = false
+	var arena: EyesArena = game.arena
+	await process_frame
+	_check(arena.bursts.get_child_count() == 0, "rematch clears the shadow spray")
+	var ui: EyesInterface = game.ui
+	game.player.gaze = 35.0
+	game.player.respawn_shield = 2.5
+	game._update_hud()
+	_check(ui.gaze_label.text == "PROTECTED  /  3 s", "spawn shield is not cover")
+	game.player.respawn_shield = 0.0
+	game.socket_warning_left = 0.5
+	game._update_hud()
+	_check(ui.gaze_label.text == "EYE REOPENING  /  0.5 s", "socket transfer is not cover")
+	game.socket_warning_left = 0.0
+	var index := 6
+	game.eye_yaw = 2.0
+	game.eye_pitch = -0.75
+	game._update_eye_rotation()
+	_check(game._activate_trap(index), "north socket arms the northwest plate")
+	var plate: Vector3 = EyesArena.TRAP_POSITIONS[index]
+	game.player.global_position = plate
+	game._update_traps(0.75)
+	game._update_hud()
+	var ticks := arena.trap_ticks[index]
+	_check(ticks.visible and ticks.multimesh.visible_instance_count == 6, "half the warning ticks remain")
+	_check(not ui.command_panel.visible and ui.trap_alert_panel.visible and "0.8 s" in ui.trap_alert_label.text, "warning rounds up and works when muted")
+	game.player.global_position.x += EyesArena.TRAP_RADIUS + 0.01
+	game._update_hud()
+	_check(not ui.trap_alert_panel.visible, "leave the damage zone to clear the warning")
+	game.player.global_position = plate
+	game._update_traps(0.76)
+	game._update_hud()
+	_check("SPIKES UP" in ui.trap_alert_label.text and ticks.visible, "active spikes have a distinct caption")
+	_check(arena.bursts.get_child_count() == 1, "trap fires one spray")
+	game._update_traps(1.3)
+	game._update_hud()
+	_check(not ticks.visible and not ui.trap_alert_panel.visible, "retraction clears the warning")
+
+	cases += 1
+	ui.settings.reduced_motion = true
+	game._apply_settings(ui.settings,false)
+	await process_frame
+	arena.spray(plate, Color.WHITE)
+	_check(arena.bursts.get_child_count() == 0, "motion preference cancels and suppresses sprays")
+	arena.set_trap(index,"warning")
+	arena.update_trap_warning(index,0.2)
+	_check(ticks.visible and ticks.multimesh.visible_instance_count == 12, "reduced motion retains static hazard outline")
+	game.start_practice("strings","Keeper",271126)
+	game._update_hud()
+	_check(not ui.command_panel.visible and not ui.trap_alert_panel.visible and not ticks.visible, "practice has no competitive overlays or leftover warning")
+	ui.settings.reduced_motion = false
+
+
+func _test_progress(game) -> void:
+	cases += 1
+	game.start_match("survivor","Keeper","story",271126)
+	game.director.step(8.0)
+	var arena: EyesArena = game.arena
+	for i in range(3):
+		game.director.deliver_mote()
+		_check(arena.receivers[i].material_override == arena.mats.cyan, "receiver lights at delivery")
+	for symbol in game.director.echo_sequence:
+		game.director.input_echo(symbol)
+	game.director.charge_relay(4.0,true)
+	game.director.charge_relay(1.0,false)
+	game.director.charge_relay(4.0,true)
+	var locks = game.event_log.filter(func(e): return e.kind == "relay_checkpoint")
+	_check(locks.size() == 2, "one click per permanent relay bank")
+	game.ui.minimap.show()
+	game._update_hud()
+	_check(game.ui.map_route.is_empty(), "the escape route stays hidden until the last seal")
+	game.director.charge_relay(4.0,true)
+	game._update_hud()
+	_check(game.director.phase == "escape" and arena.door_trim[0].material_override == arena.mats.cyan, "third seal changes the door outline")
+	var route: PackedVector2Array = game.ui.map_route
+	_check(route.size() >= 2 and route[0] == Vector2(0,20) and route[-1] == Vector2(0,-22), "map connects spawn to the north door")
+	for i in range(1,route.size()):
+		_check(not game.navigation.is_point_solid(Vector2i(route[i])) and route[i].distance_to(route[i-1]) <= 1.415, "no gaps or blocked cells on the escape route")
+	for key in arena.door_seals:
+		_check(arena.door_seals[key].material_override == arena.mats.cyan and game.ui.seal_status[key].text == "BROKEN", "seal mirrors HUD " + key)
+	game.start_match("survivor","Keeper","story",271126)
+	_check(arena.door_trim[0].material_override == arena.mats.brass and arena.receivers[0].material_override == arena.mats.brass, "rematch resets the lights")
+	_check(game.ui.map_route.is_empty(), "rematch clears the escape route")
+
+
+func _test_audio(audio: EyesSoundscape) -> void:
+	cases += 1
+	if DisplayServer.get_name() == "headless":
+		audio._load_palette()
+	for key in EyesSoundscape.CUES:
+		_check(audio.sounds.get(key) is AudioStreamWAV and audio.sounds[key].get_length() > 0.1, "sample loaded for " + key)
+	audio.play("mark")
+	_check(audio.get_child_count() == 1 and not audio.ambience.playing, "mute blocks effects and ambience")
+	audio.set_enabled(true)
+	await process_frame
+	for i in range(12):
+		audio.play("echo")
+		# Stretch this voice so slow software rendering cannot finish it before pause.
+		audio.play_at("tension",Vector3(i+1,0,0),0.05)
+	await physics_frame
+	await physics_frame
+	var warning: AudioStreamPlayer3D = audio._voices.tension_world[0]
+	_check(audio._voices.echo.size() == 4 and audio._voices.tension_world.size() == 1, "voice pools are bounded per cue")
+	_check(warning.global_position == Vector3.RIGHT and warning.playing, "active spatial warning stays anchored")
+	paused = true
+	await process_frame
+	_check(warning.stream_paused and audio.ambience.stream_paused, "pause stops both layers")
+	paused = false
+	audio.set_enabled(false)
+	_check(not warning.playing and not audio.ambience.playing, "muting interrupts active voices")

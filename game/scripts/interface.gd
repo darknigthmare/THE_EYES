@@ -56,7 +56,13 @@ var notification_panel: Panel
 var controls_label: Label
 var compass_label: Label
 var eye_label: Label
+var command_panel: Panel
+var command_rows: Dictionary = {}
+var trap_alert_panel: Panel
+var trap_alert_label: Label
+var seal_heading: Label
 var seal_labels: Dictionary = {}
+var seal_status: Dictionary = {}
 var seal_bars: Dictionary = {}
 var echo_text: Label
 var echo_symbols: Array[Button] = []
@@ -67,6 +73,7 @@ var overlay_material: ShaderMaterial
 var flash_label: Label
 var minimap: Control
 var map_positions: Array[Vector3] = []
+var map_route := PackedVector2Array()
 var map_actor: Vector3 = Vector3.ZERO
 var map_eye: int = 0
 var is_eye_mode: bool = false
@@ -303,11 +310,13 @@ func _build_hud() -> void:
 	compass_label = label(hud,"N  ·  THE UNSEEN DOOR",Vector2(470,32),Vector2(500,30),11,MUTED,mono_font)
 	compass_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	objective_box = panel(hud,Vector2(36,117),Vector2(314,172),Color(0.025,0.06,0.075,0.85),Color("344a4e"))
-	label(objective_box,"BREAK THE THREE SEALS",Vector2(16,13),Vector2(288,22),11,GOLD,mono_font)
+	seal_heading = label(objective_box,"BREAK THE THREE SEALS",Vector2(16,13),Vector2(288,22),11,GOLD,mono_font)
 	var names = {"silent":"I    SILENT COUNTDOWN","echoes":"II   TRIAL OF THE ECHOES","relay":"III  CLOCKWORK RELAY"}
 	var i: int = 0
 	for key in names:
-		seal_labels[key] = label(objective_box,names[key],Vector2(16,45+i*37),Vector2(286,22),12,PAPER,mono_font)
+		seal_labels[key] = label(objective_box,names[key],Vector2(16,45+i*37),Vector2(224,22),12,PAPER,mono_font)
+		seal_status[key] = label(objective_box,"",Vector2(242,45+i*37),Vector2(54,22),12,MUTED,mono_font)
+		seal_status[key].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		seal_bars[key] = _bar(objective_box,Vector2(16,72+i*37),Vector2(280,2),MINT)
 		i += 1
 	objective_detail_panel = panel(hud,Vector2(36,299),Vector2(488,98),Color(0.025,0.06,0.075,0.94),Color("344a4e"))
@@ -340,8 +349,18 @@ func _build_hud() -> void:
 	notification.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notification.set_deferred("size",Vector2(680,78))
 	controls_label = label(hud,"WASD / ZQSD  Move    SHIFT  Sprint    CTRL  Crouch    E  Interact    Q/A  Ability    G  Drop    TAB  Map    ESC  Pause",Vector2(382,866),Vector2(1020,24),10,MUTED,mono_font)
+	controls_label.add_theme_color_override("font_outline_color", Color("071216"))
+	controls_label.add_theme_constant_override("outline_size",3)
 	flash_label = label(hud,"",Vector2(390,233),Vector2(660,30),14,ROSE,mono_font)
 	flash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_build_commands()
+	# Keep the danger cue separate from interactions, toast and mark messages.
+	trap_alert_panel = panel(hud,Vector2(490,730),Vector2(460,54),Color("241a19"),ROSE)
+	trap_alert_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	trap_alert_label = label(trap_alert_panel,"",Vector2.ZERO,trap_alert_panel.size,16,GOLD,mono_font)
+	trap_alert_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	trap_alert_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	trap_alert_panel.hide()
 	minimap = Control.new()
 	minimap.position = Vector2(1050,127)
 	minimap.size = Vector2(344,350)
@@ -354,6 +373,68 @@ func _build_hud() -> void:
 	minimap.visibility_changed.connect(_sync_practice_visibility)
 	hud.visibility_changed.connect(_sync_squad_visibility)
 	hud.visibility_changed.connect(_sync_practice_visibility)
+
+func _build_commands() -> void:
+	command_panel = panel(hud,Vector2(390,744),Vector2(660,116),Color(0.025,0.06,0.075,0.93),Color("344a4e"))
+	command_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bindings = {"trap":"LMB", "mark":"RMB", "summon":"Q/A", "blink":"1–4"}
+	for power: String in bindings:
+		var x = 16 + command_rows.size()*162
+		var size_value = Vector2(142,20)
+		var cost = int(TrialDirector.POWER_SPECS[power].cost)
+		label(command_panel,"%s  /  %s" % [bindings[power],power.to_upper()],Vector2(x,10),size_value,13,PAPER,mono_font)
+		var price = label(command_panel,"%d ENERGY" % cost,Vector2(x,33),size_value,11,GOLD,mono_font)
+		var target = label(command_panel,"",Vector2(x,55),size_value,12,MUTED,mono_font)
+		var status = label(command_panel,"",Vector2(x,77),size_value,12,MINT,mono_font)
+		var bar = _bar(command_panel,Vector2(x,101),Vector2(142,3),MINT)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		command_rows[power] = {"cost":price, "target":target, "status":status, "bar":bar, "fill":bar.get_theme_stylebox("fill")}
+	command_panel.hide()
+
+func _update_commands(aim: Dictionary, energy: float) -> void:
+	# Only display the sight-filtered preview from the controller. No actor lookup here.
+	var targets = {
+		"trap":{"idle":"IN SIGHT","warning":"ARMED","active":"SPIKES UP","cooling":"COOLING"}.get(aim.trap,"AIM AT PLATE"),
+		"mark":"IN SIGHT" if aim.mark else "AIM AT SURVIVOR",
+		"summon":{"ready":"AIM OK","blocked":"BLOCKED","range":"OUT OF RANGE","limit":"LIMIT REACHED"}.get(aim.summon,"AIM AT FLOOR"),
+		"blink":"SWITCH SOCKET",
+	}
+	var valid = {"trap":aim.trap == "idle","mark":aim.mark,"summon":aim.summon == "ready","blink":true}
+	for power: String in command_rows:
+		var row: Dictionary = command_rows[power]
+		var spec: Dictionary = TrialDirector.POWER_SPECS[power]
+		var left: float = aim.cooldowns[power]
+		var status = "READY"
+		var color = MINT
+		var charge = minf(1.0-left/float(spec.cooldown),energy/float(spec.cost))
+		if aim.phase not in ["hunt","escape"]:
+			status = "LOCKED"
+			color = MUTED
+			charge = 0.0
+		elif left > TrialDirector.EPSILON:
+			status = "%.1f s" % (ceilf(left*10.0)/10.0)
+			color = GOLD
+		elif energy + TrialDirector.EPSILON < float(spec.cost):
+			status = "LOW ENERGY"
+			color = ROSE
+		elif not valid[power]:
+			var busy = (power == "trap" and aim.trap != "none") or (power == "summon" and aim.summon == "limit")
+			status = "UNAVAILABLE" if busy else "AIM REQUIRED"
+			color = MUTED
+		row.target.text = targets[power]
+		row.status.text = status
+		row.bar.value = charge*100.0
+		if row.fill.bg_color != color:
+			row.fill.bg_color = color
+			row.status.add_theme_color_override("font_color",color)
+
+func _update_trap_alert(alert: Dictionary) -> void:
+	trap_alert_panel.visible = not is_eye_mode and not practice_enabled and alert.get("state","") in ["warning","active"]
+	if trap_alert_panel.visible:
+		var armed: bool = alert.state == "warning"
+		var seconds = ceilf(float(alert.left)*10.0)/10.0
+		trap_alert_label.text = ("!  FLOOR TRAP IN %.1f s  /  LEAVE THE RING" if armed else "!  SPIKES UP  /  %.1f s LEFT  /  MOVE AWAY") % seconds
+		trap_alert_label.add_theme_color_override("font_color",GOLD if armed else ROSE)
 
 func _build_squad() -> void:
 	squad_panel = panel(hud,Vector2(1066,117),Vector2(338,548),Color(0.025,0.06,0.075,0.93),Color("42595c"))
@@ -723,6 +804,7 @@ func close_field_manual() -> void:
 		manual_menu_button.grab_focus.call_deferred()
 
 func show_menu() -> void:
+	overlay_material.set_shader_parameter("blink",0.0)
 	is_eye_mode = false
 	_set_practice_enabled(false)
 	practice_view.hide_all()
@@ -736,6 +818,8 @@ func show_menu() -> void:
 	overlay_material.set_shader_parameter("danger",0.0)
 
 func show_game(eye_mode: bool) -> void:
+	overlay_material.set_shader_parameter("blink",0.0)
+	map_route = PackedVector2Array()
 	_set_practice_enabled(false)
 	practice_view.hide_all()
 	menu.hide()
@@ -744,6 +828,10 @@ func show_game(eye_mode: bool) -> void:
 	pause_panel.hide()
 	help_panel.hide()
 	is_eye_mode = eye_mode
+	seal_heading.text = "GUARD THE THREE SEALS" if eye_mode else "BREAK THE THREE SEALS"
+	stamina_bar.visible = not eye_mode
+	command_panel.hide()
+	trap_alert_panel.hide()
 	if eye_mode:
 		set_squad_enabled(false)
 	_refresh_mode_controls()
@@ -825,6 +913,7 @@ func set_trial_names(mapping: Dictionary, contract_id: String) -> void:
 	for slot in ["silent","echoes","relay"]:
 		var trial_id: String = str(mapping.get(slot,""))
 		seal_labels[slot].visible = not trial_id.is_empty()
+		seal_status[slot].visible = not trial_id.is_empty()
 		seal_bars[slot].visible = not trial_id.is_empty()
 		seal_labels[slot].text = "" if trial_id.is_empty() else "%s  %s" % [["I  ","II ","III"][index],str(EyesTrialApparatus.TRIAL_NAMES.get(trial_id,trial_id))]
 		index += 1
@@ -855,15 +944,25 @@ func update_hud(info: Dictionary) -> void:
 	gaze_label.text = info.gaze_text
 	gaze_label.add_theme_color_override("font_color",ROSE if info.gaze > 40 else MINT)
 	ability_label.text = info.ability
+	command_panel.visible = is_eye_mode and not info.get("eye_commands",{}).is_empty()
+	if command_panel.visible:
+		_update_commands(info.eye_commands,info.health)
+	_update_trap_alert(info.get("trap_alert",{}))
 	objective_label.text = info.objective
 	hint_label.text = info.hint
 	eye_label.text = "ACTIVE SOCKET  %02d  /  %s" % [info.socket+1,["NORTH","EAST","SOUTH","WEST"][info.socket]]
 	compass_label.text = info.compass
 	for key in seal_labels:
 		seal_labels[key].add_theme_color_override("font_color",MINT if info.seals[key] else PAPER)
+		seal_status[key].text = "BROKEN" if info.seals[key] else "%d%%" % mini(99,floori(info.progress[key]*100.0))
+		seal_status[key].add_theme_color_override("font_color",MINT if info.seals[key] else MUTED)
 		seal_bars[key].value = info.progress[key]*100.0
 	overlay_material.set_shader_parameter("danger",info.gaze/100.0)
 	overlay_material.set_shader_parameter("strength",0.12 if settings.reduced_motion else 0.7)
+	var blink := 0.0
+	if is_eye_mode and not settings.reduced_motion:
+		blink = smoothstep(0.55,0.82,info.get("socket_warning",0.0))
+	overlay_material.set_shader_parameter("blink",blink)
 	map_actor = info.position
 	map_positions = info.bots
 	map_eye = info.socket
@@ -873,6 +972,11 @@ func _draw_map() -> void:
 	minimap.draw_rect(Rect2(0,0,344,350),Color(0.025,0.06,0.075,0.92))
 	minimap.draw_rect(Rect2(0,0,344,350),Color("526568"),false,1)
 	minimap.draw_string(mono_font,Vector2(20,29),"CHAMBER / YOUR TRIAL" if practice_enabled else "CHAMBER / SIGHTLINES",HORIZONTAL_ALIGNMENT_LEFT,-1,12,GOLD)
+	if is_eye_mode:
+		minimap.draw_circle(Vector2(193,25),4,MINT)
+		minimap.draw_string(mono_font,Vector2(204,29),"SURVIVOR",HORIZONTAL_ALIGNMENT_LEFT,-1,10,PAPER)
+		minimap.draw_rect(Rect2(269,20,10,10),GOLD,false,2)
+		minimap.draw_string(mono_font,Vector2(286,29),"TRIAL",HORIZONTAL_ALIGNMENT_LEFT,-1,10,PAPER)
 	var origin = Vector2(172,191)
 	var sc = 5.2
 	minimap.draw_rect(Rect2(origin+Vector2(-27,-24)*sc,Vector2(54,48)*sc),Color("40545b"),false,1)
@@ -884,9 +988,30 @@ func _draw_map() -> void:
 		if practice_enabled and str(trial_mapping.get(key,"")).is_empty():
 			continue
 		var p: Vector3 = EyesArena.STATIONS[key]
-		minimap.draw_circle(origin+Vector2(p.x,p.z)*sc,5,MINT)
+		var station = origin+Vector2(p.x,p.z)*sc
+		if is_eye_mode:
+			minimap.draw_rect(Rect2(station-Vector2(5,5),Vector2(10,10)),GOLD,false,2)
+		else:
+			minimap.draw_circle(station,5,MINT)
+	# The north aperture and socket are only a metre apart. Mark the door on the wall.
 	if not practice_enabled:
-		minimap.draw_circle(origin+Vector2(0,-22)*sc,5,GOLD)
+		minimap.draw_line(origin+Vector2(-3,-24)*sc,origin+Vector2(3,-24)*sc,GOLD,3)
+	if is_eye_mode:
+		for i in range(EyesArena.SOCKETS.size()):
+			var socket = EyesArena.SOCKETS[i]
+			var offset = Vector2(socket.x,socket.z)*sc
+			var number = origin+offset+offset.normalized()*30+Vector2(-10,4)
+			var color = ROSE if i == map_eye else MUTED
+			minimap.draw_circle(origin+offset,6,color,i == map_eye)
+			minimap.draw_string(mono_font,number,str(i+1),HORIZONTAL_ALIGNMENT_CENTER,20,13,color)
+	elif not practice_enabled:
+		if map_route.size() >= 2:
+			var route := PackedVector2Array()
+			for point in map_route:
+				route.append(origin+point*sc)
+			minimap.draw_polyline(route,GOLD,2.0,true)
+		if not map_route.is_empty():
+			minimap.draw_string(mono_font,Vector2(origin.x-30,54),"EXIT",HORIZONTAL_ALIGNMENT_CENTER,60,12,GOLD)
 		var ep: Vector3 = EyesArena.SOCKETS[map_eye]
 		minimap.draw_circle(origin+Vector2(ep.x,ep.z)*sc,6,ROSE)
 	if not is_eye_mode:

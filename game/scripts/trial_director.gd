@@ -226,6 +226,7 @@ func charge_relay(delta: float, actively_holding: bool) -> void:
 	if not _is_live() or trial_for_slot("relay") != "relay" or not _valid_delta(delta) or bool(seals["relay"]):
 		return
 	if actively_holding:
+		var previous_checkpoint := _relay_checkpoint
 		relay_progress = minf(1.0, relay_progress + delta / RELAY_SECONDS)
 		if relay_progress + EPSILON >= 2.0 / 3.0:
 			_relay_checkpoint = 2.0 / 3.0
@@ -233,6 +234,8 @@ func charge_relay(delta: float, actively_holding: bool) -> void:
 			_relay_checkpoint = 1.0 / 3.0
 		# Snap roundoff at checkpoints so repeated short ticks cannot undershoot.
 		relay_progress = maxf(relay_progress, _relay_checkpoint)
+		if _relay_checkpoint > previous_checkpoint:
+			event_raised.emit("relay_checkpoint", {"progress": _relay_checkpoint})
 		if relay_progress + EPSILON >= 1.0:
 			relay_progress = 1.0
 			_complete_seal("relay")
