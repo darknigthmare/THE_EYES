@@ -3,15 +3,16 @@ extends Node
 
 # Each cue has its own voices so footsteps and pickups cannot steal a hazard.
 const CUES = [
-	"step","warning","seal","fail","echo","pickup","blink","heartbeat",
+	"step","board","tile","parquet","flagstone","warning","seal","fail","echo","pickup","blink","heartbeat",
 	"tension","trap","retract","mark","shadow","checkpoint","deposit","drop",
 	"cut","exit","sight","hidden","hurt","recover","victory","defeat",
 	"rumble","duct","creak","breath","drip","apparition","scrape","hollow","wings",
 	"splinter","splash","drag","locate","inhale","rattle","lunge","short"
 ]
 const DECAY_RANGE = {"drip":22.0, "apparition":33.0, "scrape":42.0, "hollow":42.0, "wings":16.0}
-const VOICES = {"echo":4, "pickup":2, "step":2, "warning":2, "seal":3, "deposit":2, "splash":3, "lunge":2, "inhale":2, "rattle":2}
-const COOLDOWN_MS = {"step":75, "pickup":80, "hurt":120, "fail":120, "warning":100}
+const STEP_FINISH := {"carnival":"board","archive":"tile","dollhouse":"parquet","void":"flagstone"}
+const VOICES = {"echo":4, "pickup":2, "warning":2, "seal":3, "deposit":2, "splash":3, "lunge":2, "inhale":2, "rattle":2}
+const COOLDOWN_MS = {"pickup":80, "hurt":120, "fail":120, "warning":100}
 const FOREGROUND = ["inhale","rattle","lunge","warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
 const INTERACTIONS = ["splinter","splash","short","fail","hidden","checkpoint","deposit","cut","retract","recover","pickup","drop","blink"]
 const ROOM_SOUNDS = {
@@ -48,6 +49,7 @@ var _room_bus: StringName
 var _blocked_bus: StringName
 var _reverb: AudioEffectReverb
 var _hall := false
+var _step_cue := "step"
 var _decay
 var _spatial: Array[AudioStreamPlayer3D] = []
 var _probe_left := 0.0
@@ -176,7 +178,8 @@ func set_hall(active: bool) -> void:
 
 # The room owns its visuals even when playback is disabled. Switching rooms
 # also cuts off the previous impact and apparition without touching the result cue.
-func set_room(room: Node3D) -> void:
+func set_room(room: Node3D, realm: String = "") -> void:
+	_step_cue = STEP_FINISH.get(realm,"step")
 	if is_instance_valid(_decay):
 		_decay.activate(null)
 	_decay = null
@@ -189,6 +192,17 @@ func stop_decay() -> void:
 	for key in DECAY_RANGE:
 		for voice in _voices.get(key + "_world",[]):
 			voice.stop()
+
+func footfall(actor: EyesSurvivor, loudness: float, clock: float) -> void:
+	if wet_step(actor,loudness):
+		return
+	var pitch := 0.94 + 0.064 * sin(clock*2.7 + actor.global_position.x)
+	var volume := -30.0 + loudness*9.0
+	if actor.is_bot:
+		play_at(_step_cue,actor.global_position + Vector3.UP*0.08,pitch,volume-1.0)
+	else:
+		play(_step_cue,pitch,volume)
+
 
 func wet_step(actor: EyesSurvivor, loudness: float) -> bool:
 	if not is_instance_valid(_decay) or not _decay.wet_step(actor.global_position,loudness):
@@ -311,9 +325,12 @@ func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
 	if not enabled or not sounds.has(key):
 		return
 	var spatial := point.is_finite()
-	var channel := key + ("_world" if spatial else "")
+	var steps: bool = key == "step" or STEP_FINISH.find_key(key) != null
+	# Dry steps compete only with dry steps. Share the same two spatial
+	# voices across finishes and keep the player's own pair independent.
+	var channel := ("step" if steps else key) + ("_world" if spatial else "")
 	var now := Time.get_ticks_msec()
-	if now - int(_last_played.get(channel,-1000)) < int(COOLDOWN_MS.get(key,0)):
+	if now - int(_last_played.get(channel,-1000)) < (75 if steps else int(COOLDOWN_MS.get(key,0))):
 		return
 	var pool: Array = _voices.get(channel,[])
 	var voice
@@ -322,21 +339,22 @@ func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
 			voice = candidate
 			break
 	if voice == null:
-		if pool.size() >= int(VOICES.get(key,1)):
+		if pool.size() >= (2 if steps else int(VOICES.get(key,1))):
 			return
 		if spatial:
 			voice = AudioStreamPlayer3D.new()
 			# Linear attenuation across the observatory keeps nearby warnings legible.
 			voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
-			voice.max_distance = DECAY_RANGE.get(key,65.0)
+			voice.max_distance = 15.0 if steps else DECAY_RANGE.get(key,65.0)
 			_spatial.append(voice)
-			_priorities[voice] = 2 if key in FOREGROUND else (0 if key in ROOM_SOUNDS or key in DECAY_RANGE else 1)
+			_priorities[voice] = 2 if key in FOREGROUND else (0 if steps or key in ROOM_SOUNDS or key in DECAY_RANGE else 1)
 		else:
 			voice = AudioStreamPlayer.new()
-		voice.stream = sounds[key]
 		add_child(voice)
 		pool.append(voice)
 		_voices[channel] = pool
+	if voice.stream != sounds[key]:
+		voice.stream = sounds[key]
 	if spatial:
 		voice.global_position = point
 		var camera := get_viewport().get_camera_3d()
@@ -345,7 +363,7 @@ func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
 		# Route the first transient immediately on the physics thread.
 		if camera != null and Engine.is_in_physics_frame():
 			_route_source(voice,camera.global_position,camera.get_world_3d().direct_space_state)
-	elif key in ["step","splash","cut","checkpoint","deposit","drop","exit"]:
+	elif steps or key in ["splash","cut","checkpoint","deposit","drop","exit"]:
 		voice.bus = _room_bus
 	else:
 		if voice not in _dry:

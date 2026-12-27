@@ -136,6 +136,27 @@ func _run() -> void:
 	_check(not alarm.playing and not audio.ambience.playing, "mute interrupts spatial voices and ambience")
 
 	cases += 1
+	audio.set_enabled(true)
+	var boot := EyesSurvivor.new()
+	scene.add_child(boot)
+	boot.set_physics_process(false)
+	boot.position = Vector3(1,0,-1.7)
+	for realm in ["carnival","archive","dollhouse","void","inspection"]:
+		audio.set_room(scene,realm)
+		var clip: String = EyesSoundscape.STEP_FINISH.get(realm,"step")
+		boot.is_bot = false
+		audio.footfall(boot,0.68,1.42)
+		var foot: AudioStreamPlayer = audio._voices.step[0]
+		_check(foot.stream == audio.sounds[clip] and foot.bus == audio._room_bus,realm + " uses its own floor finish")
+		boot.is_bot = true
+		audio.footfall(boot,0.68,1.69)
+		var shoe: AudioStreamPlayer3D = audio._voices.step_world[0]
+		_check(shoe.stream == foot.stream and shoe.max_distance == 15.0 and audio._priorities[shoe] == 0,realm + " nearby allies yield to warnings")
+		_check(shoe.global_position.is_equal_approx(boot.global_position + Vector3.UP*0.08),realm + " source at the ally's shoe")
+		audio.clear_effects()
+	_check(audio._voices.step.size() == 1 and audio._voices.step_world.size() == 1,"same channels reused between rooms")
+
+	cases += 1
 	audio.stop_all()
 	audio.stop_all()
 	_check(AudioServer.bus_count == original_buses, "idempotent shutdown releases only owned buses")

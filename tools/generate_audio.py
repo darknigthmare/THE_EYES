@@ -288,6 +288,30 @@ def generate_hunt():
     write("short", .52, short)
 
 
+def generate_steps():
+    """Heel, forefoot, sole drag and the short resonances of four surfaces."""
+    # The upper and lower areas share the finish of the main floor.
+    for key, depth, width, click, grit, drag, toe in [
+        ("board", 96, 7, 597, .060, .11, .073),
+        ("tile", 181, 24, 2460, .125, .04, .055),
+        ("parquet", 143, 13, 930, .085, .08, .066),
+        ("flagstone", 82, 31, 1740, .10, .23, .089)
+    ]:
+        weight = band(depth, width)
+        top = band(click, click*.085)
+        scuff = band(click*.62, 365)
+        def step(t, d, rng):
+            n = rng.uniform(-1, 1)
+            heel = math.exp(-t*82.)*min(1.,t*660.)
+            roll = max(0., t-toe)
+            contact = heel + .61*math.exp(-roll*64.)*min(1.,roll*280.)
+            rub = pulse(t, toe-.018, .112)*(.7+.3*math.sin(246.*t))
+            resonance = weight(n*contact)*.83 + top(n*contact)*.52
+            sound = resonance + contact*grit*n + drag*rub*scuff(n)
+            return sound*min(1.,(d-t)*12.)
+        write(key, .35, step)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -303,7 +327,8 @@ def main():
     generate_effects()
     generate_environment()
     generate_hunt()
-    print(f"Generated 42 original PCM WAV files in {DEST}")
+    generate_steps()
+    print(f"Generated 46 original PCM WAV files in {DEST}")
 
 
 if __name__ == "__main__":

@@ -283,7 +283,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	if contract == "inspection" or TrialSet.Realm.NAMES.has(contract):
 		inspection = InspectionMatch.new()
 		inspection.configure(self)
-	soundscape.set_room(hall if hall != null else arena)
+	soundscape.set_room(hall if hall != null else arena,contract)
 	_set_socket(0,true)
 	for eye in arena.eyes:
 		eye.visible = session_mode != "practice"
@@ -798,8 +798,7 @@ func _player_step(loudness: float) -> void:
 	if not player.is_on_floor():
 		return
 	_report_step(player,loudness)
-	if not soundscape.wet_step(player,loudness):
-		soundscape.play("step",0.92+sin(elapsed)*0.08,-30.0+loudness*9.0)
+	soundscape.footfall(player,loudness,elapsed)
 	if loudness > 0.35:
 		last_noise = player.target_point()+Vector3(sin(elapsed)*1.2,0,cos(elapsed)*1.2)
 		noise_memory = 4.0
@@ -826,7 +825,7 @@ func _ally_step(loudness: float, actor: EyesSurvivor) -> void:
 	_report_step(actor,loudness)
 	if squad_world == null or not squad_world.eligible(actor):
 		return
-	soundscape.wet_step(actor,loudness)
+	soundscape.footfall(actor,loudness,elapsed)
 	if loudness <= 0.35:
 		return
 	last_noise = actor.target_point()+Vector3(sin(elapsed)*1.2,0,cos(elapsed)*1.2)
