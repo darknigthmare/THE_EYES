@@ -1,0 +1,148 @@
+extends RefCounted
+## Picture presets change presentation only. Collision, timing, light-sensitive
+## gameplay and warning meshes never depend on the graphics profile.
+
+const SAMPLES := [Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X]
+const ATLAS := [512,1024,2048,4096]
+const DETAIL := [2.6,1.55,1.0,0.75]
+const POOL_SIZE := 3
+
+var lights: Array[OmniLight3D] = []
+var fixtures: Array[OmniLight3D] = []
+var failed_lamp: OmniLight3D
+var healthy_energy := 0.0
+var last_cycle := -1
+var enabled := true
+var launch_limit := Engine.max_fps
+
+
+func apply(game, settings: Dictionary) -> void:
+	var view: Viewport = game.get_viewport()
+	var level: int = settings.quality
+	Engine.max_fps = launch_limit if settings.cap == 0 else EyesInterface.CAPS[settings.cap]
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	view.scaling_3d_scale = settings.scale_3d * 0.01
+	view.msaa_3d = SAMPLES[level]
+	view.positional_shadow_atlas_size = ATLAS[level]
+	game.arena.moon.shadow_enabled = level > 0
+	game.arena.moon.directional_shadow_max_distance = 36.0 if level == 1 else 58.0
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		var sky: Environment = game.arena.environment
+		sky.ssao_enabled = level >= 2
+		sky.ssr_enabled = level >= 2
+		sky.ssr_max_steps = 64 if level == 3 else 32
+		sky.volumetric_fog_enabled = level >= 2
+	for actor in game.actors:
+		actor.detail_bias = DETAIL[level]
+	for beam in game.get_tree().get_nodes_in_group("LightColumns"):
+		if game.is_ancestor_of(beam):
+			beam.visible = level > 0
+	for lamp in game.get_tree().get_nodes_in_group("ShadowLamp"):
+		if game.is_ancestor_of(lamp):
+			lamp.shadow_enabled = level >= 2
+	enabled = settings.dynamic_lights
+	if not enabled or settings.reduced_motion:
+		_repair()
+	if not enabled:
+		for light in lights:
+			light.hide()
+
+
+func begin(game) -> void:
+	if lights.is_empty():
+		for i in POOL_SIZE:
+			var lamp := OmniLight3D.new()
+			lamp.name = "Spill%d" % i
+			lamp.omni_range = 4.1
+			lamp.shadow_enabled = false
+			lamp.hide()
+			game.add_child(lamp)
+			lights.append(lamp)
+	var room: Node = game.hall if game.hall != null else game.arena
+	for lamp in game.get_tree().get_nodes_in_group("Practical"):
+		if room.is_ancestor_of(lamp):
+			fixtures.append(lamp)
+
+
+func reset() -> void:
+	_repair()
+	fixtures.clear()
+	last_cycle = -1
+	for light in lights:
+		light.hide()
+
+
+func _repair() -> void:
+	if is_instance_valid(failed_lamp):
+		failed_lamp.light_energy = healthy_energy
+	failed_lamp = null
+
+
+func _sag(game, camera: Camera3D) -> void:
+	# A slow isolated brownout. No strobe, no gameplay RNG, no extinguished
+	# objectives. Choose a visible room fixture only once per cycle.
+	var cycle := floori(game.elapsed/17.0)
+	var age := fmod(game.elapsed,17.0)-9.0
+	if age < 0.0 or age >= 2.4 or game.arena.reduced_motion:
+		_repair()
+		return
+	if cycle != last_cycle:
+		_repair()
+		last_cycle = cycle
+		var distance := 13.0*13.0
+		for lamp in fixtures:
+			if not lamp.is_visible_in_tree() or not camera.is_position_in_frustum(lamp.global_position):
+				continue
+			var d := lamp.global_position.distance_squared_to(camera.global_position)
+			if d < distance:
+				distance = d
+				failed_lamp = lamp
+		if failed_lamp != null:
+			healthy_energy = failed_lamp.light_energy
+			if not game.soundscape.foreground_active():
+				game.soundscape.play_at("short",failed_lamp.global_position,0.82,-23)
+	if failed_lamp != null:
+		var drop := smoothstep(0.0,0.54,age)*(1.0-smoothstep(0.85,2.4,age))
+		failed_lamp.light_energy = healthy_energy*(1.0-0.58*drop)
+
+
+func _spill(slot: int, point: Vector3, color: Color, energy: float) -> void:
+	var light := lights[slot]
+	light.global_position = point
+	light.light_color = color
+	light.light_energy = energy
+	light.show()
+
+
+func step(game) -> void:
+	if not enabled:
+		return
+	var camera: Camera3D = game.get_viewport().get_camera_3d()
+	if camera == null or game.punishment:
+		_repair()
+		for lamp in lights:
+			lamp.hide()
+		return
+	_sag(game,camera)
+	var used := 0
+	for shadow in game.shadows:
+		var hunter = shadow.node
+		if hunter.state not in ["arrive","windup","strike"]:
+			continue
+		var warning: bool = hunter.state != "arrive"
+		var amount := 1.0 if game.arena.reduced_motion else 1.0-clampf(hunter.left/hunter.duration,0,1)
+		_spill(used,hunter.global_position+Vector3.UP*0.68,Color("d77745") if warning else Color("92afb4"),0.55+amount*1.35)
+		used += 1
+		if used == POOL_SIZE:
+			return
+	for i in game.traps.size():
+		var trap: Dictionary = game.traps[i]
+		if trap.state not in ["warning","active"]:
+			continue
+		var level := 2.1 if trap.state == "active" else 1.13
+		_spill(used,game.trap_points[i]+Vector3.UP*0.65,Color("ec904c"),level)
+		used += 1
+		if used == POOL_SIZE:
+			return
+	for i in range(used,POOL_SIZE):
+		lights[i].hide()

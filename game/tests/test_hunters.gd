@@ -1,7 +1,7 @@
 extends "res://tests/test_inspection_hall.gd"
 ## Real bodies, wall rays, hearing, anti-spam and non-audio counters.
 const Hunter = preload("res://scripts/hunter.gd")
-const HERE := Vector3(0,0,7)
+const HERE := Vector3(-2,0,7)
 var actor: EyesSurvivor
 var hunter: Hunter
 
@@ -63,6 +63,10 @@ func _spawn(kind: String) -> void:
 
 func _timing() -> void:
 	cases += 1
+	var brake: Vector3 = game.hall.to_global(Vector3(0,0,7))
+	var energy: float = game.director.energy
+	_check(game.hall.occupies_floor(brake) and game._summon_status(brake,true) == "blocked","moving station blocks spawn preview")
+	_check(not game._summon(brake) and game.director.energy == energy,"occupied brake cannot consume energy")
 	await _spawn("Hollow")
 	game._update_shadows(0.016)
 	_check(hunter.state == "windup" and hunter.signal_ring.visible,"proximity starts a telegraph")

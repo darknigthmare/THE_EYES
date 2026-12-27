@@ -25,7 +25,13 @@ const GOLD = Color("d4b785")
 const MINT = Color("89d8c5")
 const ROSE = Color("e39382")
 
+const DESIGN_SIZE := Vector2(1440,900)
 var root: Control
+var bleed: Array[Control] = []
+var top_band: TextureRect
+var readouts := {}
+var stats_label: Label
+var stats_left := 0.0
 var menu: Control
 var hud: Control
 var pause_panel: Control
@@ -95,7 +101,13 @@ var squad_status_label: Label
 var squad_rescue_label: Label
 var squad_rows: Array[Dictionary] = []
 var squad_leader_state: String = "alive"
-var settings: Dictionary = {"audio":true,"reduced_motion":false,"invert_y":false,"sensitivity":1.0,"fov":79.0}
+const SCALE_DEFAULTS := [67.0,83.0,100.0,100.0]
+const CAPS := [0,30,60,90,120,144]
+var settings: Dictionary = {
+	"audio":true,"reduced_motion":false,"invert_y":false,"sensitivity":1.0,"fov":79.0,
+	"mix":0,"effects":100.0,"ambience":100.0,"quality":2,"scale_3d":100.0,
+	"dynamic_lights":true,"cap":0,"stats":false
+}
 var notification_left: float = 0.0
 var setting_controls: Dictionary = {}
 var practice_view: PracticeView
@@ -113,15 +125,16 @@ var trial_mapping: Dictionary = {"silent":"silent","echoes":"echoes","relay":"re
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	root = Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	root.size = DESIGN_SIZE
+	root.set_anchors_and_offsets_preset(Control.PRESET_CENTER,Control.PRESET_MODE_KEEP_SIZE)
 	var theme = Theme.new()
 	theme.default_font = text_font
 	theme.default_font_size = 17
 	root.theme = theme
 	var veil = ColorRect.new()
-	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bleed.append(veil)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay_material = ShaderMaterial.new()
 	overlay_material.shader = load("res://assets/materials/screen.gdshader")
@@ -140,7 +153,21 @@ func _ready() -> void:
 	help_panel.visibility_changed.connect(_sync_practice_visibility)
 	for view: Control in [menu, hud, pause_panel, echo_panel, result_panel, help_panel, practice_view.catalog_panel, practice_view.result_panel]:
 		view.visibility_changed.connect(_refresh_visible_panel.bind(view))
+	get_viewport().size_changed.connect(_fit_screen)
+	_fit_screen()
 	show_menu()
+
+
+func _fit_screen() -> void:
+	# The reticle and menus use the centred design area. The scene and
+	# full-screen effects fill the display, including 16:9 and ultrawide.
+	var logical := get_viewport().get_visible_rect().size
+	var margin := (logical-DESIGN_SIZE)*0.5
+	for control in bleed:
+		control.position = -margin
+		control.size = logical
+	top_band.position = -margin
+	top_band.size = Vector2(logical.x,142+margin.y)
 
 func _refresh_visible_panel(view: Control) -> void:
 	if view.is_visible_in_tree():
@@ -207,9 +234,15 @@ func button(parent: Control, value: String, at: Vector2, size_value: Vector2, pr
 
 func _full(parent: Control, color: Color = Color.TRANSPARENT) -> ColorRect:
 	var c = ColorRect.new()
-	c.color = color
+	c.color = Color.TRANSPARENT
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(c)
+	if color.a > 0.0:
+		var backdrop := ColorRect.new()
+		backdrop.color = color
+		backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(backdrop)
+		bleed.append(backdrop)
 	return c
 
 func _option(parent: Control, at: Vector2, w: float, values: Array[String]) -> OptionButton:
@@ -236,7 +269,8 @@ func _build_menu() -> void:
 	texture.fill_to = Vector2(1,0)
 	var fade = TextureRect.new()
 	fade.texture = texture
-	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bleed.append(fade)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu.add_child(fade)
 	label(menu,"D A R K N I G T H M A R E    /    O R I G I N A L S",Vector2(64,38),Vector2(720,30),13,GOLD,mono_font)
@@ -328,6 +362,7 @@ func _build_hud() -> void:
 	backing.gradient = shade
 	backing.fill_to = Vector2(0,1)
 	var band := TextureRect.new()
+	top_band = band
 	band.texture = backing
 	band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	band.size = Vector2(1440,142)
@@ -339,6 +374,9 @@ func _build_hud() -> void:
 	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	compass_label = label(hud,"N  ·  THE UNSEEN DOOR",Vector2(470,32),Vector2(500,30),11,MUTED,mono_font)
 	compass_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stats_label = label(hud,"",Vector2(470,70),Vector2(500,26),11,MINT,mono_font)
+	stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stats_label.hide()
 	objective_box = panel(hud,Vector2(36,117),Vector2(314,172),Color(0.025,0.06,0.075,0.85),Color("344a4e"))
 	seal_heading = label(objective_box,"BREAK THE THREE SEALS",Vector2(16,13),Vector2(288,22),11,GOLD,mono_font)
 	var names = {"silent":"I    SILENT COUNTDOWN","echoes":"II   TRIAL OF THE ECHOES","relay":"III  CLOCKWORK RELAY"}
@@ -618,51 +656,94 @@ func update_squad(data: Dictionary) -> void:
 
 func _build_pause() -> void:
 	pause_panel = _full(root,Color(0.01,0.025,0.035,0.88))
-	var p = panel(pause_panel,Vector2(420,64),Vector2(600,772),INK,Color("526265"))
-	label(p,"A MOMENT UNSEEN",Vector2(34,24),Vector2(532,55),38,PAPER,title_font)
-	label(p,"The chamber waits. Resume when you are ready.",Vector2(34,87),Vector2(532,38),14,MUTED)
-	var options = [["audio","Sound & atmosphere"],["reduced_motion","Reduce camera motion & vignette"],["invert_y","Invert vertical look"]]
-	for i in range(options.size()):
-		var c = CheckButton.new()
-		c.text = options[i][1]
-		c.position = Vector2(30,137+i*48)
-		c.size = Vector2(532,40)
-		c.button_pressed = settings[options[i][0]]
-		c.toggled.connect(_setting_bool.bind(options[i][0]))
-		setting_controls[options[i][0]] = c
-		p.add_child(c)
-	label(p,"LOOK SENSITIVITY",Vector2(34,290),Vector2(532,24),11,GOLD,mono_font)
-	var sensitivity = HSlider.new()
-	sensitivity.position = Vector2(34,323)
-	sensitivity.size = Vector2(532,28)
-	sensitivity.min_value = 0.3
-	sensitivity.max_value = 2.5
-	sensitivity.step = 0.1
-	sensitivity.value = 1.0
-	sensitivity.value_changed.connect(_setting_number.bind("sensitivity"))
-	setting_controls.sensitivity = sensitivity
-	p.add_child(sensitivity)
-	label(p,"SURVIVOR / SPECTATOR FIELD OF VIEW",Vector2(34,371),Vector2(532,24),11,GOLD,mono_font)
-	var fov = HSlider.new()
-	fov.position = Vector2(34,404)
-	fov.size = Vector2(532,28)
-	fov.min_value = 65
-	fov.max_value = 100
-	fov.value = 79
-	fov.value_changed.connect(_setting_number.bind("fov"))
-	setting_controls.fov = fov
-	p.add_child(fov)
-	fov_note = label(p,"The Eye's view stays fixed at 85°.",Vector2(34,438),Vector2(532,28),12,MUTED)
-	button(p,"F1  OPEN THE FIELD MANUAL",Vector2(34,487),Vector2(532,46)).pressed.connect(func(): guide_requested.emit())
-	pause_restart_button = button(p,"RESTART SAME SEED",Vector2(34,546),Vector2(258,44))
+	var p := panel(pause_panel,Vector2(194,59),Vector2(1052,782),INK,Color("526265"))
+	label(p,"A MOMENT UNSEEN",Vector2(34,24),Vector2(660,55),38,PAPER,title_font)
+	label(p,"PAUSED   /   SETTINGS SAVED LOCALLY",Vector2(668,41),Vector2(350,32),12,MUTED,mono_font).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var hairline := Color("394b4c")
+	panel(p,Vector2(34,92),Vector2(984,1),hairline)
+	panel(p,Vector2(525,122),Vector2(1,438),hairline)
+	label(p,"01   /   CONTROLS",Vector2(34,113),Vector2(455,24),13,GOLD,mono_font)
+	_toggle(p,"reduced_motion","Reduce motion & vignette",31,149)
+	_toggle(p,"invert_y","Invert vertical look",31,194)
+	_slider(p,"sensitivity","LOOK SENSITIVITY",34,254,0.3,2.5,0.1)
+	_slider(p,"fov","SURVIVOR / SPECTATOR FOV",34,331,65,100,1)
+	fov_note = label(p,"The Eye's view stays fixed at 85°.",Vector2(34,397),Vector2(460,29),12,MUTED)
+	label(p,"02   /   SOUND",Vector2(34,446),Vector2(250,24),13,GOLD,mono_font)
+	_toggle(p,"audio","Enable audio",256,437,226)
+	_menu_option(p,"mix",34,488,["Speakers","Headphones   /   Binaural","Night   /   Compressed"])
+	_slider(p,"effects","EFFECTS",34,551,0,100,1)
+	_slider(p,"ambience","ATMOSPHERE",34,618,0,100,1)
+	label(p,"03   /   PICTURE",Vector2(562,113),Vector2(455,24),13,GOLD,mono_font)
+	_menu_option(p,"quality",562,151,["Low","Balanced","High","Ultra"])
+	_slider(p,"scale_3d","3D RESOLUTION",562,217,60,100,1)
+	label(p,"Only the scene is scaled. Text stays sharp.",Vector2(562,278),Vector2(456,27),13,MUTED)
+	_toggle(p,"dynamic_lights","Reactive lighting",559,318)
+	_toggle(p,"stats","Frame and draw statistics",559,363)
+	label(p,"FRAME LIMIT",Vector2(562,422),Vector2(455,24),11,GOLD,mono_font)
+	_menu_option(p,"cap",562,458,["Display default","30 FPS","60 FPS","90 FPS","120 FPS","144 FPS"])
+	button(p,"F1   OPEN THE FIELD MANUAL",Vector2(562,548),Vector2(456,47)).pressed.connect(func(): guide_requested.emit())
+	pause_restart_button = button(p,"RESTART SAME SEED",Vector2(562,610),Vector2(222,50))
 	pause_restart_button.pressed.connect(func(): practice_restart_requested.emit())
-	pause_catalog_button = button(p,"CHOOSE A TRIAL",Vector2(308,546),Vector2(258,44))
+	pause_catalog_button = button(p,"CHOOSE A TRIAL",Vector2(796,610),Vector2(222,50))
 	pause_catalog_button.pressed.connect(func(): practice_catalog_requested.emit())
-	pause_resume_button = button(p,"RESUME",Vector2(34,609),Vector2(532,54),true)
+	pause_resume_button = button(p,"RESUME",Vector2(562,698),Vector2(456,54),true)
 	pause_resume_button.pressed.connect(func(): pause_panel.hide(); resume_requested.emit())
-	button(p,"MAIN MENU",Vector2(34,680),Vector2(532,48)).pressed.connect(func(): pause_panel.hide(); menu_requested.emit())
+	button(p,"MAIN MENU",Vector2(34,698),Vector2(456,54)).pressed.connect(func(): pause_panel.hide(); menu_requested.emit())
 	pause_restart_button.hide()
 	pause_catalog_button.hide()
+
+
+func _toggle(parent: Control, key: String, title: String, x: float, y: float, width := 459.0) -> void:
+	var toggle := CheckButton.new()
+	toggle.text = title
+	toggle.position = Vector2(x,y)
+	toggle.size = Vector2(width,40)
+	toggle.button_pressed = settings[key]
+	toggle.toggled.connect(_setting_bool.bind(key))
+	setting_controls[key] = toggle
+	parent.add_child(toggle)
+
+
+func _menu_option(parent: Control, key: String, x: float, y: float, choices: Array[String]) -> void:
+	var selector := _option(parent,Vector2(x,y),456,choices)
+	selector.select(settings[key])
+	selector.item_selected.connect(_setting_choice.bind(key))
+	setting_controls[key] = selector
+
+
+func _slider(parent: Control, key: String, title: String, x: float, y: float, low: float, high: float, step: float) -> void:
+	label(parent,title,Vector2(x,y),Vector2(326,22),11,PAPER,mono_font)
+	var number := label(parent,"",Vector2(x+338,y),Vector2(118,22),12,MINT,mono_font)
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	readouts[key] = number
+	var slider := HSlider.new()
+	slider.position = Vector2(x,y+24)
+	slider.size = Vector2(456,27)
+	slider.min_value = low
+	slider.max_value = high
+	slider.step = step
+	slider.value = settings[key]
+	slider.value_changed.connect(_setting_number.bind(key))
+	setting_controls[key] = slider
+	parent.add_child(slider)
+	_readout(key)
+
+
+func _readout(key: String) -> void:
+	match key:
+		"sensitivity": readouts[key].text = "%.1f×" % settings[key]
+		"fov": readouts[key].text = "%d°" % settings[key]
+		_: readouts[key].text = "%d%%" % settings[key]
+
+
+func _setting_choice(value: int, key: String) -> void:
+	settings[key] = value
+	if key == "quality":
+		settings.scale_3d = SCALE_DEFAULTS[value]
+		setting_controls.scale_3d.set_value_no_signal(settings.scale_3d)
+		_readout("scale_3d")
+	settings_changed.emit(settings)
+
 
 func _setting_bool(value: bool, key: String) -> void:
 	settings[key] = value
@@ -670,14 +751,18 @@ func _setting_bool(value: bool, key: String) -> void:
 
 func _setting_number(value: float, key: String) -> void:
 	settings[key] = value
+	_readout(key)
 	settings_changed.emit(settings)
 
 func sync_settings_controls() -> void:
 	for key in setting_controls:
-		if setting_controls[key] is BaseButton:
+		if setting_controls[key] is OptionButton:
+			setting_controls[key].select(settings[key])
+		elif setting_controls[key] is BaseButton:
 			setting_controls[key].set_pressed_no_signal(settings[key])
 		else:
 			setting_controls[key].set_value_no_signal(settings[key])
+			_readout(key)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if InputMap.has_action("practice_guide") and event.is_action_pressed("practice_guide"):
@@ -769,7 +854,7 @@ func _build_help() -> void:
 Choose one of 25 trials from the workshop. Nine take place in the observatory. Turn the page for 16 solo drills in the inspection hall. Practise its real interactions with no Eye and no countdown. Only that trial is active; complete it to finish the exercise. H hides or restores the right-hand guide; a small H reminder stays visible while it is hidden. Each new exercise opens the guide again. ESC offers a same-seed restart or another trial. Your local notebook records completions and keeps best times separately for each survivor role. Workshop exercises do not count as match victories.
 
 THE INSPECTION
-Three trials from the inspection hall run in sequence under a single clock. In the four realms, step on both wing plates in order and return south between trials. TAB shows the route. Your squad starts on Follow. B delegates operation to an ally. F puts you back in control. Changing operators restarts only the unfinished checkpoint. Each new trial starts in the south. After the third, hold E at the north door for 1.5 seconds. Use the high side partitions to break sight.
+Three trials from the inspection hall run in sequence under a single clock. In a realm, take the north plate, cross the loft or cellar, reach the south plate and return to the vestibule. After the first plate, press E at loose boards for a noisy shortcut. TAB shows the route. Your squad starts on Follow. B delegates operation to an ally. F puts you back in control. Changing operators restarts only the unfinished checkpoint. Each new trial starts in the south. After the third, hold E at the north door for 1.5 seconds. Use the high side partitions to break sight.
 
 THREE ACTIVE TRIALS PER MATCH
 First keeps the original trials. Second and Third each replace all three. Seeded Mix selects one of three in each bay: 27 combinations. Seeds reproduce selection and puzzles within this version.
@@ -988,6 +1073,11 @@ func _process(delta: float) -> void:
 	notification_panel.visible = notification_left > 0.0 and not notification.text.is_empty()
 
 func update_hud(info: Dictionary) -> void:
+	stats_label.visible = settings.stats
+	if stats_label.visible and Time.get_ticks_msec() >= stats_left:
+		stats_left = Time.get_ticks_msec()+360
+		stats_label.text = "%d FPS   /   %d DRAWS   /   3D %d%%" % [Engine.get_frames_per_second(),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),settings.scale_3d]
 	var seconds = maxi(0,ceili(info.time))
 	timer_label.text = "NO TIME LIMIT" if practice_enabled else "%02d:%02d" % [seconds/60,seconds%60]
 	phase_label.text = "ONE TRIAL / NO EYE / YOUR OWN PACE" if practice_enabled else info.phase

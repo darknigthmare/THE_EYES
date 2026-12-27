@@ -1,0 +1,117 @@
+extends "res://tests/test_inspection_hall.gd"
+## No writes to the player's settings, records or notebook.
+
+
+func _run() -> void:
+	var path := "user://qa_settings_%d.cfg" % OS.get_process_id()
+	var initial_limit := Engine.max_fps
+	game = MAIN_SCENE.instantiate()
+	game.settings_path = path
+	root.add_child(game)
+	await process_frame
+	game.qa_capture = "fixture"
+	game.qa_done = true
+	game.mute_requested = true
+	game.set_physics_process(false)
+	game.start_match("eye","Keeper","standard",1,"carnival")
+	game.director.step(8.0)
+	_check(not game.menu_camera.get_cull_mask_value(2) and game.eye_camera.get_cull_mask_value(2),"in-world signs hidden only on title")
+	var ui: EyesInterface = game.ui
+	var view: Viewport = game.get_viewport()
+	var beams := get_nodes_in_group("LightColumns")
+	var lamps := get_nodes_in_group("ShadowLamp")
+	var controls := ui.setting_controls
+	cases += 1
+	_check(controls.size() == ui.settings.size(),"every setting has a control")
+	_check(ui.settings.quality == 2 and view.msaa_3d == Viewport.MSAA_2X,"high is default")
+	_check(not beams.is_empty() and lamps.size() == 1 and lamps[0].shadow_enabled,"room has shafts and a shadow caster")
+	_check(game.picture.fixtures.size() > 5 and game.picture.lights.size() == 3,"practicals and bounded spill lights")
+	_check(game.arena.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC,"Filmic enabled")
+	for control in controls.values():
+		var parent: Control = control.get_parent()
+		_check(Rect2(Vector2.ZERO,parent.size).encloses(control.get_rect()),control.name+" fits")
+	cases += 1
+	game._pause()
+	controls.quality.item_selected.emit(0)
+	_check(is_equal_approx(view.scaling_3d_scale,0.67) and controls.scale_3d.value == 67.0,"low selects 67 percent")
+	_check(view.msaa_3d == Viewport.MSAA_DISABLED and not game.arena.moon.shadow_enabled,"low cuts two major passes")
+	_check(not beams[0].visible and not lamps[0].shadow_enabled and game.actors[0].detail_bias > 2.0,"low affects beams, local shadows and meshes")
+	_check(game.arena.environment.fog_enabled and game.arena.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC,"low retains mood")
+	controls.quality.item_selected.emit(3)
+	_check(is_equal_approx(view.scaling_3d_scale,1.0) and view.msaa_3d == Viewport.MSAA_4X,"ultra selects native and 4x")
+	_check(beams[0].visible and lamps[0].shadow_enabled and game.arena.moon.shadow_enabled,"shadows and beams restored")
+	controls.quality.item_selected.emit(1)
+	_check(is_equal_approx(view.scaling_3d_scale,0.83) and game.arena.moon.shadow_enabled,"balanced keeps moon shadows")
+	controls.scale_3d.value = 76.0
+	controls.mix.item_selected.emit(1)
+	controls.effects.value = 82.0
+	controls.ambience.value = 47.0
+	controls.stats.button_pressed = true
+	controls.fov.value = 73.0
+	controls.cap.item_selected.emit(2)
+	_check(Engine.max_fps == 60 and is_equal_approx(view.scaling_3d_scale,0.76),"custom cap and resolution")
+	_check(game.soundscape.profile == EyesSoundscape.HEADPHONES and not game.soundscape.enabled,"headphones respect mute")
+	_check(is_equal_approx(game.player.camera.fov,73.0) and is_equal_approx(game.eye_camera.fov,85.0),"FOV does not alter Eye coverage")
+	var saved := ui.settings.duplicate()
+	ui.settings.scale_3d = 100.0
+	ui.settings.mix = 2
+	ui.settings.stats = false
+	game._load_settings()
+	_check(ui.settings == saved and controls.mix.selected == 1 and controls.stats.button_pressed,"local settings round-trip")
+	controls.cap.item_selected.emit(0)
+	_check(Engine.max_fps == initial_limit,"restore the launch frame limit")
+	game._resume()
+	await process_frame
+	_check(ui.stats_label.visible and "76%" in ui.stats_label.text,"visible stats")
+	cases += 1
+	game.traps[0].state = "warning"
+	game.picture.step(game)
+	var first: OmniLight3D = game.picture.lights[0]
+	_check(first.visible and first.global_position.is_equal_approx(game.trap_points[0]+Vector3.UP*0.65),"plate spill follows the active map")
+	controls.dynamic_lights.button_pressed = false
+	_check(not first.visible and game.traps[0].state == "warning","disabling the light keeps the warning")
+	controls.dynamic_lights.button_pressed = true
+	controls.reduced_motion.button_pressed = true
+	game.elapsed = 9.7
+	game.picture.step(game)
+	_check(first.visible and game.picture.failed_lamp == null,"reduced motion keeps cues steady")
+	controls.reduced_motion.button_pressed = false
+	var lamp: OmniLight3D = game.picture.fixtures[0]
+	var normal := lamp.light_energy
+	game.eye_camera.global_position = lamp.global_position+Vector3.BACK*4.5
+	game.eye_camera.look_at(lamp.global_position)
+	game.picture.step(game)
+	_check(game.picture.failed_lamp == lamp and lamp.light_energy < normal,"one nearby fixture dims")
+	game.elapsed = 11.6
+	game.picture.step(game)
+	_check(is_equal_approx(lamp.light_energy,normal),"fixture returns to authored energy")
+	game._return_to_menu()
+	_check(not first.visible and game.picture.fixtures.is_empty(),"no stale light after leaving the room")
+	game.start_match("survivor","Veil","story",1)
+	_check(game.picture.lights[0] == first and game.picture.fixtures.size() == 3 and game.arena.is_ancestor_of(game.picture.fixtures[0]),"reuse lights and rebuild room references")
+	cases += 1
+	var config := ConfigFile.new()
+	config.set_value("accessibility","sensitivity",0.7)
+	config.set_value("accessibility","invert_y",true)
+	config.save(path)
+	game._load_settings()
+	_check(is_equal_approx(game.player.mouse_sensitivity,0.7*0.0022) and game.player.invert_y,"read old keys")
+	config.set_value("accessibility","cap",-9)
+	config.set_value("accessibility","quality",95)
+	config.set_value("accessibility","mix",-2)
+	config.set_value("accessibility","scale_3d",12.0)
+	config.set_value("accessibility","fov","bad")
+	config.set_value("accessibility","ambience",-1.0)
+	config.set_value("accessibility","effects",1000.0)
+	config.save(path)
+	game._load_settings()
+	_check(ui.settings.cap == 0 and ui.settings.quality == 3 and ui.settings.mix == 0,"bound damaged enum values")
+	_check(ui.settings.scale_3d == 60.0 and ui.settings.fov == 73.0,"reject type error and bound resolution")
+	_check(ui.settings.effects == 100.0 and ui.settings.ambience == 0.0,"bound mix levels")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	game.soundscape.stop_all()
+	game.queue_free()
+	await process_frame
+	await process_frame
+	print("Settings: %d cases, %d assertions, %d failures" % [cases,assertions,failures])
+	quit(1 if failures or cases != 4 else 0)

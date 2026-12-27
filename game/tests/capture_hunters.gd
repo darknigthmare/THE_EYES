@@ -19,19 +19,19 @@ func _run() -> void:
 	camera.environment.background_color = Color("101414")
 	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	camera.environment.ambient_light_color = Color("9bafb9")
-	camera.environment.ambient_light_energy = 0.53
+	camera.environment.ambient_light_energy = 0.49
 	for side in [-1,1]:
 		var lamp := DirectionalLight3D.new()
 		root.add_child(lamp)
 		lamp.position = Vector3(0.74*side,0.84,side)
 		lamp.look_at(Vector3.ZERO)
 		lamp.light_color = Color("ffdfc2") if side < 0 else Color("98c5d6")
-		lamp.light_energy = 1.65 if side < 0 else 2.4
+		lamp.light_energy = 1.13 if side < 0 else 1.7
 		lamp.shadow_enabled = true
 		lamp.directional_shadow_max_distance = 13.0
 		lamp.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	var arena := EyesArena.new()
-	arena.box(Vector3(0,-0.05,0),Vector3(32,0.1,14),arena.material(Color("42433e")),false,_floor())
+	arena.box(Vector3(0,-0.05,0),Vector3(32,0.1,14),arena.material(Color("242824")),false,_floor())
 	var figures: Array[Form] = []
 	for kind: String in ["Hollow","Listener","Reflection","Seamstress","Usher"]:
 		var figure := Form.new()
@@ -50,6 +50,8 @@ func _run() -> void:
 			figure.pose(0.318,1.96 if state == "stalk" else 0.0,state,0.92,false)
 		await _capture(state)
 	for figure in figures:
+		for other in figures:
+			other.visible = figure == other
 		var low := figure.kind == "Listener"
 		var focus := figure.position+Vector3.UP*(0.68 if low else 1.55)
 		camera.position = focus+Vector3(-0.74 if figure.position.x < 0 else 0.62,0.25,-2.36)

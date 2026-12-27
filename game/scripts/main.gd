@@ -7,6 +7,8 @@ const PracticeRecords = preload("res://scripts/practice_records.gd")
 const PracticeState = preload("res://scripts/practice_state.gd")
 const EyesPracticeGuide = preload("res://scripts/practice_guide.gd")
 
+var settings_path := "user://settings.cfg"
+var picture := preload("res://scripts/picture.gd").new()
 var arena: EyesArena
 var apparatus: EyesTrialApparatus
 var trial_world: EyesTrialWorld
@@ -94,11 +96,11 @@ func _ready() -> void:
 	soundscape = EyesSoundscape.new()
 	add_child(soundscape)
 	menu_camera = Camera3D.new()
-	menu_camera.position = Vector3(-13,5.8,19)
-	menu_camera.fov = 68
+	menu_camera.fov = 65
+	menu_camera.set_cull_mask_value(2,false)
 	menu_camera.far = 200
 	add_child(menu_camera)
-	menu_camera.look_at(Vector3(3,6,-16))
+	_frame_title()
 	menu_camera.current = true
 	eye_camera = Camera3D.new()
 	eye_camera.fov = 85
@@ -134,7 +136,11 @@ func _ready() -> void:
 	practice_journal = practice_records.snapshot()
 	practice_journal["_storage_error"] = practice_records.last_error
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--qa-capture="):
+		if arg == "--bench":
+			var args := OS.get_cmdline_user_args()
+			preload("res://scripts/benchmark.gd").run.call_deferred(self,args.slice(args.find(arg)+1))
+			return
+		elif arg.begins_with("--qa-capture="):
 			qa_capture = arg.get_slice("=",1)
 		elif arg.begins_with("--qa-view="):
 			qa_view = arg.get_slice("=",1)
@@ -281,6 +287,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	_set_socket(0,true)
 	for eye in arena.eyes:
 		eye.visible = session_mode != "practice"
+	picture.begin(self)
 	_apply_settings(ui.settings,false)
 	ui.show_game(mode == "eye")
 	ui.set_squad_enabled(session_mode == "squad")
@@ -348,6 +355,7 @@ func _release_gameplay_input() -> void:
 			Input.action_release(action)
 
 func _cleanup_match() -> void:
+	picture.reset()
 	_release_gameplay_input()
 	soundscape.set_hall(false)
 	soundscape.clear_effects()
@@ -403,6 +411,8 @@ func _return_to_menu() -> void:
 	mode = "menu"
 	session_mode = "menu"
 	_cleanup_match()
+	arena.eyes[0].show()
+	arena.set_socket(0)
 	ui.show_menu()
 	menu_camera.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -521,6 +531,7 @@ func _physics_process(delta: float) -> void:
 	if mode == "survivor" and not director.is_practice():
 		soundscape.observe_player(delta,player,player_seen,director.phase == "hunt" and director.time_left > 12.0 and not punishment and not echo_open)
 	elapsed += delta
+	picture.step(self)
 	director.step(delta)
 	if director.phase == "ended":
 		return
@@ -574,12 +585,19 @@ func _physics_process(delta: float) -> void:
 		metrics.distance += Vector2(player.velocity.x,player.velocity.z).length()*delta
 	arena.eyes[director.eye_socket].look_at(socket_points[director.eye_socket]+eye_forward*15.0)
 
+func _frame_title() -> void:
+	# Leave the live iris above the Workshop, clear of the contract picker.
+	var offset := 0.46*sin(menu_elapsed*0.16)
+	menu_camera.position = EyesArena.SOCKETS[0]+Vector3(-1.5+offset,-2.14,9.45)
+	menu_camera.look_at(EyesArena.SOCKETS[0]+Vector3(-3.45,-3.50,0))
+	arena.eyes[0].look_at(menu_camera.position)
+
+
 func _process(delta: float) -> void:
 	if mode == "menu":
 		if not arena.reduced_motion:
 			menu_elapsed += delta
-		menu_camera.position = Vector3(-13+sin(menu_elapsed*0.10)*1.2,5.8,19)
-		menu_camera.look_at(Vector3(3,6,-16))
+		_frame_title()
 	elif director != null:
 		_update_hud()
 	if not qa_capture.is_empty() and not qa_done:
@@ -934,6 +952,8 @@ func _summon_status(point: Vector3, preview: bool) -> String:
 		return "range"
 	var cell = Vector2i(roundi(point.x),roundi(point.z))
 	if not navigation.is_in_boundsv(cell) or navigation.is_point_solid(cell):
+		return "blocked"
+	if hall != null and hall.occupies_floor(point):
 		return "blocked"
 	# A preview must not turn a wall into a proximity detector. The actual
 	# command still checks every survivor, including those behind cover.
@@ -1739,11 +1759,13 @@ func _update_hud() -> void:
 		ui.update_practice(EyesPracticeGuide.snapshot(self,practice_journal))
 
 func _apply_settings(values: Dictionary, save: bool = true) -> void:
+	picture.apply(self,values)
+	soundscape.configure_mix(values.mix,values.effects,values.ambience)
 	soundscape.set_enabled(values.audio and not mute_requested)
 	arena.reduced_motion = values.reduced_motion
 	if arena.reduced_motion:
 		arena.clear_bursts()
-		arena.set_socket(director.eye_socket if director != null else 0)
+		arena.set_socket(director.eye_socket if mode != "menu" and director != null else 0)
 	player.mouse_sensitivity = 0.0022*values.sensitivity
 	player.invert_y = values.invert_y
 	player.motion_reduced = values.reduced_motion
@@ -1755,16 +1777,23 @@ func _apply_settings(values: Dictionary, save: bool = true) -> void:
 		var config = ConfigFile.new()
 		for key in values:
 			config.set_value("accessibility",key,values[key])
-		config.save("user://settings.cfg")
+		if config.save(settings_path) != OK:
+			ui.toast("Could not save settings. Changes apply for this session.",4.0)
 
 func _load_settings() -> void:
 	var config = ConfigFile.new()
-	if config.load("user://settings.cfg") == OK:
+	if config.load(settings_path) == OK:
 		for key in ui.settings:
 			var value = config.get_value("accessibility",key,ui.settings[key])
-			if typeof(value) == typeof(ui.settings[key]):
+			if typeof(value) == typeof(ui.settings[key]) and (typeof(value) != TYPE_FLOAT or is_finite(value)):
 				ui.settings[key] = value
 		ui.settings.sensitivity = clampf(ui.settings.sensitivity,0.3,2.5)
 		ui.settings.fov = clampf(ui.settings.fov,65,100)
+		for key in ["effects","ambience"]:
+			ui.settings[key] = clampf(ui.settings[key],0,100)
+		ui.settings.scale_3d = clampf(ui.settings.scale_3d,60,100)
+		ui.settings.quality = clampi(ui.settings.quality,0,EyesInterface.SCALE_DEFAULTS.size()-1)
+		ui.settings.cap = clampi(ui.settings.cap,0,EyesInterface.CAPS.size()-1)
+		ui.settings.mix = clampi(ui.settings.mix,0,EyesSoundscape.NIGHT)
 	ui.sync_settings_controls()
 	_apply_settings(ui.settings,false)

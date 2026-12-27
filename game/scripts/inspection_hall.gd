@@ -80,6 +80,9 @@ func _shell() -> void:
 		arena.box(Vector3(0,6.12,z),Vector3(3.2,0.12,0.24),tube,false,self)
 		var lamp := arena.light(Vector3(0,5.55,z),tint,3.45,13,self)
 		lamp.shadow_enabled = z == 4
+		lamp.add_to_group("Practical")
+		if lamp.shadow_enabled:
+			lamp.add_to_group("ShadowLamp")
 	if passage == null:
 		arena.inscription("NORTH  /  04",Vector3(0,4.7,-15.35),Color("bdab88"),32,self).billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	else:
@@ -146,6 +149,15 @@ func _build_fixture(kind: String) -> Dictionary:
 			arena.box(Vector3(0,1.1,-0.8),Vector3(1.8,2.2,0.23),m.brass,false,root)
 			arena.box(Vector3(0,1.1,-0.8),Vector3(1.66,2.03,0.26),pane,false,root)
 			height = 2.55
+		"brake":
+			# The moving mechanism sweeps through the walking lane. Keep it
+			# flush to the rail rather than driving a chest-high post through
+			# any survivor or summoned hunter standing on the arc.
+			arena.cylinder(Vector3(0,0.048,0),0.51,0.096,m.iron,root)
+			arena.ring(Vector3(0,0.105,0),0.42,0.47,m.brass,root)
+			for side in [-1,1]:
+				arena.box(Vector3(side*0.177,0.135,0),Vector3(0.151,0.091,0.43),m.enamel,false,root)
+			height = 1.07
 		"plate":
 			arena.cylinder(Vector3(0,0.023,0),1.2,0.045,m.iron,root)
 			for i in range(-2,3):
@@ -178,6 +190,8 @@ func _build_fixture(kind: String) -> Dictionary:
 					arena.ring(Vector3(0,1.22,0),0.26,0.35,m.brass,root).rotation.x = PI/2
 					arena.box(Vector3(0,1.22,0),Vector3(0.57,0.07,0.06),m.iron,false,root)
 	var title := arena.inscription("",Vector3(0,height,0),Color.WHITE,22,root)
+	title.pixel_size = 0.008
+	title.visibility_range_begin = 1.45
 	return {"root":root,"title":title,"marker":marker}
 
 
@@ -215,6 +229,17 @@ func _cue(kind: String, origin: Vector3) -> void:
 		"gust": game.soundscape.play_at("duct",source,1.38,-9)
 		"shift": game.soundscape.play_at("retract",source,0.69,-13)
 		"cut": game.soundscape.play_at("cut",source,0.91,-8)
+
+
+func occupies_floor(at: Vector3) -> bool:
+	var local := to_local(at)
+	for point in points:
+		if point.kind in ["gate","plate"]:
+			continue
+		var distance := 1.08 if point.kind in ["mirror","shield","block"] else 0.86
+		if point.position.distance_squared_to(local) < distance*distance:
+			return true
+	return false
 
 
 func _refresh() -> void:

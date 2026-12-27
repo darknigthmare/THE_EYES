@@ -36,6 +36,8 @@ var station_subtitles: Dictionary = {}
 var observance_mark: Label3D
 var echo_meshes: Array[MeshInstance3D] = []
 var slot_trials: Dictionary = {"silent":"silent","echoes":"echoes","relay":"relay"}
+var environment: Environment
+var moon: DirectionalLight3D
 var eye_beam: MeshInstance3D
 var elapsed: float = 0.0
 
@@ -158,9 +160,10 @@ func _environment() -> void:
 	env.fog_density = 0.016
 	env.fog_sun_scatter = 0.18
 	env.fog_sky_affect = 0.32
+	environment = env
 	world.environment = env
 	add_child(world)
-	var moon = DirectionalLight3D.new()
+	moon = DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-55,-28,0)
 	moon.light_color = Color("9fb3bb")
 	moon.light_energy = 0.55
@@ -169,12 +172,12 @@ func _environment() -> void:
 	moon.directional_shadow_split_1 = 0.32
 	moon.directional_shadow_max_distance = 58.0
 	add_child(moon)
-	_moonshafts(moon)
+	_moonshafts()
 	for p in [Vector3(-17,4,-13),Vector3(17,4,-13),Vector3(0,4,14)]:
-		light(p,Color("8caa99"),2.4,12)
+		light(p,Color("8caa99"),2.4,12).add_to_group("Practical")
 	light(Vector3(0,7,0),Color("ce8351"),1.8,19)
 
-func _moonshafts(moon: DirectionalLight3D) -> void:
+func _moonshafts() -> void:
 	var volume := BoxMesh.new()
 	volume.size = Vector3.ONE * 2.0
 	var scatter := ShaderMaterial.new()
@@ -190,6 +193,7 @@ func _moonshafts(moon: DirectionalLight3D) -> void:
 		beam.position = aperture - axis * half_length
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(beam)
+		beam.add_to_group("LightColumns")
 
 func light_column(parent: Node3D, centre: Vector3, radii: Vector3, tint: Color) -> void:
 	# Bounded depth integration on all renderers. Forward+ also scatters
@@ -206,6 +210,7 @@ func light_column(parent: Node3D, centre: Vector3, radii: Vector3, tint: Color) 
 	beam.position = centre
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(beam)
+	beam.add_to_group("LightColumns")
 
 
 func box(pos: Vector3, size: Vector3, mat: Material, solid: bool = false, parent: Node3D = null) -> MeshInstance3D:
@@ -296,6 +301,7 @@ func inscription(text_value: String, pos: Vector3, color: Color, size: int = 40,
 	label.outline_size = 5
 	label.outline_modulate = Color("101a20")
 	label.position = pos
+	label.layers = 2
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	(self if parent == null else parent).add_child(label)
 	return label

@@ -16,6 +16,7 @@ window/size/viewport_height=900
 window/size/window_width_override=1280
 window/size/window_height_override=800
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 window/handheld/orientation=0
 
 [rendering]
@@ -32,6 +33,7 @@ driver/enable_input=false
 common/physics_ticks_per_second=60
 
 [layer_names]
+3d_render/layer_2="World lettering"
 3d_physics/layer_1="Architecture"
 3d_physics/layer_2="Survivors"
 3d_physics/layer_3="Interactables"

@@ -96,7 +96,31 @@ func _run() -> void:
 	var alarm: AudioStreamPlayer3D = audio._voices.tension_world[0]
 	audio._probe_sources()
 	_check(alarm.bus == audio._blocked_bus and alarm.playing, "solid wall filters the warning without silencing it")
+	cases += 1
+	audio.configure_mix(EyesSoundscape.HEADPHONES,50,25)
+	var filtered := AudioServer.get_bus_index(alarm.bus)
+	_check(filtered > blocked and is_zero_approx(alarm.panning_strength), "binaural voice replaces speaker panning")
+	_check(AudioServer.get_bus_send(filtered) == audio._blocked_bus, "headphone obstruction retained")
+	_check(is_equal_approx(alarm.volume_db,-10.0+linear_to_db(0.5)), "effects trim reaches active alarm")
+	_check(is_equal_approx(audio.ambience.volume_db,-31.0+linear_to_db(0.25)+audio._duck_db), "independent ambience trim")
+	_check(audio.ears.slots[0].priority == 2, "warnings keep their priority on a live mix change")
 	camera.position.x = 5.0
+	audio._probe_sources()
+	_check(AudioServer.get_bus_send(filtered) == audio._room_bus, "clear path preserves both ear filters")
+	audio.ears.follow(camera)
+	var taps: AudioEffectDelay = audio.ears.slots[0].ears
+	_check(taps.tap1_delay_ms < taps.tap2_delay_ms, "left-side alarm reaches the near ear first")
+	var previous := AudioServer.bus_count
+	audio.configure_mix(EyesSoundscape.HEADPHONES,100,100)
+	_check(AudioServer.bus_count == previous and is_equal_approx(alarm.volume_db,-10), "no duplicate bus or cumulative attenuation")
+	audio.configure_mix(EyesSoundscape.NIGHT,100,100)
+	var night := AudioServer.get_bus_index(audio._mix_bus)
+	_check(audio.ears.slots.is_empty() and is_equal_approx(alarm.panning_strength,1.0), "leaving headphones restores speaker panning")
+	_check(not AudioServer.is_bus_bypassing_effects(night) and AudioServer.get_bus_effect(night,0) is AudioEffectCompressor, "night compression is active")
+	_check(AudioServer.get_bus_send(room) == audio._mix_bus and audio._voices.echo[0].bus == audio._mix_bus, "night catches both dry and room mix")
+	audio.configure_mix(EyesSoundscape.SPEAKERS,100,100)
+	_check(AudioServer.is_bus_bypassing_effects(night) and audio._voices.echo[0].bus == &"Master", "speaker mode restores original dynamics")
+
 	audio._probe_sources()
 	_check(alarm.bus == audio._room_bus, "listener rounds the wall")
 	camera.position.x = 0.0

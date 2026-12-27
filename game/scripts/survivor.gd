@@ -47,6 +47,7 @@ var step_accumulator: float = 0.0
 var bob_time: float = 0.0
 var params: Dictionary = ARCHETYPES.Veil
 var rig: SurvivorRig
+var detail_bias := 1.0
 var pose_elapsed := 0.0
 var marker: MeshInstance3D
 var tag: Label3D
@@ -104,7 +105,7 @@ func _process(delta: float) -> void:
 	var view := get_viewport().get_camera_3d()
 	if view != null:
 		var distance_squared := view.global_position.distance_squared_to(global_position)
-		rig.choose_detail(distance_squared,view.fov)
+		rig.choose_detail(distance_squared*detail_bias,view.fov)
 		if not motion_reduced and pose_elapsed < 1.0/30.0 and distance_squared > tag.visibility_range_end**2:
 			return
 	tag.position.y = rig.pose(self,pose_elapsed)

@@ -25,6 +25,19 @@ const VENTS = [Vector3(-9,3.2,22.5), Vector3(9,3.2,-22.5), Vector3(-9,3.2,-22.5)
 const HALL_CENTER := Vector3(96,0,0)
 const HALL_VENTS = [Vector3(-10.6,5.4,8.82), Vector3(10.6,5.4,-8.82), Vector3(-10.6,5.4,-8.82), Vector3(10.6,5.4,8.82)]
 const PROBE_BUDGET := 5
+const SPEAKERS := 0
+const HEADPHONES := 1
+const NIGHT := 2
+
+var profile := SPEAKERS
+var ears := preload("res://scripts/binaural.gd").new()
+var _head_timer := 0.0
+var _mix_bus: StringName
+var _ambience_db := 0.0
+var _effects_db := 0.0
+var _effect_levels := {}
+var _dry: Array[AudioStreamPlayer] = []
+var _priorities := {}
 
 var enabled: bool = true
 var ambience: AudioStreamPlayer
@@ -68,6 +81,7 @@ func _load_palette() -> void:
 	ambience.volume_db = -31
 	ambience.bus = _room_bus
 	_bed_levels[ambience] = ambience.volume_db
+	ambience.volume_db += _ambience_db
 	add_child(ambience)
 	set_physics_process(enabled)
 	# The main scene reads the player's settings and --mute later in _ready.
@@ -81,9 +95,22 @@ func _create_room_buses() -> void:
 	# Only sounds in this chamber enter its reverb. Keep puzzle tones dry.
 	_room_bus = "EyesRoom_%d" % get_instance_id()
 	_blocked_bus = "EyesBlocked_%d" % get_instance_id()
+	_mix_bus = "EyesMix_%d" % get_instance_id()
+	var mix := AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(mix,_mix_bus)
+	var compressor := AudioEffectCompressor.new()
+	compressor.threshold = -25.0
+	compressor.ratio = 3.6
+	compressor.attack_us = 1150.0
+	compressor.release_ms = 212.0
+	compressor.gain = 2.0
+	AudioServer.add_bus_effect(mix,compressor)
+	AudioServer.set_bus_bypass_effects(mix,profile != NIGHT)
 	var room := AudioServer.bus_count
 	AudioServer.add_bus()
 	AudioServer.set_bus_name(room,_room_bus)
+	AudioServer.set_bus_send(room,_mix_bus)
 	_reverb = AudioEffectReverb.new()
 	_reverb.predelay_feedback = 0.12
 	_reverb.damping = 0.63
@@ -98,6 +125,34 @@ func _create_room_buses() -> void:
 	low_pass.cutoff_hz = 2200
 	AudioServer.add_bus_effect(room+1,low_pass)
 	_mute_room(not enabled or get_tree().paused)
+
+func _trim(percent: float) -> float:
+	return -100.0 if percent <= 0.0 else linear_to_db(clampf(percent*0.01,0.00001,1.0))
+
+
+func configure_mix(output: int, effects: float, bed: float) -> void:
+	var previous := profile
+	profile = clampi(output,SPEAKERS,NIGHT)
+	_effects_db = _trim(effects)
+	_ambience_db = _trim(bed)
+	if sounds.is_empty():
+		return
+	if previous != profile:
+		var mix := AudioServer.get_bus_index(_mix_bus)
+		AudioServer.set_bus_bypass_effects(mix,profile != NIGHT)
+		for voice in _dry:
+			voice.bus = _mix_bus if profile == NIGHT else &"Master"
+		ears.clear()
+		var camera := get_viewport().get_camera_3d()
+		if profile == HEADPHONES and camera != null:
+			for source in _spatial:
+				if source.playing:
+					ears.attach(source,camera,source.bus,_priorities.get(source,0))
+	for voice in _bed_levels:
+		voice.volume_db = _bed_levels[voice]+_ambience_db+_duck_db
+	for voice in _effect_levels:
+		voice.volume_db = _effect_levels[voice]+_effects_db
+
 
 func _mute_room(muted: bool) -> void:
 	var index := AudioServer.get_bus_index(_room_bus)
@@ -180,7 +235,7 @@ func _physics_process(delta: float) -> void:
 	if _duck_db != target:
 		_duck_db = move_toward(_duck_db,target,delta*(240.0 if target < 0 else 15.0))
 		for bed in _bed_levels:
-			bed.volume_db = _bed_levels[bed] + _duck_db
+			bed.volume_db = _bed_levels[bed] + _duck_db + _ambience_db
 
 	# These timers use simulation time and an independent RNG. Ambience never
 	# advances a trial seed, consumes AI noise or keeps playing through pause.
@@ -201,6 +256,14 @@ func _physics_process(delta: float) -> void:
 	if _effort > 0.17 and _breath_left == 0.0:
 		play("breath",lerpf(0.91,1.19,_effort),lerpf(-28.0,-14.0,_effort))
 		_breath_left = lerpf(2.6,1.1,_effort)
+
+	if profile == HEADPHONES and not ears.slots.is_empty():
+		_head_timer -= delta
+		if _head_timer <= 0.0:
+			_head_timer = 1.0/30.0
+			var camera := get_viewport().get_camera_3d()
+			if camera != null:
+				ears.follow(camera)
 
 	_probe_left -= delta
 	if _probe_left <= 0.0 and not _spatial.is_empty():
@@ -228,6 +291,8 @@ func _route_source(source: AudioStreamPlayer3D, listener: Vector3, space: Physic
 	# an obstacle for vents, floor traps and low summon anchors.
 	var ray := PhysicsRayQueryParameters3D.create(listener,source.global_position + Vector3.UP*0.15,1)
 	var bus := _room_bus if space.intersect_ray(ray).is_empty() else _blocked_bus
+	if profile == HEADPHONES and ears.route(source,bus):
+		return
 	if source.bus != bus:
 		source.bus = bus
 
@@ -265,6 +330,7 @@ func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
 			voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 			voice.max_distance = DECAY_RANGE.get(key,65.0)
 			_spatial.append(voice)
+			_priorities[voice] = 2 if key in FOREGROUND else (0 if key in ROOM_SOUNDS or key in DECAY_RANGE else 1)
 		else:
 			voice = AudioStreamPlayer.new()
 		voice.stream = sounds[key]
@@ -273,18 +339,26 @@ func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
 		_voices[channel] = pool
 	if spatial:
 		voice.global_position = point
-	if spatial or key in ["step","cut","checkpoint","deposit","drop","exit"]:
-		voice.bus = _room_bus
-	# A drip's transient ends before the next periodic occlusion probe.
-	if spatial and key == "drip" and Engine.is_in_physics_frame():
 		var camera := get_viewport().get_camera_3d()
-		if camera != null:
+		if profile != HEADPHONES or camera == null or not ears.attach(voice,camera,_room_bus,_priorities[voice]):
+			voice.bus = _room_bus
+		# Route the first transient immediately on the physics thread.
+		if camera != null and Engine.is_in_physics_frame():
 			_route_source(voice,camera.global_position,camera.get_world_3d().direct_space_state)
+	elif key in ["step","splash","cut","checkpoint","deposit","drop","exit"]:
+		voice.bus = _room_bus
+	else:
+		if voice not in _dry:
+			_dry.append(voice)
+		voice.bus = _mix_bus if profile == NIGHT else &"Master"
 	if key in FOREGROUND:
 		_duck_left = maxf(_duck_left,voice.stream.get_length()/pitch)
 	if key in ROOM_SOUNDS or key in DECAY_RANGE or key == "breath":
 		_bed_levels[voice] = volume
-		volume += _duck_db
+		volume += _duck_db+_ambience_db
+	else:
+		_effect_levels[voice] = volume
+		volume += _effects_db
 	voice.pitch_scale = pitch
 	voice.volume_db = volume
 	voice.play()
@@ -317,7 +391,7 @@ func _reset_voices() -> void:
 	_duck_left = 0.0
 	_duck_db = 0.0
 	for bed in _bed_levels:
-		bed.volume_db = _bed_levels[bed]
+		bed.volume_db = _bed_levels[bed]+_ambience_db
 
 func _exit_tree() -> void:
 	stop_all()
@@ -329,15 +403,19 @@ func stop_all() -> void:
 		if child is AudioStreamPlayer or child is AudioStreamPlayer3D:
 			child.stop()
 			child.stream = null
+	ears.clear()
+	_dry.clear()
+	_effect_levels.clear()
 	_voices.clear()
 	_last_played.clear()
 	_spatial.clear()
+	_priorities.clear()
 	_probe_index = 0
 	_reverb = null
 	_bed_levels.clear()
 	sounds.clear()
 	# Resolve by name again, since another scene can change bus indices.
-	for bus in [_blocked_bus,_room_bus]:
+	for bus in [_blocked_bus,_room_bus,_mix_bus]:
 		var index := AudioServer.get_bus_index(bus)
 		if index > 0:
 			AudioServer.remove_bus(index)

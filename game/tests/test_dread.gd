@@ -72,6 +72,7 @@ func _run() -> void:
 	audio.set_physics_process(false)
 	audio.set_room(arena)
 	var room = arena.get_node("EnvironmentalDecay")
+	var original_slots: Array = room.get_children()
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.current = true
@@ -96,7 +97,7 @@ func _run() -> void:
 	audio.observe_player(2.2,player,false,true)
 	room._physics_process(0.01)
 	_check(room._kind == "wings" and room._figure.visible, "pressure selects a free peripheral corridor")
-	_check(room._figure.mesh.get_surface_count() == 1 and room.get_child_count() == 4, "all insects share one existing draw slot")
+	_check(room._figure.mesh.get_surface_count() == 1 and room.get_children() == original_slots, "all insects share one existing draw slot")
 	_check(player.stamina == 15.0 and is_equal_approx(player.velocity.x,6.9) and player.health == 100.0, "no gameplay mutation")
 	if not audio._voices.has("wings_world"):
 		_check(false,"wing voice available")
