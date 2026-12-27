@@ -94,28 +94,30 @@ def generate_effects():
         + .34 * strike(t-.32, 73, 4) + .23 * strike(t-.65, 58, 6))
 
 
+def band(hz, width):
+    # A damped resonator driven by turbulence. Normalize the excitation
+    # so a narrow pipe resonance doesn't swamp the other frequency bands.
+    decay = math.exp(-math.tau * width / RATE)
+    c = decay * math.cos(math.tau * hz / RATE)
+    s = decay * math.sin(math.tau * hz / RATE)
+    gain = math.sqrt(1 - decay**2)
+    x = y = 0.0
+
+    def resonate(noise):
+        nonlocal x, y
+        x, y = x*c - y*s + gain*noise, x*s + y*c
+        return x
+    return resonate
+
+
+def pulse(t, start, duration):
+    if not start < t < start + duration:
+        return 0.0
+    return math.sin(math.pi * (t - start) / duration)**2
+
+
 def generate_environment():
     """Finite gusts, resonating masonry, joint friction and an exertion cycle."""
-    def band(hz, width):
-        # A damped resonator driven by turbulence. Normalize the excitation
-        # so a narrow pipe resonance doesn't swamp the other frequency bands.
-        decay = math.exp(-math.tau * width / RATE)
-        c = decay * math.cos(math.tau * hz / RATE)
-        s = decay * math.sin(math.tau * hz / RATE)
-        gain = math.sqrt(1 - decay**2)
-        x = y = 0.0
-
-        def resonate(noise):
-            nonlocal x, y
-            x, y = x*c - y*s + gain*noise, x*s + y*c
-            return x
-        return resonate
-
-    def pulse(t, start, duration):
-        if not start < t < start + duration:
-            return 0.0
-        return math.sin(math.pi * (t - start) / duration)**2
-
     stone, cavity, grit = band(51, 5), band(83, 9), band(155, 41)
     def rumble(t, d, rng):
         pressure = .68*pulse(t, 0, d) + .58*pulse(t, 1, 2.3) + .52*pulse(t, 4.2, 2.6)
@@ -209,6 +211,83 @@ def generate_environment():
     write("wings", 2.47, wings)
 
 
+def generate_hunt():
+    """Short physical events. No attack, foot, board or splash shares a sample."""
+    def impact(t, start, duration):
+        x = (t-start)/duration
+        return 0.0 if x < 0 else min(1., x*65.)*math.exp(-x*4.8)
+
+    # A bent beam, a first short fibre snap and a fan of falling debris.
+    beam, bark, fibre = band(116, 22), band(586, 114), band(3060, 1120)
+    def splinter(t, d, rng):
+        n = rng.uniform(-1, 1)
+        flex = pulse(t, 0, .138)*(.18+.05*math.sin(380*t))
+        crack = sum(impact(t, at, .135) for at in [.086, .104, .211, .225, .27, .323])
+        chips = sum(impact(t, at, .12) for at in [.44, .481, .492, .595, .627, .82])
+        knock = impact(t, .105, .52)+.87*impact(t, .293, .62)+.62*impact(t, .548, .38)
+        return (.36*knock*beam(n) + (flex+.21*crack+.067*chips)*bark(n)
+                + (.19*crack+.092*chips)*fibre(n))*min(1.,(d-t)*70)
+    write("splinter", 1.03, splinter)
+
+    # A displaced film of water, then collapsing bubbles of different radii.
+    pool, surface, mist = band(172, 92), band(1040, 460), band(3980, 1380)
+    def splash(t, d, rng):
+        n = rng.uniform(-1, 1)
+        spray = pulse(t, 0, .116)+.59*pulse(t, .06, .166)+.26*pulse(t, .127, .217)
+        bubbles = 0.
+        for at, pitch in [(.041, 490), (.09, 735), (.132, 1030), (.207, 1260), (.286, 968), (.34, 1480)]:
+            x = t-at
+            bubbles += impact(t, at, .083)*math.sin(math.tau*pitch*(x+3.1*x*x))
+        return .39*pulse(t, 0, .131)*pool(n)+spray*(.24*surface(n)+.16*mist(n))+.11*bubbles
+    write("splash", .46, splash)
+
+    # Hollow drags a heavy heel. The Listener samples the room with two
+    # asymmetric clicks. Their attack cues remain identifiable in mono.
+    heel, chain = band(87, 16), band(1427, 143)
+    def drag(t, d, rng):
+        n = rng.uniform(-1, 1)
+        shiver = .53+.47*math.sin(164*t+7*math.sin(45*t))
+        return .53*impact(t, .006, .45)*heel(n)+.19*chain(n)*pulse(t, .06, .54)*shiver
+    write("drag", .62, drag)
+
+    shell, claw = band(826, 52), band(2486, 105)
+    def locate(t, d, rng):
+        n = rng.uniform(-1, 1)
+        clicks = impact(t, .008, .151)+.74*impact(t, .128, .18)
+        return clicks*(.48*shell(n)+.34*claw(n))
+    write("locate", .39, locate)
+
+    wind, throat, saliva = band(162, 46), band(459, 127), band(1837, 396)
+    def inhale(t, d, rng):
+        n = rng.uniform(-1, 1)
+        rasp = .68+.32*math.sin(166*t+80*t*t+2*math.sin(t*35))
+        envelope = pulse(t, .004, .63)+.76*pulse(t, .28, .46)
+        return envelope*rasp*(.29*wind(n)+.22*throat(n)+.104*saliva(n))
+    write("inhale", .79, inhale)
+
+    snap, joint = band(232, 41), band(2157, 493)
+    def rattle(t, d, rng):
+        n = rng.uniform(-1, 1)
+        teeth = sum(impact(t, at, .108) for at in [.01, .146, .261, .359, .446, .514, .568])
+        return teeth*(.35*snap(n)+.33*joint(n))+.075*n*pulse(t, .15, .41)
+    write("rattle", .71, rattle)
+
+    pressure, cloth, bone = band(100, 25), band(573, 287), band(2823, 812)
+    def lunge(t, d, rng):
+        n = rng.uniform(-1, 1)
+        cut = pulse(t, .01, .205)
+        strike = impact(t, .098, .41)
+        return (.31*cut*cloth(n)+strike*(.57*pressure(n)+.19*bone(n)))*min(1.,(d-t)*54)
+    write("lunge", .59, lunge)
+
+    neon, arc = band(112, 11), band(3300, 716)
+    def short(t, d, rng):
+        n = rng.uniform(-1, 1)
+        spark = impact(t, .015, .18)+.6*impact(t, .099, .12)+.38*impact(t, .27, .19)
+        return .36*spark*arc(n)+.34*pulse(t, .02, .38)*neon(n)
+    write("short", .52, short)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -223,7 +302,8 @@ def main():
     write("heartbeat", .45, lambda t, d, r: .6*sine(65,t)*math.exp(-t*16)*min(1,t*120))
     generate_effects()
     generate_environment()
-    print(f"Generated 34 original PCM WAV files in {DEST}")
+    generate_hunt()
+    print(f"Generated 42 original PCM WAV files in {DEST}")
 
 
 if __name__ == "__main__":

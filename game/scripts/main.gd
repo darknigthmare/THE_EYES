@@ -53,6 +53,7 @@ var punishment_used: bool = false
 var punishment_left: float = 25.0
 var punishment_hits: int = 0
 var punishment_beat: float = 0.0
+const REPRIEVE := Vector3(48,0,50)
 var punishment_room: Node3D
 var punishment_ring: MeshInstance3D
 var active_hint: String = ""
@@ -760,7 +761,8 @@ func _update_gaze(delta: float) -> void:
 func _player_step(loudness: float) -> void:
 	if mode != "survivor" or punishment or player.downed or player.eliminated:
 		return
-	soundscape.play("step",0.92+sin(elapsed)*0.08,-30.0+loudness*9.0)
+	if not soundscape.wet_step(player,loudness):
+		soundscape.play("step",0.92+sin(elapsed)*0.08,-30.0+loudness*9.0)
 	if loudness > 0.35:
 		last_noise = player.target_point()+Vector3(sin(elapsed)*1.2,0,cos(elapsed)*1.2)
 		noise_memory = 4.0
@@ -773,7 +775,10 @@ func _player_step(loudness: float) -> void:
 			ui.toast("The whisper mote rings when you sprint.",1.8)
 
 func _ally_step(loudness: float, actor: EyesSurvivor) -> void:
-	if squad_world == null or not squad_world.eligible(actor) or loudness <= 0.35:
+	if squad_world == null or not squad_world.eligible(actor):
+		return
+	soundscape.wet_step(actor,loudness)
+	if loudness <= 0.35:
 		return
 	last_noise = actor.target_point()+Vector3(sin(elapsed)*1.2,0,cos(elapsed)*1.2)
 	noise_memory = 6.0 if actor.carrying >= 0 and loudness > 0.7 else 4.0
@@ -1040,6 +1045,9 @@ func _interact_player() -> void:
 	if squad_world != null and squad_world.nearby_downed(player) != null:
 		return
 	if hall != null:
+		if inspection.travelling:
+			hall.passage.break_boards(player)
+			return
 		hall.interact()
 		return
 	if director.phase == "preparation":
@@ -1352,13 +1360,13 @@ func _start_punishment() -> void:
 	player.health = 1
 	player.gaze = 0
 	player.respawn_shield = 30
-	player.global_position = Vector3(72,0,3)
+	player.global_position = REPRIEVE+Vector3.BACK*3.0
 	player.velocity = Vector3.ZERO
 	player.rotation.y = 0
 	player.pitch = 0
 	player.head.rotation.x = 0
 	punishment_room = Node3D.new()
-	punishment_room.position = Vector3(72,0,0)
+	punishment_room.position = REPRIEVE
 	add_child(punishment_room)
 	arena.box(Vector3(0,-0.3,0),Vector3(10,0.6,10),arena.mats.dark,true,punishment_room)
 	for x in [-5,5]:

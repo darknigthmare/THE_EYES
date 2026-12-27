@@ -48,7 +48,7 @@ func _run() -> void:
 
 	cases += 1
 	for location in [observatory,hall]:
-		_check(location.get_child_count() == 4, "two static surfaces, one reusable bead and one veil")
+		_check(location.get_child_count() == 5, "two surfaces, a reusable bead, a splash batch and a veil")
 		_check(location.find_children("*","CollisionObject3D",true,false).is_empty(), "decay has no collisions")
 		_check(location._joints.size() == 12, "one pool per leaking coupling")
 		_check(not location.is_physics_processing(), "inactive room stays still")
@@ -78,6 +78,15 @@ func _run() -> void:
 	_check(drip.max_distance < 26.0 and drip.bus == audio._blocked_bus, "wall muffles the first transient of a nearby drop")
 	hall._physics_process(1.0)
 	_check(hall._ripple < 0.0, "ripple expires")
+	var pool: Vector3 = chamber.to_global(hall._pools[-1])
+	_check(not hall.wet_step(pool+Vector3.UP,0.8), "jumping over a pool is silent")
+	_check(hall.wet_step(pool,0.8), "standing water under the boot")
+	hall._physics_process(0.1)
+	_check(hall._boot.z > 0.0 and hall._droplets.visible, "splash leaves the surface")
+	hall.wet_step(pool+Vector3.RIGHT*0.15,0.4)
+	_check(hall._previous.z > 0 and hall._boot.z == 0, "overlapping ripples have independent ages")
+	hall._physics_process(1.0)
+	_check(hall._previous.z < 0 and hall._boot.z < 0 and not hall._droplets.visible, "reusable splash expires")
 
 	cases += 1
 	hall._haunt_in = 0.0
@@ -122,6 +131,7 @@ func _run() -> void:
 	await physics_frame
 	_check(not hall._figure.visible and not hall._drop.visible and hall._ripple < 0.0, "reduced motion stops all moving decoration")
 	_check(not voice.playing and not drip.playing, "reduced motion silences associated events")
+	_check(hall.wet_step(pool,0.82) and hall._boot.z < 0 and not hall._droplets.visible, "wet steps remain audible without motion")
 	_check(hall.get_node("Seepage").visible, "static decay remains visible")
 	arena.reduced_motion = false
 	hall._physics_process(0.1)

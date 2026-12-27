@@ -2,6 +2,7 @@ extends RefCounted
 ## Reliefs drawn against the inspection hall shell. All coordinates are local
 ## to the hall, with +Z pointing inward in the frame of each wall.
 
+const Plan = preload("res://scripts/realm_plan.gd")
 const INK := Color("110f14")
 const BRASS := Color("cb9755")
 const LINEN := Color("dac49e")
@@ -52,6 +53,10 @@ func _assemble(parent: Node3D, arena: EyesArena, realm: String) -> void:
 		"archive": _conveyor()
 		"dollhouse": _joinery()
 		"void": _firmament()
+	for side: int in [-1,1]:
+		var sill := Vector3(side*(Plan.WIDTH[realm]+Plan.EXTENSION-0.01),-side*Plan.HEIGHT,0)
+		_wall = Transform3D(Basis(Vector3.UP,-side*PI/2),sill)
+		_landing(realm,side)
 	# One batch per finish. Keep the hall's world-space grime and roughness.
 	var paint: StandardMaterial3D = arena.mats.enamel.duplicate()
 	var metal: StandardMaterial3D = arena.mats.iron.duplicate()
@@ -404,3 +409,84 @@ func _firmament() -> void:
 				_arc(_lit,p+Vector3.BACK*0.06,0.0,0.064,LINEN,0,TAU,10)
 				if k%4 == 0:
 					_rod(p,p+_radial(theta)*0.63,0.124,BRASS)
+
+# Everything projects less than the rail offset. This keeps the metalwork
+# on the far side of the handrail and preserves both walking lanes.
+func _landing(realm: String, side: int) -> void:
+	var oxide := Color("75452e")
+	var enamel := Color("abb4a3")
+	var frame := Color("39433e")
+	var top := 3.11 if side > 0 else 3.86
+	for edge: int in [-1,1]:
+		for i in 4:
+			var x := edge*(2.15+i*1.6)
+			var base := -Plan.HEIGHT*maxf(0,x*edge-Plan.LANDING)/(Plan.RUN-Plan.LANDING)
+			var rise := top-base if side < 0 else top
+			var foot := base if side < 0 else -base
+			_box(_metal,Vector3(x,foot+0.5*rise,0.06),Vector3(0.13,rise,0.11),frame)
+			for y in [foot+0.24,foot+rise-0.18]:
+				_box(_metal,Vector3(x,y,0.11),Vector3(0.19,0.092,0.08),oxide)
+	_box(_metal,Vector3(0,top-0.14,0.066),Vector3(4.4,0.18,0.122),oxide)
+	match realm:
+		"carnival":
+			_panel(_paint,Vector3(0,1.54,0.014),4.3,2.88,Color("221718"))
+			for i in range(-2,3):
+				var hub := Vector3(i*0.79,1.96+0.45*cos(i*2.7),0.081)
+				var r := 0.41 if i%2 == 0 else 0.29
+				_arc(_metal,hub,r-0.052,r,oxide)
+				for j in 6:
+					_rod(hub,hub+_radial(j*TAU/6+i)*r,0.038,frame)
+				_arc(_metal,hub+Vector3.BACK*0.04,0,0.086,BRASS,0,TAU,12)
+				for signum: int in [-1,1]:
+					var anchor := hub+Vector3.RIGHT*r*signum
+					var end := 0.34+0.48*_rng.randf()
+					_rod(anchor,Vector3(anchor.x,end,anchor.z),0.026,LINEN.darkened(0.47))
+					if signum == 1:
+						_box(_metal,Vector3(anchor.x,end,0.086),Vector3(0.29,0.48,0.1),oxide)
+						_panel(_paint,Vector3(anchor.x,end,0.15),0.16,0.26,INK)
+			if side > 0:
+				for i in range(-2,3):
+					_box(_metal,Vector3(i*0.63,0.49,0.139),Vector3(0.105,0.94,0.11),frame)
+					_arc(_metal,Vector3(i*0.63,0.53,0.216),0.161,0.202,WINE,0,TAU,18)
+		"archive":
+			_drawers(-1.9,0.16,4,5 if side > 0 else 6)
+			# Brass document chutes. A bundle of mouldering case notes
+			# protrudes from an open drawer at the bottom of the descent.
+			for i in range(-2,3,2):
+				var x := i*0.95
+				_box(_metal,Vector3(x,top/2,0.164),Vector3(0.11,top,0.125),oxide)
+				for j in 6:
+					_box(_metal,Vector3(x,0.3+j*0.51,0.17),Vector3(0.144,0.072,0.15),BRASS.darkened(0.2))
+			for j in 9:
+				var p := Vector3(-0.49+j*0.02,0.5+j*0.009,0.18+j*0.005)
+				_panel(_paint,p,0.32,0.45,LINEN.darkened(_rng.randf_range(0.02,0.6)),0.06*j)
+		"dollhouse":
+			_panel(_paint,Vector3(0,top/2,0.018),4.16,top-0.23,Color("241819"))
+			for i in range(-2,3):
+				var face := Vector3(i*0.76,1.52+sin(i*4.2+side)*0.49,0.062)
+				var clay := enamel.darkened(_rng.randf_range(0.04,0.35))
+				_rod(face,Vector3(face.x+0.12,top-0.15,0.05),0.013,LINEN)
+				_dome(face,Vector3(0.231,0.289,0.12),clay)
+				for signum: int in [-1,1]:
+					var hole := face+Vector3(0.089*signum,0.019,0.111)
+					_arc(_paint,hole,0.0,0.054,INK,0,TAU,14)
+					if (i+side)%3 == 0:
+						_arc(_lit,hole+Vector3(0.01,0.015,0.005),0.0,0.009,LINEN,0,TAU,8)
+					var joint := face+Vector3(0.23*signum,-0.36,0)
+					_rod(joint,joint+Vector3(0.076*signum,-0.31,0),0.08,clay)
+					_rod(joint,Vector3(joint.x,top-0.15,0.06),0.007,LINEN)
+				_arc(_paint,face+Vector3(0,-0.112,0.116),0,0.039,INK,0,TAU,12)
+				_box(_paint,face+Vector3(0,-0.52,0),Vector3(0.23,0.44,0.11),Color("583933"))
+		"void":
+			_panel(_sky,Vector3(0,top/2,0.02),4.19,top-0.12,Color.WHITE)
+			var centre := Vector3(0,1.6,0.056)
+			for i in 22:
+				var angle := i*TAU/22
+				var bone := Color("aaa292").darkened(_rng.randf_range(0.08,0.54))
+				var end := centre+_radial(angle)*_rng.randf_range(1.09,1.39)
+				var root := centre+_radial(angle+0.24)*0.75
+				_rod(root,end,0.098,bone)
+				_dome(end,Vector3(0.082,0.09,0.08),bone,8)
+			_arc(_lit,centre,0.6,0.614,enamel)
+			_arc(_paint,centre,0.0,0.6,INK)
+			_arc(_lit,centre+Vector3.BACK*0.02,0,0.033,BULB)

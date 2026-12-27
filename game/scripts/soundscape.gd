@@ -6,13 +6,14 @@ const CUES = [
 	"step","warning","seal","fail","echo","pickup","blink","heartbeat",
 	"tension","trap","retract","mark","shadow","checkpoint","deposit","drop",
 	"cut","exit","sight","hidden","hurt","recover","victory","defeat",
-	"rumble","duct","creak","breath","drip","apparition","scrape","hollow","wings"
+	"rumble","duct","creak","breath","drip","apparition","scrape","hollow","wings",
+	"splinter","splash","drag","locate","inhale","rattle","lunge","short"
 ]
 const DECAY_RANGE = {"drip":22.0, "apparition":33.0, "scrape":42.0, "hollow":42.0, "wings":16.0}
-const VOICES = {"echo":4, "pickup":2, "step":2, "warning":2, "seal":3, "deposit":2}
+const VOICES = {"echo":4, "pickup":2, "step":2, "warning":2, "seal":3, "deposit":2, "splash":3, "lunge":2, "inhale":2, "rattle":2}
 const COOLDOWN_MS = {"step":75, "pickup":80, "hurt":120, "fail":120, "warning":100}
-const FOREGROUND = ["warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
-const INTERACTIONS = ["fail","hidden","checkpoint","deposit","cut","retract","recover","pickup","drop","blink"]
+const FOREGROUND = ["inhale","rattle","lunge","warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
+const INTERACTIONS = ["splinter","splash","short","fail","hidden","checkpoint","deposit","cut","retract","recover","pickup","drop","blink"]
 const ROOM_SOUNDS = {
 	"rumble": {"interval":Vector2(12,21), "gain":-18.0},
 	"duct": {"interval":Vector2(9,16), "gain":-19.0},
@@ -133,6 +134,16 @@ func stop_decay() -> void:
 	for key in DECAY_RANGE:
 		for voice in _voices.get(key + "_world",[]):
 			voice.stop()
+
+func wet_step(actor: EyesSurvivor, loudness: float) -> bool:
+	if not is_instance_valid(_decay) or not _decay.wet_step(actor.global_position,loudness):
+		return false
+	var gain := -26.0+10.0*loudness
+	if actor.is_bot:
+		play_at("splash",actor.global_position,1.06-loudness*0.19,gain)
+	else:
+		play("splash",1.14-loudness*0.17,gain)
+	return true
 
 func foreground_active() -> bool:
 	return _duck_left > 0.0

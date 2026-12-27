@@ -17,13 +17,14 @@ func _run() -> void:
 	game.player.set_physics_process(false)
 	for id: String in Plan.NAMES:
 		await _check_room(id)
+		await _check_shortcuts(id)
 	game.start_match("eye","Keeper","story",1,"dollhouse")
 	game.director.step(8.0)
 	game.director.annex.completed = true
 	game.director.settle_annex()
 	game.inspection.step(1.0/60)
 	var hidden: EyesSurvivor = game.inspection.operator
-	hidden.global_position = game.hall.to_global(Vector3(15,0,0))
+	hidden.global_position = game.hall.to_global(Vector3(15,0,-2.5))
 	await physics_frame
 	game.ui.minimap.show()
 	game._update_hud()
@@ -122,10 +123,67 @@ func _check_room(id: String) -> void:
 	paused = true
 	_check(not route.arrive(game.player) and route.index == 0,"no crossing while paused")
 	paused = false
-	for i in 3:
+	for i in Plan.CONTACTS:
 		_place(route.targets[i])
 		game.inspection.step(1.0/60)
 	_check(not game.inspection.travelling and route.crossings == 1 and hall.rules == director.annex,"handoff starts exactly one new layout")
 	_check(game.ui.map_positions.is_empty() and not route.station.visible,"no stale route marker")
+	game._return_to_menu()
+	await process_frame
+
+func _check_shortcuts(id: String) -> void:
+	cases += 1
+	game.start_match("survivor","Keeper","standard",1,id)
+	await physics_frame
+	await physics_frame
+	var hall = game.hall
+	var route = hall.passage
+	var director: TrialDirector = game.director
+	director.step(8.0)
+	var space: PhysicsDirectSpaceState3D = hall.get_world_3d().direct_space_state
+	for leg in 2:
+		director.annex.completed = true
+		director.settle_annex()
+		game.inspection.step(1.0/60)
+		var deck: Vector3 = route.targets[1]
+		var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+			hall.to_global(deck+Vector3.UP*2.0),hall.to_global(deck-Vector3.UP*0.5),1))
+		_check(not floor_hit.is_empty() and absf(floor_hit.position.y-deck.y) < 0.02,id+" collider follows deck")
+		_check(is_equal_approx(deck.y,-route.side*Plan.HEIGHT),id+" projected floor")
+		var barrier = route.gates[route.side]
+		var at: Vector3 = barrier.position
+		var cell := Vector2i(roundi(barrier.global_position.x),roundi(barrier.global_position.z))
+		var a: Vector3 = barrier.global_position+Vector3(0,1.15,-2.3)
+		var b: Vector3 = barrier.global_position+Vector3(0,1.15,2.3)
+		_check(game.navigation.is_point_solid(cell) and not game.has_sight(a,b),id+" intact boards block route and vision")
+		_place(at+Vector3.FORWARD)
+		game._interact_player()
+		_check(barrier.closed and route.index == 0,id+" must first claim north contact")
+		_place(route.targets[0])
+		game.inspection.step(1.0/60)
+		game._interact_player()
+		_check(barrier.closed and route.index == 1,id+" no remote breach")
+		_place(at+Vector3.FORWARD)
+		paused = true
+		game._interact_player()
+		paused = false
+		_check(barrier.closed and route.can_break(game.player),id+" paused input ignored")
+		game.ui.map_route = game._path(a,b)
+		var detour: int = game.ui.map_route.size()
+		game.arena.reduced_motion = leg == 1
+		game._interact_player()
+		_check(route.shortcut and not barrier.closed and route.station.position == at,id+" breach moves the second contact")
+		_check(game.noise_memory >= 6.0 and game.last_noise.distance_to(barrier.global_position) < 1.5,id+" breach alerts hunting creatures")
+		_check(game.ui.map_route.is_empty() and not hall.cover.has(barrier.footprint),id+" invalidates old map")
+		_check(not game.navigation.is_point_solid(cell) and game._path(a,b).size() < detour,id+" shorter path through breach")
+		_check(barrier.is_processing() != game.arena.reduced_motion,id+" reduced motion skips falling planks")
+		barrier._process(1.0)
+		await physics_frame
+		_check(game.has_sight(a,b) and not route.break_boards(game.player),id+" open sightline and single use")
+		for i in range(1,Plan.CONTACTS):
+			_place(route.targets[i])
+			game.inspection.step(1.0/60)
+		_check(route.crossings == leg+1 and not game.navigation.is_point_solid(cell),id+" opening persists on new layout")
+	game.arena.reduced_motion = false
 	game._return_to_menu()
 	await process_frame

@@ -2,12 +2,17 @@ extends Node3D
 ## A side loop carries the completed seal back to the south vestibule.
 ## Its floor contacts are checked against physical sight, not just map cells.
 const Plan = preload("res://scripts/realm_plan.gd")
+const Gallery = preload("res://scripts/realm_gallery.gd")
+const Barrier = preload("res://scripts/breakaway.gd")
 const Art = preload("res://scripts/realm_art.gd")
 
 var hall
 var arena: EyesArena
 var id: String
 var width: int
+var gates := {}
+var shortcut := false
+var floor_name := ""
 var obstacles: Array[Rect2]
 var targets: Array[Vector3] = []
 var station: Node3D
@@ -24,7 +29,8 @@ func build(room, realm: String) -> void:
 	arena = room.arena
 	id = realm
 	name = "RealmPassage"
-	width = Plan.WIDTH[id]
+	var inside: int = Plan.WIDTH[id]
+	width = inside+Plan.EXTENSION
 	obstacles = Plan.walls(id)
 	var m := arena.mats
 	var tint := Color(Plan.TINT[id])
@@ -32,15 +38,20 @@ func build(room, realm: String) -> void:
 	# use the same extents as the map and path planner.
 	for rect in obstacles:
 		var centre := rect.get_center()
-		var height := 7.0 if absf(centre.x) == 11.5 else (2.7 if id == "carnival" else 4.25)
-		var size := Vector3(rect.size.x,height,rect.size.y)
-		arena.box(Vector3(centre.x,height/2,centre.y),size,m.stone,true,self)
-		if height < 7:
-			arena.box(Vector3(centre.x,height,centre.y),Vector3(size.x+0.06,0.12,size.z+0.06),m.iron,false,self)
+		var top := 7.0 if absf(centre.x) == 11.5 else 4.45
+		var bottom := -3.4 if centre.x > inside else 0.0
+		var size := Vector3(rect.size.x,top-bottom,rect.size.y)
+		arena.box(Vector3(centre.x,(top+bottom)/2.0,centre.y),size,m.stone,true,self)
 	for direction: int in [-1,1]:
-		var lane := direction*(11.5+width)*0.5
-		arena.box(Vector3((width+0.5)*direction,3.5,0),Vector3(1,7,32),m.dark,true,self)
-		arena.box(Vector3(lane,4.35,0),Vector3(width-11.0,0.4,31),m.iron,true,self)
+		var lane := direction*(12.0+inside)*0.5
+		Gallery.build(self,arena,id,direction)
+		var gate := Barrier.new()
+		add_child(gate)
+		gate.build(arena,Plan.barricade(id,direction))
+		obstacles.append(gate.footprint)
+		gates[direction] = gate
+		arena.box(Vector3(lane,3.4,0),Vector3(Plan.GATE_WIDTH,1.8,0.7),m.dark,true,self)
+		arena.box(Vector3(lane,4.35,0),Vector3(inside-12.0,0.4,31),m.iron,true,self)
 		var corridor: String = Plan.WINGS[id][0 if direction < 0 else 1]
 		for z in [-Plan.APERTURE,Plan.APERTURE]:
 			var frame := Vector3(direction*11.5,5.25,z)
@@ -55,8 +66,13 @@ func build(room, realm: String) -> void:
 			arena.box(Vector3(lane,4.1,z),Vector3(1.6,0.14,0.35),m.enamel,false,self)
 			arena.light_column(self,Vector3(lane,2.0,z),Vector3(1.3,2.0,1.1),tint)
 			arena.ring(Vector3(lane,0.04,z),1.08,1.15,m.brass,self)
-		arena.light(Vector3(lane,3.2,0),tint,2.4,7.5,self)
-		for edge in [12.16,float(width)-0.25]:
+		for end in [-1,1]:
+			var sconce := Vector3(lane,2.37,0.44*end)
+			arena.box(sconce,Vector3(0.58,0.12,0.16),m.iron,false,self)
+			arena.box(sconce-Vector3.UP*0.063,Vector3(0.49,0.067,0.17),m.amber,false,self)
+			var bulb := arena.light(sconce+Vector3(0,-0.29,end*0.79),Color("e1ac79"),1.71,4.35,self)
+			bulb.add_to_group("Practical")
+		for edge in [12.16,float(inside)-0.25]:
 			arena.box(Vector3(direction*edge,0.025,0),Vector3(0.06,0.04,30),m.brass,false,self)
 		_details(direction)
 	Art.build(self,arena,id)
@@ -71,8 +87,8 @@ func build(room, realm: String) -> void:
 func _details(direction: int) -> void:
 	# Keep the edge dressing out of the walking lane. One GPU batch per side.
 	var transforms: Array[Transform3D] = []
-	for n in range(-7,8):
-		var origin := Vector3(direction*(width-0.09),1.86,n*2)
+	for n in range(-3,4):
+		var origin := Vector3(direction*(Plan.WIDTH[id]-0.09),1.86,n*2)
 		match id:
 			"carnival":
 				var tilt := Basis(Vector3.RIGHT,0.32 if n%2 else -0.32)
@@ -91,18 +107,63 @@ func _details(direction: int) -> void:
 
 func mark_grid(grid: AStarGrid2D, centre: Vector2i) -> void:
 	for wall in obstacles:
-		var margin := wall.grow(0.8)
-		for x in range(floori(margin.position.x),ceili(margin.end.x)+1):
-			for z in range(floori(margin.position.y),ceili(margin.end.y)+1):
-				var cell := centre+Vector2i(x,z)
-				if grid.is_in_boundsv(cell) and margin.has_point(Vector2(x,z)):
-					grid.set_point_solid(cell)
+		_mark_wall(grid,centre,wall,true)
+
+
+func _mark_wall(grid: AStarGrid2D, centre: Vector2i, wall: Rect2, solid: bool) -> void:
+	var margin := wall.grow(0.8)
+	for x in range(floori(margin.position.x),ceili(margin.end.x)+1):
+		for z in range(floori(margin.position.y),ceili(margin.end.y)+1):
+			var cell := centre+Vector2i(x,z)
+			if grid.is_in_boundsv(cell) and margin.has_point(Vector2(x,z)):
+				grid.set_point_solid(cell,solid)
+
+
+func can_break(actor: EyesSurvivor) -> bool:
+	if index != 1 or shortcut or targets.is_empty() or get_tree().paused:
+		return false
+	if actor == null or actor.eliminated or actor.downed or not actor.active:
+		return false
+	if actor != hall.game.inspection.operator or not gates[side].closed:
+		return false
+	var gate: Barrier = gates[side]
+	var local := gate.to_local(actor.global_position)
+	var face := gate.to_global(Vector3(0,1.1,signf(local.z)*0.19))
+	return absf(local.x) < 1.28 and absf(local.y) < 0.55 and absf(local.z) < 1.95 and hall.game.has_sight(actor.target_point(),face)
+
+
+func break_boards(actor: EyesSurvivor) -> bool:
+	if not can_break(actor):
+		return false
+	var gate: Barrier = gates[side]
+	gate.collapse(arena.reduced_motion)
+	var game = hall.game
+	shortcut = true
+	obstacles.erase(gate.footprint)
+	hall.cover.erase(gate.footprint)
+	var centre := Vector2i(int(hall.position.x),int(hall.position.z))
+	_mark_wall(game.navigation,centre,gate.footprint,false)
+	mark_grid(game.navigation,centre)
+	game.ui.map_route.clear()
+	for data in game.bots:
+		data.repath = 0.0
+	targets[index] = gate.position
+	_mark()
+	var point := gate.global_position+Vector3.UP
+	game.last_noise = point
+	game.noise_memory = 7.0
+	game.soundscape.play_at("splinter",point,1.0,-7)
+	arena.spray(point,Color("89613f"),0.77,true)
+	game.ui.toast("The boards give way. Something heard you.",2.7)
+	return true
 
 
 func begin() -> void:
 	index = 0
 	side = Plan.signs(id,hall.game.seed_value)[crossings]
 	wing = Plan.WINGS[id][0 if side < 0 else 1]
+	floor_name = Plan.FLOORS[id][0 if side < 0 else 1]
+	shortcut = false
 	targets = Plan.route(id,side)
 	for fixture in hall.fixtures:
 		fixture.root.hide()
@@ -116,17 +177,22 @@ func begin() -> void:
 
 func _mark() -> void:
 	station.position = targets[index]
-	plaque.text = "RETURN" if index == 2 else wing.to_upper()+"  /  "+str(index+1)
+	plaque.text = [wing.to_upper()+"  /  N","BREACH" if shortcut else floor_name.to_upper(),wing.to_upper()+"  /  S","RETURN"][index]
 	hall.points.assign([{"label":plaque.text,"position":station.position,"lit":true,"danger":false}])
 	for i in lamps.size():
-		var on_route := index < 2 and i == (0 if side < 0 else 2)+index
+		var on_route := index in [0,2] and i == (0 if side < 0 else 2)+(1 if index == 2 else 0)
 		lamps[i].light_energy = 4.3 if on_route else 2.1
 		lamps[i].light_color = Color("98ebd0") if on_route else Color(Plan.TINT[id])
 
 
 func objective() -> String:
-	if index == 2:
+	if index == 3:
 		return "Return to the south vestibule to start the next trial."
+	if index == 1:
+		if shortcut:
+			return "Step through the broken boards."
+		var grade := "Climb" if side < 0 else "Descend"
+		return "%s   /   %s\n%s the outer ramp or find a weak panel." % [wing,floor_name,grade]
 	var compass := "WEST" if side < 0 else "EAST"
 	var gate := "north" if index == 0 else "south"
 	return "%s  /  %s\nStep on the %s plate. TAB shows the route." % [compass,wing,gate]

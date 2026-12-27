@@ -8,7 +8,17 @@ uniform vec3 damp : source_color = vec3(0.048, 0.063, 0.064);
 uniform vec3 spores : source_color = vec3(0.3, 0.285, 0.19);
 uniform vec3 rust : source_color = vec3(0.37, 0.159, 0.072);
 uniform vec3 ripple = vec3(0.0, 0.0, -1.0);
+uniform vec3 boot = vec3(0.,0.,-1.);
+uniform vec3 previous = vec3(0.,0.,-1.);
 varying vec3 local_point;
+
+vec3 wake(vec2 point, vec3 hit, float speed) {
+	if (hit.z < 0.) return vec3(0.);
+	vec2 offset = point-hit.xy;
+	float wave = length(offset)-hit.z*speed;
+	float crest = sin(wave*87.)*(1.-smoothstep(.0,.175,abs(wave)))*(1.-hit.z);
+	return vec3(offset*crest,crest);
+}
 
 void vertex() {
 	local_point = VERTEX;
@@ -34,13 +44,14 @@ void fragment() {
 	} else if (UV2.y > 0.5) {
 		float margin = length(p) + 0.52 * (cloud - 0.5) + 0.16 * (grit - 0.5);
 		float film = 1.0 - smoothstep(0.61, 0.65, margin);
-		float crest = 0.0;
-		if (ripple.z >= 0.0) {
-			vec2 delta = local_point.xz - ripple.xy;
-			float wave = length(delta) - ripple.z * 0.58;
-			crest = cos(wave * 96.0) * (1.0 - smoothstep(0.0, 0.12, abs(wave))) * (1.0 - ripple.z);
-			NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(delta.x, 0.0, delta.y, 0.0)).xyz * crest * 1.4);
-		}
+		vec3 rings = wake(local_point.xz,ripple,.58)+wake(local_point.xz,boot,1.19)+wake(local_point.xz,previous,1.19);
+		vec2 slope = rings.xy*.68 + vec2(grit-.5,fleck-.5)*.043;
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(slope.x, 0.0, slope.y, 0.0)).xyz);
+		float crest = rings.z;
+		float fresnel = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),4.);
+		// Narrow, broken glints along an oily tideline.
+		float tide = (1.-smoothstep(.0,.055,abs(margin-.65)))*grit;
+		EMISSION = vec3(.12,.173,.19)*(film*fresnel+.25*tide);
 		ALBEDO = damp * (1.3 + 0.7 * grit) + vec3(max(0.0, crest) * 0.18);
 		ROUGHNESS = mix(0.56, 0.075, film);
 		SPECULAR = 0.87;
@@ -53,9 +64,13 @@ void fragment() {
 		float wet = smoothstep(0.46, 0.75, track + (run - 0.5) * 2.3 + (grit - 0.5) * 0.41);
 		float stain = cloud + 0.43 * grit + 0.26 * fleck - 0.28 * abs(p.x) - 0.20 * UV.y + 0.14 * wet;
 		float moss = smoothstep(0.77, 0.855, stain);
+		float colony = smoothstep(.61,.71,cloud+.21*grit-.26*UV.y-.25*abs(p.x));
+		float mould = colony*smoothstep(.43,.64,fleck);
+		moss = max(moss,mould);
 		float beads = smoothstep(0.71, 0.80, fleck) * wet;
 		vec3 oxide = mix(damp, rust, smoothstep(0.60, 0.81, run) * UV.y);
 		ALBEDO = mix(oxide, spores * (0.1 + 1.3 * fleck), moss) + vec3(0.075 * beads);
+		ALBEDO = mix(ALBEDO,vec3(.039,.071,.052)*(.5+grit),mould);
 		ROUGHNESS = mix(0.78, 0.09, wet * (1.0 - moss));
 		SPECULAR = 0.42 + 0.5 * beads;
 		ALPHA = edge * min(0.83, 0.60 * wet + 0.72 * moss + 0.42 * smoothstep(0.52, 0.75, stain));

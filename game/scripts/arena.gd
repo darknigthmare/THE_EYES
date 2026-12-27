@@ -82,6 +82,10 @@ func _materials() -> void:
 		_weather(m,false)
 	for m: StandardMaterial3D in [mats.iron,mats.brass]:
 		_weather(m,true)
+	mats.floor.uv1_scale = Vector3.ONE*0.34
+	mats.dark.uv1_scale = Vector3.ONE*0.17
+	mats.stone.metallic_specular = 0.31
+	mats.dark.metallic_specular = 0.24
 	mats.sclera.roughness = 0.21
 	mats.sclera.clearcoat_enabled = true
 	mats.sclera.clearcoat = 0.54
@@ -586,7 +590,7 @@ func clear_bursts() -> void:
 		effect.hide()
 		effect.queue_free()
 
-func spray(at: Vector3, tint: Color, radius: float = 0.25) -> void:
+func spray(at: Vector3, tint: Color, radius: float = 0.25, debris: bool = false) -> void:
 	if reduced_motion or bursts.get_child_count() >= 6:
 		return
 	var sparks := CPUParticles3D.new()
@@ -613,7 +617,15 @@ func spray(at: Vector3, tint: Color, radius: float = 0.25) -> void:
 	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shard := BoxMesh.new()
 	shard.size = Vector3(0.045,0.135,0.045)
-	shard.material = material(tint,0.3,0.1,1.5)
+	if debris:
+		shard.size = Vector3(0.019,0.124,0.012)
+		shard.material = material(tint,0.82)
+		sparks.angular_velocity_min = -360.0
+		sparks.angular_velocity_max = 360.0
+		sparks.particle_flag_align_y = false
+		sparks.gravity = Vector3.DOWN*9.81
+	else:
+		shard.material = material(tint,0.3,0.1,1.5)
 	sparks.mesh = shard
 	bursts.add_child(sparks)
 	sparks.finished.connect(sparks.queue_free)

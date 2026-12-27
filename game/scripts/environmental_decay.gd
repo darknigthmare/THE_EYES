@@ -34,6 +34,11 @@ var _drip_in := 0.0
 var _haunt_in := 0.0
 var _fall := 0.0
 var _ripple := -1.0
+var _pools: Array[Vector3] = []
+var _radii: Array[Vector2] = []
+var _boot := STILL
+var _previous := STILL
+var _droplets: MultiMeshInstance3D
 var _age := 0.0
 var _reduced := false
 
@@ -103,6 +108,13 @@ func build(arena, half_size: Vector2, has_portals: bool = false) -> void:
 		if not annex:
 			for x: float in [-9.0,9.0]:
 				_patch(films,Vector3(x,1.75,23.48*side),Vector3.LEFT*side*1.98,Vector3.UP*1.75,false)
+	# Shallow standing water in two well-travelled bays. Stay clear of
+	# trial plates, the exit threshold and the central line of sight.
+	for side: int in [-1,1]:
+		var place := Vector3(side*6.9,_floor_y,side*9.15) if annex else Vector3(side*10.8,_floor_y,side*9.3)
+		_patch(films,place,Vector3.RIGHT*2.3,Vector3.FORWARD*1.74,true)
+	if portals and "passage" in get_parent() and get_parent().passage != null:
+		_gallery_damage(films,solids,get_parent().passage)
 	var rubble: StandardMaterial3D = arena.mats.stone.duplicate()
 	rubble.albedo_color = Color.WHITE
 	rubble.vertex_color_use_as_albedo = true
@@ -119,6 +131,13 @@ func build(arena, half_size: Vector2, has_portals: bool = false) -> void:
 	bead.radial_segments = 8
 	bead.rings = 4
 	_drop = _mesh("Condensation",bead,arena.material(Color("83a2aa"),0.08,0.22,0.24))
+	var spray := MultiMesh.new()
+	spray.transform_format = MultiMesh.TRANSFORM_3D
+	spray.mesh = bead
+	spray.instance_count = 14
+	_droplets = arena._place_batch(self,"Spray",Vector3.ZERO,spray,_drop.material_override)
+	_droplets.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_droplets.hide()
 	_shroud_mesh = _shroud()
 	_swarm = _moths()
 	_panel.size = Vector2(1.95,1.95)
@@ -139,12 +158,76 @@ func _mesh(label: String, mesh: Mesh, material: Material) -> MeshInstance3D:
 
 
 func _patch(surface: SurfaceTool, center: Vector3, right: Vector3, up: Vector3, pool: bool) -> void:
+	if pool:
+		_pools.append(center)
+		_radii.append(Vector2(right.length(),up.length())*0.61)
 	var offset := Vector2(_rng.randf(),float(pool))
 	for uv: Vector2 in [Vector2.ZERO,Vector2.DOWN,Vector2.ONE,Vector2.ONE,Vector2.RIGHT,Vector2.ZERO]:
 		surface.set_normal(right.cross(up).normalized())
 		surface.set_uv(uv)
 		surface.set_uv2(offset)
 		surface.add_vertex(center + right*(2*uv.x-1) + up*(2*uv.y-1))
+
+
+func _gallery_damage(films: SurfaceTool, solids: SurfaceTool, passage) -> void:
+	for side: int in [-1,1]:
+		var deck := preload("res://scripts/realm_plan.gd").landing(passage.id,side)
+		_patch(films,deck+Vector3(-1.35*side,_floor_y,0),Vector3.RIGHT*1.31,Vector3.FORWARD*2.22,true)
+		var inset := Vector3(side*(passage.width-0.017),_floor_y,0)
+		var along := Vector3.BACK*side
+		var inward := Vector3.LEFT*side
+		for end: int in [-1,1]:
+			var corner := inset+Vector3.BACK*end*8.46
+			_patch(films,corner+Vector3.UP*1.43,along*1.3,Vector3.UP*1.43,false)
+			_roots(solids,corner+inward*0.012,along)
+			_debris(solids,corner,inward,along)
+			var basin := Vector3(deck.x,_floor_y,end*8.66)
+			_patch(films,basin,Vector3.RIGHT*2.7,Vector3.FORWARD*1.61,true)
+			var stain := Vector3(side*12.018,1.67,end*3.84)
+			_patch(films,stain,-along*1.76,Vector3.UP*1.67,false)
+			_roots(solids,stain+Vector3.DOWN*1.66-inward*0.012,-along)
+
+
+func wet_step(world: Vector3, loudness: float) -> bool:
+	var point := to_local(world)
+	for i in _pools.size():
+		var v := point-_pools[i]
+		if absf(v.y) > 0.21 or (Vector2(v.x,v.z)/_radii[i]).length_squared() > 1.0:
+			continue
+		if not _arena.reduced_motion:
+			if _boot.z >= 0.0:
+				_previous = _boot
+			_boot = Vector3(point.x,point.z,0.0)
+			_droplets.position = Vector3(point.x,_pools[i].y,point.z)
+			_droplets.scale = Vector3.ONE*clampf(0.39+loudness,0.4,1.0)
+			_splash(0.0)
+		return true
+	return false
+
+
+func _splash(delta: float) -> void:
+	if _previous.z >= 0.0:
+		_previous.z += delta/RIPPLE_SECONDS
+		if _previous.z >= 1.0:
+			_previous = STILL
+		_film.set_shader_parameter("previous",_previous)
+	if _boot.z < 0.0:
+		return
+	_boot.z += delta/RIPPLE_SECONDS
+	var t := _boot.z*RIPPLE_SECONDS
+	_droplets.visible = t < 0.39
+	if _droplets.visible:
+		for i in _droplets.multimesh.instance_count:
+			var speed := 1.3+0.59*sin(i*1.56)
+			var lift := t*(speed-0.5*GRAVITY*t)
+			var point := Vector3(sin(i*2.4),0,cos(i*2.4))*(0.058+t*(0.54+0.35*cos(i*4.2)))
+			point.y = lift
+			var size := 0.33 if lift > 0.0 else 0.0
+			var axes := Basis(point.normalized().cross(Vector3.UP).normalized(),0.42-t*2.4)
+			_droplets.multimesh.set_instance_transform(i,Transform3D(axes.scaled_local(Vector3.ONE*size),point))
+	if _boot.z >= 1.0:
+		_boot = STILL
+	_film.set_shader_parameter("boot",_boot)
 
 
 func _condensation(surface: SurfaceTool, center: Vector3, radius: float) -> void:
@@ -290,6 +373,11 @@ func _reset_motion() -> void:
 	_drop.hide()
 	_film.set_shader_parameter("ripple",STILL)
 	_ripple = -1.0
+	_boot = STILL
+	_previous = STILL
+	_droplets.hide()
+	_film.set_shader_parameter("boot",STILL)
+	_film.set_shader_parameter("previous",STILL)
 	_drip_in = _rng.randf_range(0.5,3.8)
 	_haunt_in = _rng.randf_range(28.0,76.0)
 
@@ -302,6 +390,7 @@ func _physics_process(delta: float) -> void:
 	if _reduced:
 		return
 	_tick_water(delta)
+	_splash(delta)
 	if _figure.visible:
 		_tick_illusion(delta)
 	elif _haunt_in > 0.0:

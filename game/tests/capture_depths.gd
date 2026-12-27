@@ -1,0 +1,76 @@
+extends "res://tests/capture_observatory.gd"
+## Eight playable landings plus the intact and broken bypass. Capture in
+## engine with the same materials, exposure and lighting as the match.
+const Plan = preload("res://scripts/realm_plan.gd")
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() != 1 or not args[0].is_absolute_path() or DisplayServer.get_name() == "headless":
+		push_error("Use a native renderer and an absolute capture directory.")
+		quit(1)
+		return
+	output = args[0]
+	DirAccess.make_dir_recursive_absolute(output)
+	game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	game.qa_capture = "fixture"
+	game.qa_done = true
+	game.ui.settings.audio = false
+	game.ui.settings.reduced_motion = false
+	game.set_physics_process(false)
+	game.player.set_physics_process(false)
+	var cam: Camera3D = game.menu_camera
+	cam.fov = 69
+	for id: String in Plan.NAMES:
+		game.start_match("survivor","Keeper","story",1,id)
+		game.director.step(8.0)
+		game.ui.root.hide()
+		cam.current = true
+		var hall = game.hall
+		var route = hall.passage
+		var decay = hall.get_node("EnvironmentalDecay")
+		decay.set_physics_process(false)
+		for side: int in [-1,1]:
+			var deck := Plan.landing(id,side)
+			cam.position = hall.to_global(deck+Vector3(-1.72*side,1.58,-2.16))
+			cam.look_at(hall.to_global(deck+Vector3(side*1.6,1.5,0.42)))
+			await _capture(id+("-loft" if side < 0 else "-cellar"))
+		if id == "carnival":
+			game.director.annex.completed = true
+			game.director.settle_annex()
+			game.inspection.step(1.0/60)
+			game.player.global_position = route.station.global_position
+			game.inspection.step(1.0/60)
+			var gate = route.gates[route.side]
+			cam.global_position = gate.global_position+Vector3(-0.74,1.68,-3.3)
+			cam.look_at(gate.global_position+Vector3.UP*1.15)
+			await _capture("boards")
+			game.player.global_position = gate.global_position+Vector3.FORWARD*1.31
+			game._interact_player()
+			if gate.closed:
+				push_error("Could not open the service passage.")
+				failed = true
+			gate._process(1.0)
+			await _capture("breach")
+			var up := Plan.landing(id,-1)
+			cam.global_position = hall.to_global(Vector3(up.x,1.65,-9.6))
+			cam.look_at(route.to_global(up+Vector3.UP*0.9))
+			await _capture("ascent")
+			var down := Plan.landing(id,1)
+			cam.global_position = hall.to_global(Vector3(down.x,1.46,9.43))
+			cam.look_at(hall.to_global(down+Vector3.UP*1.0))
+			await _capture("descent")
+			var pool: Vector3 = decay._pools[-1]
+			var point: Vector3 = hall.to_global(pool)
+			cam.global_position = point+Vector3(0.82,0.37,1.19)
+			cam.look_at(point)
+			decay.wet_step(point,0.98)
+			decay._splash(0.164)
+			await _capture("splash")
+	game.soundscape.stop_all()
+	game.queue_free()
+	await process_frame
+	await process_frame
+	quit(1 if failed else 0)

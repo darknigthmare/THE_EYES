@@ -284,5 +284,7 @@ func prompt() -> String:
 	if operator != null and operator.is_bot:
 		return "%s operates  /  F  Take over" % operator.display_name
 	if travelling:
-		return "Crossing  /  %d of 3    TAB  Route" % [hall.passage.index+1]
+		if hall.passage.can_break(game.player):
+			return "[ E ]  Pry loose boards   /   Loud"
+		return "Crossing  /  %d of %d    TAB  Route" % [hall.passage.index+1,hall.passage.targets.size()]
 	return hall.prompt()
