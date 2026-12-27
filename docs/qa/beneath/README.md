@@ -93,20 +93,28 @@ delegates with **B** in Squad. A pass requires three seals, two crossings,
 one escape, one result, no Second Sight and a survivor win in under four
 simulated minutes.
 
+All 17 Solo and 17 Squad runs passed. In 47 minutes and 27 seconds
+of simulated play, the teams collected 102 seals and made 68 crossings.
+The game recorded 48 wounds and 57 summons across both modes.
+
 Each cell reports **elapsed game seconds / wounds / summons** for Keeper,
 seed 1. Wounds count game events across the team. This is coverage of
-specific routes, with no inference about human win rates.
+specific routes, with no inference about human win rates. Each difficulty
+runs in one process, in Carnival, Dollhouse, Void and Labyrinth order,
+with Solo before Squad in each realm. The survivor is reused between rounds.
+A [rematch test](../../../game/tests/test_world.gd) checks that the first
+step, camera and collision capsule start fresh.
 
 | Realm | Difficulty | Solo | Squad |
 | --- | --- | --- | --- |
 | Twisted Carnival | Story | 105.32 / 1 / 3 | 101.13 / 0 / 4 |
 | Labyrinth of Shadows | Story | 104.52 / 1 / 2 | 72.78 / 1 / 1 |
-| Dollhouse | Story | 96.87 / 3 / 3 | 81.23 / 0 / 3 |
+| Dollhouse | Story | 96.87 / 2 / 3 | 81.23 / 0 / 3 |
 | Void of Despair | Story | 67.48 / 0 / 2 | 57.98 / 0 / 1 |
 | Twisted Carnival | Standard | 97.77 / 2 / 2 | 101.13 / 4 / 2 |
 | Labyrinth of Shadows | Standard | 96.70 / 1 / 2 | 72.78 / 2 / 1 |
 | Dollhouse | Standard | 84.37 / 2 / 1 | 80.37 / 1 / 1 |
-| Void of Despair | Standard | 60.62 / 0 / 1 | 57.98 / 2 / 1 |
+| Void of Despair | Standard | 60.83 / 2 / 1 | 57.98 / 2 / 1 |
 | Twisted Carnival | Ruthless | 112.18 / 3 / 3 | 103.32 / 8 / 1 |
 | Labyrinth of Shadows | Ruthless | 93.85 / 0 / 2 | 76.23 / 4 / 1 |
 | Dollhouse | Ruthless | 81.53 / 2 / 1 | 81.23 / 4 / 0 |
@@ -130,7 +138,7 @@ give the three runtime IDs in play order.
 | Twisted Carnival | 2 | glass · mirrors · marionette | 109.93 / 1 / 1 | 97.58 / 0 / 3 |
 | Labyrinth of Shadows | 2 | chains · gauntlet · labyrinth | 103.23 / 0 / 1 | 70.22 / 0 / 2 |
 | Dollhouse | 2 | masks · babel · chains | 102.67 / 0 / 4 | 81.27 / 0 / 2 |
-| Void of Despair | 2 | abyss · whispers · bone | 79.47 / 0 / 1 | 66.90 / 0 / 1 |
+| Void of Despair | 2 | abyss · whispers · bone | 79.47 / 0 / 0 | 66.90 / 0 / 1 |
 | Void of Despair | 4 | time · whispers · spiral | 72.00 / 0 / 1 | 59.08 / 2 / 2 |
 
 ```bash

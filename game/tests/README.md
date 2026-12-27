@@ -12,7 +12,7 @@ godot --headless --path game --editor --import
 | Script under `game/tests/` | Evidence |
 | --- | --- |
 | `test_director.gd` | Match phases, timers, original seal authority and Eye command rules |
-| `test_world.gd` | Original physical arena and unopposed bot completion |
+| `test_world.gd` | Arena physics, unopposed bot completion and rematches after crouching or a partial stride |
 | `test_survivor_route.gd` | Complete First Solo against active Story Eye through ordinary input |
 | `test_trial_set.gd` | Deterministic selection, existing alternate rules and expanded Mix27 registry |
 | `test_second_world.gd` | Existing physical alternate-trial cases; Second and all 27 distinct mixed bot routes |

@@ -24,6 +24,7 @@ func _run() -> void:
 	# Suppress persistence during automated results without triggering a capture.
 	game.qa_capture = "test-only-no-file"
 	game.qa_done = true
+	_test_rematch_body()
 	await _test_world_sight()
 	await _test_trap_validation_and_telegraph()
 	await _test_mote_and_exit_authority()
@@ -57,6 +58,39 @@ func _start_isolated(role: String = "survivor") -> void:
 	await physics_frame
 	await physics_frame
 	game.director.step(8.0)
+
+
+func _test_rematch_body() -> void:
+	cases += 1
+	game.start_match("squad","Keeper","standard",1,"carnival")
+	var actor: EyesSurvivor = game.player
+	# Leave a fraction of a noisy stride and a bowed camera on the reused actor.
+	actor.step_accumulator = 1.99
+	actor.noise = 0.81
+	actor.crouching = true
+	actor.bob_time = 3.2
+	actor.pitch = 0.6
+	actor.head.rotation.x = actor.pitch
+	actor.head.position.y = 0.9
+	actor.rotation.y = -1.5
+	actor.facing = 1.0
+	actor.bot_sprint = true
+	actor.bot_hold = true
+	(actor.collider.shape as CapsuleShape3D).height = 1.0
+	actor.collider.position.y = 0.5
+	game.mote_notice_left = 4.0
+	game.start_match("survivor","Keeper","standard",1,"dollhouse")
+	_check(actor == game.player and actor.active,"rematch uses the same survivor")
+	_near(actor.step_accumulator,0.0,"no footstep debt leaks into a rematch")
+	_near(actor.noise,0.0,"no inherited noise")
+	_near(actor.bob_time,0.0,"no inherited head bob")
+	_check(not actor.crouching and actor.head.rotation.is_zero_approx(),"upright rematch view")
+	_check(actor.rotation.is_zero_approx() and is_zero_approx(actor.facing) and is_zero_approx(actor.pitch),"initial facing and mouse pitch restored")
+	_check(not actor.bot_sprint and not actor.bot_hold,"no inherited movement requests")
+	_near(actor.head.position.y,1.6,"head starts at standing height")
+	_near(actor.collider.shape.height,1.7,"full-height capsule before first tick")
+	_near(actor.collider.position.y,0.85,"collider starts flush with the ground")
+	_near(game.mote_notice_left,0.0,"first new mote warning is available")
 
 
 func _test_world_sight() -> void:

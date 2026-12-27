@@ -4,6 +4,8 @@ extends CharacterBody3D
 signal footstep(loudness: float)
 
 const SurvivorRig = preload("res://scripts/survivor_rig.gd")
+const STANDING_HEIGHT := 1.7
+const EYE_HEIGHT := 1.6
 const ARCHETYPES: Dictionary = {
 	"Veil":{"name":"Mara Vale","speed":4.4,"sprint":7.0,"noise":0.55,"stamina":100.0,"color":Color("7bcbbd")},
 	"Tinker":{"name":"Nadiya Sayegh","speed":4.2,"sprint":6.6,"noise":0.9,"stamina":100.0,"color":Color("d4ad68")},
@@ -59,12 +61,12 @@ func _ready() -> void:
 	collider = CollisionShape3D.new()
 	var capsule = CapsuleShape3D.new()
 	capsule.radius = 0.34
-	capsule.height = 1.7
+	capsule.height = STANDING_HEIGHT
 	collider.shape = capsule
-	collider.position.y = 0.85
+	collider.position.y = STANDING_HEIGHT*0.5
 	add_child(collider)
 	head = Node3D.new()
-	head.position.y = 1.6
+	head.position.y = EYE_HEIGHT
 	add_child(head)
 	camera = Camera3D.new()
 	camera.fov = 79
@@ -122,9 +124,17 @@ func reset_body(at: Vector3, role: String, bot: bool) -> void:
 	archetype = role if ARCHETYPES.has(role) else "Veil"
 	params = ARCHETYPES[archetype]
 	is_bot = bot
+	# The local body survives a return to the menu. A partial stride
+	# must not change when the next Eye or Listener hears the first step.
+	step_accumulator = 0.0
+	bob_time = 0.0
+	noise = 0.0
+	crouching = false
 	hush_left = 0.0
 	bot_crouch = false
 	bot_jump = false
+	bot_sprint = false
+	bot_hold = false
 	health = 100.0
 	stamina = params.stamina
 	gaze = 0.0
@@ -140,7 +150,12 @@ func reset_body(at: Vector3, role: String, bot: bool) -> void:
 	velocity = Vector3.ZERO
 	move_target = at
 	pitch = 0.0
-	rotation.y = 0.0
+	facing = 0.0
+	rotation = Vector3.ZERO
+	head.rotation = Vector3.ZERO
+	head.position.y = EYE_HEIGHT
+	(collider.shape as CapsuleShape3D).height = STANDING_HEIGHT
+	collider.position.y = STANDING_HEIGHT*0.5
 	body_mesh.visible = bot
 	body_mesh.scale = Vector3.ONE
 	tag.modulate = params.color
@@ -245,7 +260,7 @@ func _physics_process(delta: float) -> void:
 		stamina -= 8.0
 	move_and_slide()
 	# Crouching changes both the physical profile and the target used by gaze rays.
-	var h: float = 1.0 if crouching else 1.7
+	var h: float = 1.0 if crouching else STANDING_HEIGHT
 	(collider.shape as CapsuleShape3D).height = h
 	collider.position.y = h/2.0
 	var actual_speed = Vector2(velocity.x,velocity.z).length()
@@ -258,7 +273,7 @@ func _physics_process(delta: float) -> void:
 		footstep.emit(noise)
 	bob_time += delta*actual_speed*1.8
 	var bob = sin(bob_time)*0.025 if not motion_reduced and is_on_floor() else 0.0
-	head.position.y = lerpf(head.position.y,(0.9 if crouching else 1.6)+bob,delta*10.0)
+	head.position.y = lerpf(head.position.y,(0.9 if crouching else EYE_HEIGHT)+bob,delta*10.0)
 
 func target_point() -> Vector3:
 	return global_position+Vector3(0,0.45 if downed else (0.65 if crouching else 1.2),0)

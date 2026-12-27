@@ -246,6 +246,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	ai_decision_left = 2.5
 	noise_memory = 0.0
 	sight_memory = 0.0
+	mote_notice_left = 0.0
 	marked_until.clear()
 	if director.annex != null:
 		hall = InspectionHall.new()
