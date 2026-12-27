@@ -1,5 +1,15 @@
 # THE EYES — démarrage rapide
 
+**Version du dépôt** · Ouvre le projet `game/project.godot` avec Godot 4.7.2
+et lance-le avec **F5**. Dans **Trial Workshop**, la première page contient les
+neuf épreuves de l’observatoire. **Next** donne accès aux 16 adaptations solo
+de la [salle d’inspection](qa/inspection/README.md) sur les pages deux et trois.
+Utilise **E** pour interagir, **Tab** pour la carte locale et **H** pour replier
+le guide. Le carnet conserve les anciens résultats. Les sections chronométrées
+peuvent être retentées sans perdre les étapes déjà validées.
+
+## Version Windows publiée
+
 Le prototype **0.5.0, The Trial Workshop**, ajoute un atelier pour apprendre
 chacune des **neuf épreuves** à ton rythme, sans Œil ni compte à rebours. Les
 trois modes de partie restent disponibles : survivant Solo, **toi avec quatre

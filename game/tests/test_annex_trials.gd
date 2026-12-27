@@ -15,6 +15,7 @@ func _initialize() -> void:
 			_complete(id, seed_value)
 		_recover(id)
 	_test_timing()
+	_test_sound_events()
 	print("Annex trials: %d cases, %d assertions, %d failures" % [cases, assertions, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -304,3 +305,29 @@ func _test_timing() -> void:
 	_check(rules.stage == 0, "interrupted stabilizer cannot bank")
 	rules.step(0.4, points[1].position, true, 0, true)
 	_check(rules.stage == 1, "continuous hold banks at the far stabilizer")
+
+
+func _test_sound_events() -> void:
+	cases += 1
+	var rules := Rules.new()
+	var events: Array[String] = []
+	rules.cue.connect(func(kind: String, source: Vector3):
+		_check(source.is_finite(), "audio source is in the room")
+		events.append(kind))
+	for row in [["labyrinth","shift",6.0], ["glass","wave",3.0], ["abyss","gust",3.0], ["marionette","beat",3.0]]:
+		rules.configure(row[0],271126)
+		if row[0] != "labyrinth":
+			rules.interact(0)
+		var feet: Vector3 = rules.stations()[0].position
+		rules.step(row[2]-0.05,feet,true,0.0,false)
+		_check(events.is_empty(), "no early " + row[1])
+		rules.step(0.06,feet,true,0.0,false)
+		rules.step(0.01,feet,true,0.0,false)
+		_check(events == [row[1]], "one event at " + row[1])
+		events.clear()
+	rules.configure("whispers",271126)
+	rules.interact(0)
+	rules.configure("time",271126)
+	rules.interact(0)
+	rules.interact(1)
+	_check(events == ["bell","cut"], "manual actions emit their own sounds")

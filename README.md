@@ -1,6 +1,6 @@
 # THE EYES
 
-### The Trial Workshop · local 3D prototype 0.5.0
+### The Trial Workshop · Inspection Hall development branch
 
 **It cannot follow you. It only needs to see you.**
 
@@ -8,17 +8,23 @@ An original asymmetrical nightmare game by **Darknigthmare**. Break three seals
 and escape a hostile observatory while an enormous, immobile Eye watches real
 sightlines, commands traps, and summons stalking shadows. Lead four AI allies,
 choose their priorities and rescue one another under pressure. **The Trial
-Workshop** now lets you learn any of the nine implemented trials on its own,
-with no Eye or countdown, then return to the complete observance.
+Workshop** has 25 solo exercises across three pages. The first nine share
+their mechanisms with competitive matches. The other sixteen use the inspection
+hall to teach one trial family at a time.
 
 This repository contains the playable **Godot prototype**, a detailed English
 **game bible covering all 25 source trials**, and a **UE5 Blueprint-only
 construction foundation**. The production target remains 5–7 survivors against
 one Eye; the new five-survivor Squad is local, with one human and four AI allies.
 
-![Actual Godot Trial Workshop catalogue](docs/qa/v0.5/workshop.png)
+![The active Eye in the Godot observatory](docs/qa/inspection/anatomy.png)
 
 ## Start here
+
+**Current source** · Open `game/project.godot` with Godot 4.7.2 and press
+**F5**. In the Workshop choose **Next** to reach the new drills. See the
+[inspection hall guide and visual review](docs/qa/inspection/README.md).
+The downloadable package below remains the earlier nine-drill version.
 
 **[Windows x64 package — THE EYES 0.5.0](https://github.com/darknigthmare/THE_EYES/releases/download/v0.5.0/THE_EYES_v0.5.0_Windows_x64.zip)**
 · [Release, checksums and startup report](https://github.com/darknigthmare/THE_EYES/releases/tag/v0.5.0)
@@ -36,7 +42,7 @@ performance remain separate checks. The package is an unsigned development build
 | Play | [English guide](docs/PLAY.md) · [Guide français](docs/DEMARRAGE_FR.md) |
 | See what changed | [0.5.0 release notes](docs/releases/V0_5_0.md) |
 | Understand the squad | [Squad and rescue](docs/bible/13_SQUAD_AND_RESCUE.md) |
-| Learn the nine trials | [Trial Workshop](docs/bible/15_TRIAL_WORKSHOP.md) · [The Third Observance](docs/bible/14_THIRD_OBSERVANCE.md) |
+| Learn the match trials | [Trial Workshop](docs/bible/15_TRIAL_WORKSHOP.md) · [The Third Observance](docs/bible/14_THIRD_OBSERVANCE.md) |
 | Read the complete design | [Bible index](docs/bible/README.md) · [25-trial catalogue](docs/bible/06_TRIAL_CATALOGUE.md) |
 | Inspect the game | [Godot project](game/project.godot) · [Scene controller](game/scripts/main.gd) |
 | Build the Unreal version | [UE5 foundation](unreal/README.md) · [Squad Blueprint recipe](docs/technical/SQUAD_IMPLEMENTATION.md) |
@@ -60,10 +66,10 @@ trial directly. There is no online lobby or second local human controller.
 
 ### Practise, understand and retry
 
-Choose one of nine drills, a survivor archetype and a seed. Walk from the normal
-spawn and complete the real objective using the same cargo, line-of-sight, reach,
-hold, cooldown and checkpoint rules. Only its bay is active; the other two have
-no tasks. There is no Eye AI, gaze damage, trap attack, deadline or escape.
+Choose a drill, a survivor archetype and a seed. Page one uses the observatory
+and its usual cargo, sight, reach, hold and checkpoint rules. Pages two and three
+use a separate hall with moving and stationary devices, a local map and a live
+objective. Timed sections allow retries. There is no global deadline or Eye AI.
 
 The contextual guide explains the next action without revealing unseen puzzle
 answers. **H** folds or restores it during Workshop gameplay, with a small
@@ -192,19 +198,22 @@ for the renderer differences and the visual checks.
 
 | Area | Local prototype | Production direction |
 | --- | --- | --- |
-| World | One connected 54 × 48 m observatory and four fixed sockets | Four complete nightmare realms |
-| Sessions | Solo, local Squad, human Eye; four contracts; nine individual practice drills | Networked 5–7 versus 1 play |
-| Content | Nine trial subsets; four archetypes; existing eight character names used for squad identity | All 25 trials, final rigs, animation and narrative assets |
+| World | A 54 × 48 m observatory with four sockets and a separate inspection hall | Four complete nightmare realms |
+| Sessions | Solo, local Squad, human Eye; four contracts; 25 individual practice drills | Networked 5–7 versus 1 play |
+| Content | Nine match trials and 16 additional solo adaptations, four archetypes | Full multiplayer rules, final rigs, animation and narrative assets |
 | Cooperation | Orders, physical rescue, Keeper support, roster and ally spectating | Expanded cooperative kits and online coordination |
-| Persistence | Settings, schema-3 last-match ledger, separate schema-1 practice notebook with 9 × 4 records | Profile, reconnect and progression; no current mid-match save |
+| Persistence | Settings, schema-3 last-match ledger, separate schema-1 practice notebook with 25 × 4 records | Profile, reconnect and progression; no current mid-match save |
 | Unreal | Project foundation, ten CSV tables and Blueprint recipes | Playable maps and compiled Blueprint assets |
 
-The **16 other trials**, full production variants, networking, controller/input
+Full production variants, networking, controller/input
 remapping, complete realms and finished Unreal gameplay remain future work.
 The Unreal directory contains construction material, not fabricated binary
 Blueprint assets.
 
 ## Development and verification
+
+Current checks and reproduction commands are in the [test guide](game/tests/README.md).
+The figures below apply to the historical Windows release.
 
 The [v0.5 verification report](docs/qa/V0_5_VERIFICATION.md) records **17 passed
 suites, 257 cases and 6,079 assertions**, with zero failures. Twelve suites check

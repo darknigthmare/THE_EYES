@@ -39,7 +39,7 @@ func _run() -> void:
 			print("PROFILE ",JSON.stringify({"mode":role,"run":run+1,"frames":frames,
 				"display":DisplayServer.get_name(),"adapter":RenderingServer.get_video_adapter_name(),
 				"renderer":RenderingServer.get_current_rendering_method(),"avg_ms":snappedf(total/frames,0.01),
-				"p95_ms":snappedf(times[floori(frames*0.95)],0.01),"draw_calls":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)}))
+				"p95_ms":snappedf(times[ceili(frames*0.95)-1],0.01),"draw_calls":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)}))
 	game.soundscape.stop_all()
 	scene.queue_free()
 	await process_frame

@@ -1,4 +1,4 @@
-# Gameplay verification — seventeen suites for v0.5
+# THE EYES verification
 
 Use standard **Godot 4.7.2** and run from the repository root. Import a fresh
 checkout before running any scene-based tests:
@@ -7,7 +7,7 @@ checkout before running any scene-based tests:
 godot --headless --path game --editor --import
 ```
 
-## Required suites
+## Gameplay, anatomy and sound
 
 | Script under `game/tests/` | Evidence |
 | --- | --- |
@@ -28,8 +28,13 @@ godot --headless --path game --editor --import
 | `test_practice_ui.gd` | Real workshop controls, per-role notebook, field manual, result and visible save errors |
 | `test_practice_world.gd` | Physical admission, inactive bays, pause/focus/held-input cleanup, retries and normal-match return |
 | `test_practice_routes.gd` | Nine individual drills completed through ordinary input and physics, with no state injection |
+| `test_annex_trials.gd` | Sixteen rule sets, three seeds, recovery, timing and one-shot sound events |
+| `test_inspection_hall.gd` | Simulated routes with physical reach, occlusion, pause, persistence and cleanup checks |
+| `test_inspection_routes.gd` | Sixteen Keeper drills through movement, jump, crouch and interact inputs |
+| `test_anatomy.gd` | Eye transitions, reduced motion, survivor poses and collision invariants |
+| `test_soundscape.gd` | Audio buses, wall occlusion, breath, ducking and lifecycle |
 
-Run any suite using the same fixed-step invocation as CI:
+Use the same fixed-step invocation as CI for any suite.
 
 ```bash
 godot --headless --path game --fixed-fps 60 --audio-driver Dummy --script res://tests/test_third_trials.gd
@@ -37,8 +42,9 @@ godot --headless --path game --fixed-fps 60 --audio-driver Dummy --script res://
 godot --headless --path game --fixed-fps 60 --audio-driver Dummy --script res://tests/test_third_survivor_route.gd
 ```
 
-The two workflows enumerate all seventeen scripts explicitly and reject engine
-errors even when Godot returns zero. Each process has a bounded timeout.
+The Linux verification workflow enumerates the 22 scripts above, then runs
+the native presentation suite separately. It rejects engine diagnostics even
+when Godot returns zero and gives each process a bounded timeout.
 Measured counts and outcomes are in the [v0.5 verification report](../../docs/qa/V0_5_VERIFICATION.md).
 Historical counts belong to their [v0.2](../../docs/qa/V0_2_VERIFICATION.md) and
 [v0.3](../../docs/qa/V0_3_VERIFICATION.md) reports and are not reused as proof for
@@ -79,13 +85,14 @@ or hardware frame-rate measurements.
 ## Native presentation
 
 Run the separate observatory checks after the resource import. Use a disposable
-user-data directory for scene-based tests. The last three commands need a display.
+user-data directory for scene-based tests. Only the first command works without a display.
 
 ```bash
 godot --headless --path game --audio-driver Dummy --fixed-fps 60 --script res://tests/test_presentation.gd
 godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --script res://tests/test_presentation.gd
 godot --path game --rendering-method forward_plus --audio-driver Dummy --fixed-fps 60 --script res://tests/test_presentation.gd
 godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 1180x737 --script res://tests/capture_observatory.gd -- "$PWD/observatory-captures"
+godot --path game --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --script res://tests/capture_inspection.gd -- "$PWD/inspection-captures"
 ```
 
 `test_presentation.gd` covers the physical floor, materials, lighting, command
@@ -95,7 +102,7 @@ run must also read back all 220 transforms. Check the renderer banner to confirm
 which material path was exercised. A zero exit code alone is insufficient if
 Godot reports a script, shader or resource error.
 
-`capture_observatory.gd` stages seven cameras and game states with seed 271126.
+`capture_observatory.gd` stages nine cameras and game states with seed 271126.
 The [observatory review](../../docs/qa/observatory/README.md) records the scope
 of these comparisons. The physics controller is suspended for the captures.
 
@@ -108,6 +115,16 @@ prepares the current menu, Squad, Light, Strings, Chimes and manual for actual
 renderer inspection. These helpers deliberately stage camera and scene states.
 Screenshots are visual evidence and are never counted as input-only completion.
 Native software-renderer output does not establish a hardware performance target.
+
+## Windows checks and profiling from source
+
+The separate verification workflow runs 37 startup checks on Windows. The
+first 12 cover three roles across four contracts. The remaining 25 start one
+Workshop trial each. It runs the sound and presentation suites, six headless
+profiles, nine native ANGLE captures and six short native profiles. The
+artifact includes logs, frame times and the adapter reported by Godot.
+See the [inspection review](../../docs/qa/inspection/README.md) for profiling
+instructions and the distinction between software and hardware.
 
 ## Windows publication gate
 

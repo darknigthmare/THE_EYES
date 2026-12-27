@@ -1,5 +1,7 @@
 # Observatory presentation review
 
+See the [later inspection hall review](../inspection/README.md) for the updated materials, actors, audio and exercises.
+
 These are staged views of the playable Godot observatory. The cameras use
 First Observance, Story difficulty and seed 271126. See the
 [reproduction commands](../../../game/tests/README.md#native-presentation)

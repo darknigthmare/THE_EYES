@@ -2,6 +2,9 @@ extends RefCounted
 ## Solo workshop rules. The arena owns reach and sight checks before interact().
 ## Positions, captions and warnings come from the same state as admission.
 
+# Emit once at each transition. The HUD and admission still use simulation time.
+signal cue(kind: String, origin: Vector3)
+
 const IDS = ["labyrinth", "threads", "illusions", "glass", "babel", "mirrors", "abyss", "chains", "marionette", "spiral", "time", "gauntlet", "carousel", "masks", "bone", "whispers"]
 const RUNES = ["SUN", "STAR", "MOON"]
 const LANES = ["WEST", "MIDDLE", "EAST"]
@@ -111,6 +114,10 @@ func _anchor(offset: int = 0) -> Vector3:
 	elif trial_id == "abyss":
 		x = [0.0, 4.0, -2.0, 2.0][band]
 	return Vector3(x, 0, 11 - 7 * band)
+
+
+func sled_position() -> Vector3:
+	return _sled if _active else _anchor()
 
 
 func _spiral(index: int) -> Vector3:
@@ -385,6 +392,7 @@ func interact(index: int) -> void:
 				_remaining = 12.0
 			elif index == 1 and _active:
 				_hold = 4.0
+				cue.emit("cut", _thread_endpoints()[1])
 				feedback = "Thread cut for four seconds."
 			elif index == 2:
 				if _active and _passed:
@@ -445,6 +453,7 @@ func interact(index: int) -> void:
 		"whispers":
 			if index == 0:
 				_active = true
+				cue.emit("bell", Vector3(0, 0, _z() + 4))
 				feedback = "Listen to the %s speaker." % RUNES[_pick()]
 			elif _active and index - 1 == (_pick() + _pick(1)) % 3:
 				_bank()
@@ -456,6 +465,7 @@ func interact(index: int) -> void:
 func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: bool) -> void:
 	if trial_id.is_empty() or completed or not is_finite(delta) or delta <= 0.0 or not feet.is_finite() or not is_finite(speed):
 		return
+	var before := _remaining
 	_elapsed += delta
 	_remaining = maxf(0.0, _remaining - delta)
 	_feet = Vector3(feet.x, 0, feet.z)
@@ -463,6 +473,8 @@ func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: b
 	match trial_id:
 		"labyrinth":
 			if stage < 3 and not _passed:
+				if floori(_elapsed / 6.0) != floori((_elapsed - delta) / 6.0):
+					cue.emit("shift", _lane(_open_lane(), _z()))
 				var lane := clampi(roundi(_feet.x / 6.0) + 1, 0, 2)
 				var inside := grounded and _feet.distance_to(_lane(lane, _z())) < 1.8
 				if inside and lane == _open_lane():
@@ -492,6 +504,8 @@ func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: b
 				else:
 					_hold = 0.0
 		"glass":
+			if _active and before > 1.0 and _remaining <= 1.0:
+				cue.emit("wave", Vector3(0, 0, _z()))
 			if _active and _remaining == 0.0:
 				if grounded and _feet.distance_to(_lane(_pick(), _z())) <= 1.9 and (stage != 1 or crouching):
 					_bank()
@@ -500,6 +514,8 @@ func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: b
 					_error("Wave hit. Stay at a solid shield and duck if it is low.")
 		"abyss":
 			if _active:
+				if _gust() and fmod(_elapsed - delta, 5.0) < 3.0:
+					cue.emit("gust", _anchor(1))
 				var near := _feet.distance_to(_anchor()) <= 1.9
 				var far := _feet.distance_to(_anchor(1)) <= 1.9
 				var line := Geometry3D.get_closest_point_to_segment(_feet, _anchor(), _anchor(1))
@@ -521,6 +537,8 @@ func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: b
 				_passed = true
 		"marionette":
 			if _active:
+				if _remaining > 0.0 and floori((12.0 - before) / 3.0) != floori((12.0 - _remaining) / 3.0):
+					cue.emit("beat", Vector3(0, 0, 4))
 				_perform(grounded, feet.y, crouching, speed)
 		"time":
 			if _active:

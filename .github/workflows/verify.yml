@@ -49,7 +49,8 @@ jobs:
                     'test_third_trials.gd', 'test_third_world.gd', 'test_third_survivor_route.gd',
                     'test_practice_state.gd', 'test_practice_records.gd', 'test_practice_ui.gd',
                     'test_practice_world.gd', 'test_practice_routes.gd',
-                    'test_annex_trials.gd', 'test_inspection_hall.gd', 'test_soundscape.gd', 'test_anatomy.gd']
+                    'test_annex_trials.gd', 'test_inspection_hall.gd', 'test_inspection_routes.gd',
+                    'test_soundscape.gd', 'test_anatomy.gd']
           for suite in suites:
               cases.append((suite, [godot, '--headless', '--path', 'game', '--fixed-fps', '60',
                                     '--audio-driver', 'Dummy', '--script', f'res://tests/{suite}']))

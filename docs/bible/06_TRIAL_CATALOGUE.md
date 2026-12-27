@@ -2,7 +2,7 @@
 
 ## Catalogue contract
 
-This chapter preserves all twenty-five titles from the supplied concept and expands them into playable specifications. **The v0.4 prototype contains nine implemented observatory subsets; sixteen trial families remain production designs.** The First Observance supplies The Silent Countdown, Trial of the Echoes, and Clockwork Relay. Version 0.2 adds The Memory Vault, The Ritual Circle, and The Clock Room. Version 0.4 adds Light in the Darkness, Strings of Despair, and Chimes of Doom. Each match still selects three trials and requires three seals; Seeded Mix now has 27 possible selections.
+This chapter preserves all twenty-five titles from the supplied concept and expands them into playable specifications. **Current Godot source includes nine observatory match subsets and sixteen [solo Workshop adaptations](../qa/inspection/README.md).** The specifications below describe the larger production realms. The First Observance supplies The Silent Countdown, Trial of the Echoes, and Clockwork Relay. Version 0.2 adds The Memory Vault, The Ritual Circle, and The Clock Room. Version 0.4 adds Light in the Darkness, Strings of Despair, and Chimes of Doom. Each match still selects three trials and requires three seals; Seeded Mix now has 27 possible selections.
 
 All entries retain their full production specification; an implemented subset does not imply a finished realm or every listed intervention. See [the original prototype contracts](12_PROTOTYPE_CONTRACTS.md) and [The Third Observance](14_THIRD_OBSERVANCE.md) for exact implemented boundaries and verification references. Production timings below remain proposals. The v0.3 Squad introduced team orders and rescue around the existing six subsets without adding a trial. Those systems also apply to the v0.4 pool. Its combined Relay contribution remains capped at 1.8 times base rate, evaluated once per physics frame, as described in [Squad and rescue](13_SQUAD_AND_RESCUE.md).
 
@@ -14,7 +14,7 @@ Blueprint names below describe implementation seams: a common trial controller a
 
 ## T01 — The Labyrinth of Shadows
 
-**Status / realm:** planned; Labyrinth of Shadows. **Skill:** route planning and observation. **Goal:** activate three index switches, then reach the exit alcove.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Labyrinth of Shadows. **Skill:** route planning and observation. **Goal:** activate three index switches, then reach the exit alcove.
 
 The room is a three-loop maze around a central pillar. Its moving walls have four approved configurations, each with a fully connected service spine. Floor grooves and a six-second bell sequence announce a shift. A diagram at each safe pocket shows the next open connections. Players can memorize routes, but a map is always available at protected intervals.
 
@@ -44,7 +44,7 @@ With a full team, three carriers can work in parallel while others distract or p
 
 ## T03 — Threads of Fate
 
-**Status / realm:** planned; Dollhouse. **Skill:** paired movement and pacing. **Goal:** move paired survivors across three mechanical platforms and secure both tether ends at the far anchor.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Dollhouse. **Skill:** paired movement and pacing. **Goal:** move paired survivors across three mechanical platforms and secure both tether ends at the far anchor.
 
 The arena is a long sewing table with broad platforms, moving gaps, and lower recovery trays. Partners share a visible tether with slack, tension, and overload states. Tension slows movement before it can cause harm. The tether is a game constraint with bounded forces, not an uncontrolled physics rope capable of launching a player.
 
@@ -94,7 +94,7 @@ Team variants distribute two portions of the sequence among observers, who can c
 
 ## T06 — Bridge of Illusions
 
-**Status / realm:** planned; Void of Despair. **Skill:** evidence-based route selection. **Goal:** cross three banks of floating tiles and lock a return bridge.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Void of Despair. **Skill:** evidence-based route selection. **Goal:** cross three banks of floating tiles and lock a return bridge.
 
 Each bank offers several routes, with stable and unstable tiles identified through multiple consistent clues: engraved support symbols, a delayed reflection, and a probe response. A survivor can test a tile with a reusable weight before stepping onto it. The puzzle is deduction under pressure, not a compulsory coin toss or a replica of a familiar glass-bridge scene.
 
@@ -144,7 +144,7 @@ Solo practice permits sequential stabilization. A full team gains faster progres
 
 ## T09 — Glass Symphony
 
-**Status / realm:** planned; Twisted Carnival. **Skill:** reading waves and selecting cover. **Goal:** cross a resonant gallery and silence its emitter.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Twisted Carnival. **Skill:** reading waves and selecting cover. **Goal:** cross a resonant gallery and silence its emitter.
 
 The gallery contains three distinct panel types: solid acoustic shields, brittle screens, and open frames. Their edges, supports, and engraved symbols identify them even without reflections. Sound waves travel as visible expanding bands. Players move between shields, crouch behind low barriers, and avoid brittle panels that turn into hazardous fragments after a warning.
 
@@ -178,7 +178,7 @@ Solo practice reduces the final hold to a single controllable lane and lets the 
 
 ## T11 — The Tower of Babel
 
-**Status / realm:** planned; Dollhouse. **Skill:** construction and load planning. **Goal:** build a stable access tower to reach an elevated seal press.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Dollhouse. **Skill:** construction and load planning. **Goal:** build a stable access tower to reach an elevated seal press.
 
 The arena supplies a finite set of clearly marked structural blocks: bases, braces, platforms, and ladders. Pieces snap to approved sockets when placement is valid. A preview shows support and remaining load capacity before commitment. The tower is a construction puzzle with bounded physics, not a pile of uncontrolled rigid bodies that may explode under network correction.
 
@@ -194,7 +194,7 @@ Team mode distributes carrying and assembly. Solo uses lighter pieces and an aut
 
 ## T12 — Mirrors of Deceit
 
-**Status / realm:** planned; Twisted Carnival. **Skill:** comparison and controlled observation. **Goal:** identify three true passages through a mirror gallery.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Twisted Carnival. **Skill:** comparison and controlled observation. **Goal:** identify three true passages through a mirror gallery.
 
 The gallery contains repeated alcoves whose reflections disagree in specific, learnable ways. A true passage reflects an engraved symbol with the correct orientation and preserves a small survivor-authored scratch. False surfaces omit one of these facts. The clues are available in texture and geometry, so advanced real-time reflections are presentation rather than a gameplay requirement.
 
@@ -210,7 +210,7 @@ Team mode gives each branch a complementary clue. Solo practice places both clue
 
 ## T13 — The Abyss Walk
 
-**Status / realm:** planned; Void of Despair. **Skill:** pacing and environmental timing. **Goal:** cross a suspended causeway and secure three stabilizers.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Void of Despair. **Skill:** pacing and environmental timing. **Goal:** cross a suspended causeway and secure three stabilizers.
 
 The causeway alternates broad rest platforms with narrower beams. Wind indicators, hanging ribbons, and a visible gust meter show the next force direction. The controller offers a deliberate brace action that slows movement and reduces wind influence. Balance is handled through predictable movement modifiers, not random camera jolts or hidden directional input reversals.
 
@@ -226,7 +226,7 @@ Falling leads to a lower shelf with a return ladder and a small time cost. Repea
 
 ## T14 — Warden’s Chains
 
-**Status / realm:** planned; Labyrinth of Shadows and Dollhouse. **Skill:** coordination around a shared constraint. **Goal:** move a chained anchor carriage through three locks.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Labyrinth of Shadows and Dollhouse. **Skill:** coordination around a shared constraint. **Goal:** move a chained anchor carriage through three locks.
 
 Survivors are linked to an anchor carriage by individual chains. The carriage moves only when the group activates controls in a compatible order. Chain reach is visible on the floor and through tension indicators. Players can temporarily pin their chain to a socket to free another person to reach a control. The trial therefore becomes a spatial allocation puzzle rather than a forced synchronized march.
 
@@ -242,7 +242,7 @@ Failure engages the carriage brake and resets only the current lock. An emergenc
 
 ## T15 — The Marionette’s Dance
 
-**Status / realm:** planned; Twisted Carnival. **Skill:** rhythm, recognition and restraint. **Goal:** perform three short action phrases on a puppet stage.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Twisted Carnival. **Skill:** rhythm, recognition and restraint. **Goal:** perform three short action phrases on a puppet stage.
 
 The stage has four clearly named actions represented by silhouettes and symbols. Each phrase is demonstrated, then performed on a broad timing band. Real instructions appear inside the Registrar's rectangular frame; false instructions have a visibly broken frame and never replace the real cue. The game teaches this distinction through a harmless practice phrase before scoring begins.
 
@@ -294,7 +294,7 @@ Solo practice provides automatic shutters and a slower minion. Team mode lets a 
 
 ## T18 — The Spiral Stairs
 
-**Status / realm:** planned; Void of Despair. **Skill:** traversal under changing orientation. **Goal:** ascend three stair segments and lock the upper observatory.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Void of Despair. **Skill:** traversal under changing orientation. **Goal:** ascend three stair segments and lock the upper observatory.
 
 The staircase winds around a central column with broad landing platforms. Individual steps can retract only during announced cycles, and a visible rail shows the next safe timing. Each landing is a checkpoint. The standard route is climbable without precision bunny-hopping; optional shortcuts reward confident timing.
 
@@ -310,7 +310,7 @@ A fall lands on the previous landing or a recovery spiral and consumes time. Rep
 
 ## T19 — Strings of Time
 
-**Status / realm:** planned; Void of Despair. **Skill:** route planning and temporary obstacle removal. **Goal:** carry a time vessel through a field of delay threads before its charge expires.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Void of Despair. **Skill:** route planning and temporary obstacle removal. **Goal:** carry a time vessel through a field of delay threads before its charge expires.
 
 The source describes threads that both increase a countdown and slow players. This design resolves that ambiguity: touching a thread adds **time debt**, reducing the remaining escape allowance, while briefly slowing the carrier. The HUD states the cost before entry. Beneficial time threads, if introduced in a variant, use a separate shape and are never visually interchangeable.
 
@@ -326,7 +326,7 @@ Solo practice gives the carrier a cutter; team mode separates carrying and clear
 
 ## T20 — The Gauntlet
 
-**Status / realm:** planned; Labyrinth of Shadows. **Skill:** applying several learned rules in sequence. **Goal:** pass three connected hazard rooms and open the service exit.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Labyrinth of Shadows. **Skill:** applying several learned rules in sequence. **Goal:** pass three connected hazard rooms and open the service exit.
 
 The first room uses timed beam grids, the second uses pressure tiles, and the third uses sweeping mechanical arms. Each room teaches its hazard in a safe vestibule and has a checkpoint door afterward. The sequence combines previously learned verbs; it should not introduce an unexplained new lethal rule in the final room.
 
@@ -342,7 +342,7 @@ Failure returns the player to the current room's vestibule with a health or time
 
 ## T21 — The Infernal Carousel
 
-**Status / realm:** planned; Twisted Carnival. **Skill:** relative motion and timed interaction. **Goal:** disable three radial brakes and stop the carousel at the exit.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Twisted Carnival. **Skill:** relative motion and timed interaction. **Goal:** disable three radial brakes and stop the carousel at the exit.
 
 The carousel is a rotating ring around a fixed central refuge. Survivors ride the ring, move between radial lanes, and interact with brake consoles as they pass stable access windows. Obstacles are attached either to the rotating ring or to the stationary ceiling, with distinct support geometry so their motion is understandable.
 
@@ -358,7 +358,7 @@ Falling into a hatch lands on a maintenance belt that returns to the center afte
 
 ## T22 — Masks of Fear
 
-**Status / realm:** planned; Dollhouse. **Skill:** matching protection to a threat and managing tradeoffs. **Goal:** retrieve three seals from phantom territories using the correct masks.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Dollhouse. **Skill:** matching protection to a threat and managing tradeoffs. **Goal:** retrieve three seals from phantom territories using the correct masks.
 
 Three mask families are identified by shape, engraving, and name: the Still Face quiets movement, the Hollow Face obscures recognition, and the Lantern Face reveals concealed paths. Each counters a specific phantom behavior while imposing a stated limitation. The first chamber demonstrates the matching rule without damage.
 
@@ -374,7 +374,7 @@ A failed approach costs health and returns the carried seal to its pedestal. Col
 
 ## T23 — The Bone Bridge
 
-**Status / realm:** planned; Void of Despair. **Skill:** construction under rising pressure. **Goal:** build a supported bridge across a heated basin and secure its far anchor.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Void of Despair. **Skill:** construction under rising pressure. **Goal:** build a supported bridge across a heated basin and secure its far anchor.
 
 The “bones” are large architectural remnants with clearly marked load classes. Players place beams into fixed sockets, add braces, and choose between a short fragile span or a longer stable route. Placement previews show support requirements and capacity. A rising heat line supplies time pressure; lava is a stylized environmental hazard rather than an unexplained instant kill everywhere below the bridge.
 
@@ -408,7 +408,7 @@ Solo practice uses a shorter display set or a longer reference window. Team mode
 
 ## T25 — Whispers of the Void
 
-**Status / realm:** planned; Void of Despair. **Skill:** evaluating conflicting information. **Goal:** choose a route through three whisper gates using reliable evidence.
+**Status / realm:** solo Workshop adaptation available. Planned production realm — Void of Despair. **Skill:** evaluating conflicting information. **Goal:** choose a route through three whisper gates using reliable evidence.
 
 At each gate, several voices offer incompatible instructions. One voice follows a rule the player can verify from a physical marker: for example, only the speaker whose bell matches the gate's engraved pattern reports the current path. Captions identify the speaker and display the same distinguishing information. The puzzle is logical testimony, not a hearing test.
 

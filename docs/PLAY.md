@@ -1,5 +1,13 @@
 # Play THE EYES — The Trial Workshop
 
+**Current source in Godot 4.7.2** · Press F5 and choose Trial Workshop.
+Page one contains the nine match drills described below. Use Next for the
+16 [inspection hall drills](qa/inspection/README.md) on pages two and three.
+E interacts, Tab opens the local map and H folds the guide. The local schema-1
+notebook also accepts older records and tracks 25 trials across four roles.
+
+## Published Windows version
+
 Version **0.5.0** is a local 3D Godot prototype with **Solo Survivor, a human-plus-four-AI
 Squad, human Eye, and the Trial Workshop**. Practise any one of the nine existing
 trials with its real controls and no Eye or deadline, then take those skills into

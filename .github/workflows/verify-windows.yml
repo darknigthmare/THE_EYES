@@ -111,8 +111,8 @@ jobs:
               print(f"Passed {len(passed)} Windows headless startups from source and both suites. "
                     "Six simulation profiles are included. These timings exclude graphics.", file=file)
 
-      - name: Attempt native Windows captures with ANGLE when a display is available
-        continue-on-error: true
+      - name: Verify native Windows rendering with ANGLE
+        id: graphics
         timeout-minutes: 5
         run: |
           import os, subprocess
@@ -135,10 +135,47 @@ jobs:
               image = output / f"{view}.png"
               if f"QA_CAPTURE {image.as_posix()} " not in text or not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
                   raise RuntimeError(f"Missing native capture for {view}")
+          adapter = next(line for line in text.splitlines() if "Using Device" in line)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as file:
+              print("adapter=" + adapter.split("Using Device")[-1].strip(": "), file=file)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
-              print("Nine staged Windows views rendered. Consult capture.log for the actual adapter.", file=file)
+              print(f"Nine Windows views rendered. {adapter}", file=file)
 
-      - name: Keep verification traces and any native captures
+      - name: Profile both cameras on ${{ steps.graphics.outputs.adapter }}
+        timeout-minutes: 10
+        id: profile
+        run: |
+          import json, os, statistics, subprocess
+          from pathlib import Path
+          temp = Path(os.environ["RUNNER_TEMP"])
+          exe = temp / "godot" / (os.environ["GODOT"] + "_console.exe")
+          output = temp / "eyes-windows" / "angle"
+          log = output / "profile.log"
+          with log.open("wb") as stream:
+              subprocess.run([exe, "--path", "game", "--rendering-method", "gl_compatibility",
+                              "--rendering-driver", "opengl3_angle", "--resolution", "640x400",
+                              "--audio-driver", "Dummy", "--fixed-fps", "60", "--disable-vsync",
+                              "--max-fps", "0", "--script", "res://tests/profile_chamber.gd",
+                              "--", "20"], stdout=stream, stderr=subprocess.STDOUT, timeout=540, check=True)
+          text = log.read_text(encoding="utf-8", errors="replace")
+          profiles = [json.loads(line[8:]) for line in text.splitlines() if line.startswith("PROFILE ")]
+          expected = {(mode, run) for mode in ("eye", "practice") for run in (1, 2, 3)}
+          if ("ERROR:" in text or len(profiles) != 6 or {(p["mode"], p["run"]) for p in profiles} != expected
+                  or any(p["frames"] != 20 or p["display"] == "headless" or p["draw_calls"] <= 0 for p in profiles)):
+              raise RuntimeError("Missing or invalid native profiles")
+          (output / "profile.json").write_text(json.dumps(profiles, indent=2), encoding="utf-8")
+          summaries = []
+          for mode in ("eye", "practice"):
+              rows = [p for p in profiles if p["mode"] == mode]
+              avg = statistics.median(p["avg_ms"] for p in rows)
+              draws = statistics.median(p["draw_calls"] for p in rows)
+              summaries.append(f"{mode} {avg:.2f} ms, {draws} draws")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as file:
+              print("timings=" + " / ".join(summaries), file=file)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
+              print("640 × 400 median of three short runs. " + " / ".join(summaries), file=file)
+
+      - name: Keep verification traces and captures ${{ steps.profile.outputs.timings }}
         if: always()
         uses: actions/upload-artifact@v7
         with:

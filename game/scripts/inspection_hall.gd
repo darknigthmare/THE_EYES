@@ -15,6 +15,7 @@ var previous_stage := 0
 var previous_errors := 0
 var previous_feedback := ""
 var last_kinds: Array[String] = []
+var sled: Node3D
 var banks: Array[MeshInstance3D] = []
 
 
@@ -22,7 +23,8 @@ func configure(controller) -> void:
 	game = controller
 	arena = game.arena
 	rules = game.director.annex
-	position = Vector3(96,0,0)
+	position = EyesSoundscape.HALL_CENTER
+	rules.cue.connect(_cue)
 	_shell()
 	_refresh()
 
@@ -46,6 +48,14 @@ func _shell() -> void:
 	arena.inscription("NORTH  /  04",Vector3(0,4.7,-15.35),Color("bdab88"),32,self).billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	for i in range(4 if rules.trial_id in ["labyrinth","glass"] else 3):
 		banks.append(arena.sphere(Vector3(i*0.68-0.8,3.7,-15.21),0.17,m.iron,self))
+	if rules.trial_id == "threads":
+		sled = Node3D.new()
+		add_child(sled)
+		arena.box(Vector3(0,0.17,0),Vector3(1.05,0.12,1.52),m.iron,false,sled)
+		arena.box(Vector3(0,0.4,0),Vector3(0.82,0.37,1.28),m.dark,false,sled)
+		for side in [-1,1]:
+			arena.box(Vector3(0.41*side,0.09,0),Vector3(0.11,0.18,1.68),m.brass,false,sled)
+			arena.box(Vector3(0,0.41,0.38*side),Vector3(0.85,0.41,0.09),m.brass,false,sled)
 	if rules.trial_id == "labyrinth":
 		for x in [-3,3]:
 			for z in [-7,0,7]:
@@ -139,7 +149,20 @@ func _death_mask(parent: Node3D) -> void:
 		arena.cylinder(Vector3(i*0.036,1.124,0.168),0.008,0.095-absf(i)*0.012,m.iron,parent).rotation.z = i*0.12
 
 
+func _cue(kind: String, origin: Vector3) -> void:
+	var source := to_global(origin+Vector3.UP)
+	match kind:
+		"wave": game.soundscape.play_at("warning",source,0.78,-12)
+		"beat": game.soundscape.play("tension",1.24,-12)
+		"bell": game.soundscape.play_at("echo",source,0.72,-9)
+		"gust": game.soundscape.play_at("duct",source,1.38,-9)
+		"shift": game.soundscape.play_at("retract",source,0.69,-13)
+		"cut": game.soundscape.play_at("cut",source,0.91,-8)
+
+
 func _refresh() -> void:
+	if sled != null:
+		sled.position = rules.sled_position()
 	points = rules.stations()
 	var kinds: Array[String] = []
 	for point in points:
@@ -156,7 +179,8 @@ func _refresh() -> void:
 		var f := fixtures[i]
 		var point := points[i]
 		f.root.position = point.position
-		f.title.text = point.label
+		if f.title.text != point.label:
+			f.title.text = point.label
 		f.title.modulate = Color("fc9078") if point.danger else (Color("aed8cc") if point.lit else Color("e6cc98"))
 		f.marker.material_override = arena.mats.red if point.danger else (arena.mats.cyan if point.lit else arena.mats.amber)
 	for i in range(banks.size()):
