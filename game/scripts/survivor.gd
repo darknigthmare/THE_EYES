@@ -13,6 +13,11 @@ const ABILITIES := {
 }
 const COOLDOWNS := {"Veil":25.0,"Tinker":25.0,"Runner":22.0,"Keeper":35.0}
 const DURATIONS := {"Veil":5.0,"Tinker":8.0,"Runner":5.0,"Keeper":1.0}
+const SPRINT_COST := 18.0
+const STAMINA_GAIN := 15.0
+const STAMINA_DELAY := 1.0
+const SPRINT_RESUME := 20.0
+const JUMP_COST := 8.0
 const STANDING_HEIGHT := 1.7
 const EYE_HEIGHT := 1.6
 const ARCHETYPES: Dictionary = {
@@ -32,6 +37,8 @@ var thread_left := 0.0
 var siphon_left := 0.0
 var health: float = 100.0
 var stamina: float = 100.0
+var winded := false
+var rest_left := 0.0
 var gaze: float = 0.0
 var noise: float = 0.0
 var crouching: bool = false
@@ -175,7 +182,7 @@ func reset_body(at: Vector3, role: String, bot: bool, alternate := false) -> voi
 	thread_left = 0.0
 	siphon_left = 0.0
 	health = 100.0
-	stamina = params.stamina
+	restore_stamina()
 	gaze = 0.0
 	carrying = -1
 	eliminated = false
@@ -295,6 +302,35 @@ func _camera_motion(delta: float, horizontal: float) -> void:
 	camera.rotation.z = lerpf(camera.rotation.z,-lean*0.026,1.0-exp(-delta*7.0))
 	camera.rotation.x = -kick*0.022
 
+func restore_stamina() -> void:
+	stamina = params.stamina
+	winded = false
+	rest_left = 0.0
+
+
+func _spend(amount: float) -> void:
+	stamina -= amount
+	if stamina <= 0.00001:
+		stamina = 0.0
+		winded = true
+
+
+# A held sprint is a request. Only actual sprinting restarts the delay.
+# Integrate the part of this step after the one-second rest boundary.
+func take_stride(wants_sprint: bool, delta: float) -> bool:
+	if wants_sprint and not winded and stamina>0.0:
+		_spend(delta*SPRINT_COST)
+		rest_left = STAMINA_DELAY
+		return true
+	var recovering := maxf(0.0,delta-rest_left)
+	rest_left = maxf(0.0,rest_left-delta)
+	stamina = minf(params.stamina,stamina+recovering*STAMINA_GAIN)
+	if winded and stamina+0.00001>=SPRINT_RESUME:
+		stamina = maxf(stamina,SPRINT_RESUME)
+		winded = false
+	return false
+
+
 func _physics_process(delta: float) -> void:
 	var requested_jump := bot_jump
 	bot_jump = false
@@ -355,7 +391,7 @@ func _physics_process(delta: float) -> void:
 		if movement.length_squared()>0.999:
 			movement = movement.normalized()
 		sprinting = held("sprint")
-	sprinting = sprinting and stamina > 0.5 and not crouching and movement.length() > 0.1
+	sprinting = take_stride(sprinting and not crouching and movement.length() > 0.1,delta)
 	var speed: float = params.speed
 	if crouching:
 		speed = 2.25
@@ -371,19 +407,15 @@ func _physics_process(delta: float) -> void:
 		speed *= 0.72
 	if gaze >= 70:
 		speed *= 0.85
-	if sprinting:
-		stamina = maxf(0.0,stamina-delta*19.0)
-	else:
-		stamina = minf(params.stamina,stamina+delta*13.0)
 	velocity.x = move_toward(velocity.x,movement.x*speed,delta*25.0)
 	velocity.z = move_toward(velocity.z,movement.z*speed,delta*25.0)
 	if not is_on_floor():
 		velocity.y -= 21.0*delta
-	elif not controls_locked and (requested_jump if is_bot else Input.is_action_just_pressed("jump") or (bindings!=null and bindings.jump_left>0.0)) and stamina >= 8.0:
+	elif not controls_locked and (requested_jump if is_bot else Input.is_action_just_pressed("jump") or (bindings!=null and bindings.jump_left>0.0)) and stamina >= JUMP_COST:
 		if bindings!=null:
 			bindings.jump_left = 0.0
 		velocity.y = 6.2
-		stamina -= 8.0
+		_spend(JUMP_COST)
 	move_and_slide()
 	# Crouching changes both the physical profile and the target used by gaze rays.
 	var h: float = 1.0 if crouching else STANDING_HEIGHT

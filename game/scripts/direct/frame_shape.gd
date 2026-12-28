@@ -153,7 +153,7 @@ static func _survivor(team, own, count: int) -> bool:
 	for id in ["hp","stamina","gaze","ability","power","protected","marked","bleed","rescue","seconds","signal","siphon","thread"]:
 		if not _num(own.get(id)):
 			return false
-	if not own.get("seen") is bool or not own.get("cargo") is int or own.cargo not in [-1,0,1,2] or not own.get("lease") is int:
+	if not own.get("winded") is bool or not own.get("seen") is bool or not own.get("cargo") is int or own.cargo not in [-1,0,1,2] or not own.get("lease") is int:
 		return false
 	if not own.get("alarm") is Dictionary or not own.get("hunter") is Dictionary or own.get("work") not in ["","exit","rescue","relay","dress","light_align","strings_cut"]:
 		return false

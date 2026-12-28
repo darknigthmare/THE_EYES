@@ -9,6 +9,7 @@ signal event_raised(kind: String, payload: Dictionary)
 const Lobby = preload("res://scripts/observance_rules.gd")
 const TrialSetRules = preload("res://scripts/trial_set.gd")
 const PracticeRules = preload("res://scripts/practice_state.gd")
+const EXIT_HOLD := 1.5
 const PREPARATION_SECONDS: float = 8.0
 const MAX_ENERGY: float = 100.0
 const COMMAND_RECOVERY := 0.65

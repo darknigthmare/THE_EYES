@@ -194,6 +194,9 @@ func _observances() -> void:
 
 
 func _people() -> void:
+	_table("Effort","Effort","SprintPerSecond:f RecoveryPerSecond:f RestSeconds:f ResumeAt:f JumpCost:f ExitSeconds:f RescueSeconds:f DressSeconds:f")
+	_add("Effort",["survivor",EyesSurvivor.SPRINT_COST,EyesSurvivor.STAMINA_GAIN,EyesSurvivor.STAMINA_DELAY,
+		EyesSurvivor.SPRINT_RESUME,EyesSurvivor.JUMP_COST,TrialDirector.EXIT_HOLD,EyesSquadState.REVIVE_SECONDS,Kit.DRESS_SECONDS])
 	_table("WitnessRoster","Witness","MenuIndex:i DisplayName:s RoleId:n Trade:s WalkCmPerSecond:f SprintCmPerSecond:f Stamina:f FootstepScale:f Ability:s DurationSeconds:f CooldownSeconds:f")
 	_table("WitnessLines","WitnessLine","Arrival:s FirstLine:s SecondLine:s ThirdLine:s Offer:s Reveal:s Success:s Loss:s")
 	for source in catalogue.survivors:

@@ -65,6 +65,14 @@ The Eye camera is fixed to a socket with constrained aim. A transfer uses a brie
 
 The survivor HUD presents remaining match time, three seal states, health, stamina, current carried object, exposure, and a contextual action. It should not show every future mechanic at once. The most urgent element is the local action or warning; persistent status stays quiet until relevant. A trial timer is explicitly labeled separately from the match timer.
 
+The survivor work dial reads the wheel, lamp alignment, rope cutting,
+ritual occupancy, bandaging, both ends of a rescue, two steady holds in
+the hall and the door. Wheel notches mark retained thirds. The dial
+disappears on cancellation. In reduced motion the pointer is omitted and
+the reading advances in five-point steps. A winded survivor sees a notch
+and remaining threshold on the stamina strip. Ordinary advice cards yield
+to active work. A user-pinned card stays open.
+
 The Eye HUD presents current socket, energy, command costs, cooldowns, valid target state, and known observations. A target icon distinguishes visible, blocked, out of range, and cooling down. The same input must not trigger a different expensive command because a hidden selection changed one frame earlier. Commands should be previewable and cancelable before a committed windup where appropriate.
 
 Production menus should separate Play, How to Play, Trial Archive, Settings, and Credits. The v0.3 menu provides **Play Solo as a Survivor**, **Lead a Local Squad · You + 4 AI**, **Take the Eye's Seat**, **Field Manual**, and **Settings**, with archetype, difficulty, and seed selection. The v0.2 prototype adds First, Second, and Seeded Mix contract selection. The trial catalogue remains documentation, not an in-game archive or standalone practice selector. Production online modes appear only once the session flow exists.

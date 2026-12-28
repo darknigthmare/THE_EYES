@@ -251,13 +251,17 @@ func step(delta: float) -> void:
 			continue
 		if actor.get_instance_id()==state.ember_owner:
 			carrier = actor
-		if absf(at.y)<=.5 and (at-Props.RITUAL_CENTER).slide(Vector3.UP).length_squared()<=RITUAL_RADIUS*RITUAL_RADIUS:
+		if inside_ritual(at):
 			occupied = true
 	if carrier==null and state.ember_owner!=0:
 		state.release_actor(state.ember_owner)
 	state.charge_ritual(delta,occupied)
 	if apparatus.candles!=null:
 		apparatus.candles.procession(game,carrier,delta)
+
+
+static func inside_ritual(at: Vector3) -> bool:
+	return absf(at.y)<=.5 and (at-Props.RITUAL_CENTER).slide(Vector3.UP).length_squared()<=RITUAL_RADIUS*RITUAL_RADIUS
 
 
 func shelf(id: int) -> Vector3:

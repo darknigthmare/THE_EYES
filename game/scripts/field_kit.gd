@@ -4,6 +4,7 @@ extends Node3D
 
 const Throw = preload("res://scripts/signal_throw.gd")
 const SUPPLY_RANGE := 2.85
+const DRESS_SECONDS := 3.0
 const LIGHT_TIME := 35.0
 const LIGHT_CONE := 33.
 const SOLO_CONE := 46.
@@ -223,7 +224,7 @@ func _start_dressing() -> bool:
 		return false
 	start = actor.global_position
 	start_health = actor.health
-	dressing = 3.0
+	dressing = DRESS_SECONDS
 	_sound("gauze",0.86,-13)
 	return true
 

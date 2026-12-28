@@ -518,12 +518,14 @@ func work(now: float, delta: float) -> float:
 					_cancel(slot)
 				elif elapsed>0.0 and (not game.squad_world._hold_rescue(actor,subject,elapsed) or not subject.downed):
 					_cancel(slot)
+				else:
+					entry.work = member.revive_progress
 			"exit":
 				if game.director.phase!="escape" or not _near(actor,EyesArena.EXIT_POSITION,3.2):
 					_cancel(slot)
 				else:
 					entry.work += elapsed
-					if entry.work+0.00001>=1.5:
+					if entry.work+0.00001>=TrialDirector.EXIT_HOLD:
 						game.director.register_escape()
 						leases.clear()
 						return 0.0

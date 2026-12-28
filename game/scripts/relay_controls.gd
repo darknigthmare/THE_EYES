@@ -59,7 +59,7 @@ static func prompt(d: TrialDirector, i: int) -> String:
 
 
 static func wheel(d: TrialDirector) -> String:
-	var info := "[ HOLD E ]  Turn wheel   /   %d%%"%int(d.relay_progress*100)
+	var info := "[ HOLD E ]  Turn wheel"
 	for i in 2:
 		var left := d.lever_time(i)
 		if left>0.:

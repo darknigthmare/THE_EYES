@@ -292,12 +292,14 @@ func _trials() -> void:
 func _care() -> void:
 	cases += 1
 	const RIVAL := 114
+	const PATIENT := 115
 	seq[RIVAL] = 0
 	seq[BODY] = 0
 	beats = 0
 	room = Room.new(5)
 	_join(BODY,"survivor")
 	_join(RIVAL,"survivor")
+	_join(PATIENT,"survivor")
 	_join(EYE,"eye")
 	_check(room.begin(),"reserve two remote responders")
 	game.start_observance(Room.rules(5,18465),"Keeper",false)
@@ -326,10 +328,18 @@ func _care() -> void:
 	_check(_send(RIVAL,"use")!=Referee.SUCCESS and referee.leases.size()==1,"simultaneous second responder receives no grant")
 	_pulse(0.16)
 	_check(is_equal_approx(member.revive_progress,0.16) and body.aiding,"only one source of work")
+	var aid := Views.new()
+	aid.configure(referee)
+	var reserve: Dictionary = aid.for_peer(BODY).own
+	_check(is_equal_approx(reserve.seconds,.16) and reserve.seconds==aid.for_peer(PATIENT).own.rescue,"both ends read accepted aid")
+	body.take_stride(true,10.)
+	_check(aid.for_peer(BODY).own.winded and not aid.for_peer(RIVAL).own.winded,"exhaustion follows the correct body")
+	body.restore_stamina()
 	var lost: int = referee.leases[1].id
 	game._hurt(body,1,"Interrupted")
 	_pulse(0.05,false)
 	_check(not body.aiding and member.revive_progress==0.0 and referee.leases.is_empty(),"a real wound ends the first reservation")
+	_check(aid.for_peer(BODY).own.seconds==0. and aid.for_peer(PATIENT).own.rescue==0.,"both readings cancelled")
 	_check(_send(RIVAL,"use")==Referee.SUCCESS and member.reviver==rival.get_instance_id(),"new assistance can start after interruption")
 	_check(not referee.heartbeat(BODY,room.seats[1].epoch,2,lost,game.elapsed),"the previous helper cannot refresh a replacement")
 	_advance(0.22)

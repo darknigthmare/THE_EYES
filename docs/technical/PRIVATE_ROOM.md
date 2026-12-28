@@ -52,6 +52,12 @@ or cross-build support. The UE5 implementation remains a Blueprint handoff.
 | `session.gd`, `room_sheet.gd` | Title entry, launch, local overlays, rejoin and unranked results |
 | `replica.gd`, `stage_view.gd` | Local mouse and pad aim, accepted transforms, HUD, gestures, hazards, effects and directional audio |
 
+The private frame carries an owner-only exhaustion bit alongside stamina.
+A guest may keep requesting sprint during recovery. The host enforces the
+rest delay and the 20-point threshold. During rescue, the helper sees only
+time that the squad authority has accepted. The subject sees the same
+time in the rescue field. A stopped lease clears the helper's readout.
+
 The first launch waits for each guest to build its scene and acknowledge the
 first usable view. Preparation begins together. A 45-second loading limit
 returns an unresponsive seat to AI. A rejoin during play leaves the other

@@ -34,6 +34,13 @@ The production controller supports walking, sprinting, crouching, jumping, inter
 
 Stamina starts at 100. Sprinting consumes 18 per second and recovers 15 per second after one second without sprinting. Exhaustion prevents sprinting until stamina reaches 20, avoiding rapid stuttering at zero. Jumping has a modest fixed stamina cost, but core safe routes must remain walkable so that exhaustion is not a hidden death sentence. Carrying heavy objects reduces speed; dropping is immediate and never requires opening inventory.
 
+**Godot implementation.** The current witness roster starts the Runner at
+135 and all other trades at 100. The sprint, rest and exhaustion rules above
+apply to the whole roster, including AI and hosted seats. A jump costs 8.
+A held sprint key never extends the delay while the survivor is winded.
+Walking or crouching counts as rest. A full restoration clears both the
+delay and the sprint lock. The role table retains its own speeds.
+
 Crouching lowers the collision capsule and sound radius. The camera follows with a short eased movement that can be reduced in accessibility settings. The capsule only returns to standing height when clearance exists. Movement collision, Eye visibility, interaction range, and camera obstruction use intentionally separate tests. Decorative grass must not become a reliable wall against gaze unless the material visibly communicates that role.
 
 ## Visibility, noise and exposure

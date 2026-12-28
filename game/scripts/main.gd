@@ -92,6 +92,7 @@ var echo_showing: bool = false
 var echo_play_time: float = 0.0
 var echo_last_step: int = -1
 var escape_hold: float = 0.0
+var operating_wheel := false
 var navigation: AStarGrid2D
 const Reprieve = preload("res://scripts/reprieve.gd")
 var recovery_room: Reprieve
@@ -372,6 +373,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	punishment_used = session_rules.get("recovery","") == "final"
 	echo_open = false
 	escape_hold = 0.0
+	operating_wheel = false
 	eye_switch_left = 5.0
 	ai_decision_left = 2.5
 	noise_memory = 0.0
@@ -1550,6 +1552,7 @@ func _update_player_objectives(delta: float, integrate_relay: bool = true) -> fl
 
 
 func _player_work(delta: float) -> float:
+	operating_wheel = false
 	active_hint = ""
 	if not player.held("interact"):
 		player.release_wheel = false
@@ -1565,7 +1568,6 @@ func _player_work(delta: float) -> float:
 		active_hint = "[ HOLD E ]  Rescue %s  /  %.1f of 6s" % [subject.display_name,float(row.revive_progress)]
 		escape_hold = 0.0
 		return 0.0
-	var holding_relay = false
 	if not echo_open:
 		if director.trial_for_slot("silent") == "silent" and trial_world._within(player,EyesArena.STATIONS.silent,3.0):
 			active_hint = "[ E ]  Deliver whisper mote" if player.carrying >= 0 else "SILENT COUNTDOWN  /  %d of 3 whispers delivered" % director.motes_delivered
@@ -1581,13 +1583,13 @@ func _player_work(delta: float) -> float:
 				active_hint = "Wheel released. Let go of E before trying again."
 			elif trial_world._within(player,EyesArena.STATIONS.relay,3.0):
 				active_hint = Relay.wheel(director)
-				holding_relay = player.held("interact") and player.wheel_break<=0.
+				operating_wheel = player.held("interact") and player.wheel_break<=0.
 		if player.global_position.distance_to(EyesArena.EXIT_POSITION) < 3.2:
 			if director.phase == "escape":
-				active_hint = "[ HOLD E ]  Leave the observance  /  %d%%" % int(escape_hold/1.5*100)
+				active_hint = "[ HOLD E ]  Leave the observance"
 				if player.held("interact"):
 					escape_hold += delta
-					if escape_hold >= 1.5:
+					if escape_hold >= TrialDirector.EXIT_HOLD:
 						ledger.crossed = true
 						director.register_escape()
 				else:
@@ -1601,7 +1603,7 @@ func _player_work(delta: float) -> float:
 			for i in 3:
 				if whispers.reachable(self,player,i):
 					active_hint = "[ E ]  Pick up whisper %02d"%(i+1)
-					holding_relay = false
+					operating_wheel = false
 					break
 	var extended_hint = trial_world.hint(player)
 	if not extended_hint.is_empty() and not echo_open:
@@ -1609,7 +1611,7 @@ func _player_work(delta: float) -> float:
 	var rate: float = 1.4 if player.archetype == "Tinker" else 1.0
 	if player.archetype == "Tinker" and player.ability_left > 0:
 		rate *= 1.6
-	return rate if holding_relay else 0.0
+	return rate if operating_wheel else 0.0
 
 func _replay_echo() -> void:
 	if direct.replica!=null and director.phase!="ended":
@@ -1849,7 +1851,7 @@ func _update_bots(delta: float, integrate_relay: bool = true) -> float:
 				data.think = 0.
 			elif data.task == "relay" and not director.seals.relay and a.wheel_break<=0. and trial_world._within(a,EyesArena.STATIONS.relay,3.):
 				relay_rate += 1.4 if a.archetype == "Tinker" else 1.0
-			elif data.task == "escape" and data.action_time >= 1.5:
+			elif data.task == "escape" and data.action_time >= TrialDirector.EXIT_HOLD:
 				director.register_escape()
 			else:
 				trial_world.bot_arrived(data,delta)
@@ -2542,6 +2544,8 @@ func _update_hud() -> void:
 		"time":display_time, "phase":phase_text, "eye_commands":eye_commands, "trap_alert":direct.replica.trap_alert() if direct.replica!=null else _trap_alert(hud_actor),
 		"health_text":"ENERGY  %d / 100" % int(director.energy) if eye_mode else "%s  /  VITALITY  %d" % [hud_actor.archetype.to_upper(),int(hud_actor.health)],
 		"health":director.energy if eye_mode else hud_actor.health,
+		"winded":not eye_mode and not hud_actor.downed and hud_actor.winded,
+		"reserve":hud_actor.stamina,"capacity":hud_actor.params.stamina,
 		"stamina":100 if eye_mode else hud_actor.stamina/hud_actor.params.stamina*100,
 		"gaze":director.terror if eye_mode else hud_actor.gaze, "gaze_text":gaze_text,
 		"ability":ability, "objective":objective, "score":score_view, "hint":hint, "socket":director.eye_socket, "compass":direction,
@@ -2549,6 +2553,10 @@ func _update_hud() -> void:
 		"seals":director.seals, "progress":{"silent":director.progress_for_slot("silent"),"echoes":director.progress_for_slot("echoes"),"relay":director.progress_for_slot("relay")},
 		"position":hall.to_local(socket_points[director.eye_socket] if eye_mode else hud_actor.global_position) if hall != null else hud_actor.global_position,"bots":bot_positions,
 	})
+	ui.work_dial.step(self)
+	# Keep the left lever visible while turning. A live cargo meter still
+	# takes priority over the auxiliary sign.
+	ui.objective_detail_panel.visible = ui.whisper_meter.visible or not ui.work_dial.visible or ui.work_dial.title!="WHEEL"
 	ui.cards.step(self)
 	var mark_left := float(marked_until.get(hud_actor.get_instance_id(),0.0)) - elapsed
 	ui.flash_label.text = "DOWNED" if player.downed else ("MARKED  /  %d s" % ceili(mark_left) if mark_left > 0 and not eye_mode else "")

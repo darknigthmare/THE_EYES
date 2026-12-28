@@ -216,6 +216,11 @@ func _seat(peer: int) -> void:
 		_check(view.chimes_phrase==2 or view.chimes_sequences[view.chimes_phrase]==Array(info.chimes.slice(15)),key+" revealed keys")
 		if peer==EYE:
 			continue
+		var dial = game.ui.work_dial
+		dial.step(game)
+		if key.begins_with("lamp") or key.begins_with("cut"):
+			var action := "CUT" if key.begins_with("cut") else "ALIGN"
+			_check(dial.visible and dial.title==action and dial.percent in [50,52],"accepted work on replica "+key)
 		match key:
 			"cold":
 				var meter: Dictionary = game.trial_world.third.meter(game.player)

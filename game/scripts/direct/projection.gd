@@ -75,7 +75,7 @@ func _self(slot: int, now: float) -> Dictionary:
 		"utility":Kit.TOOLS.keys().find(tools.utility),"ready":tools.thrower.ready_left,"flying":tools.thrower.flying,
 		"mask":actor.mask_left,"recharge":tools.recharge}
 	var state := {"meter":game.whispers.clock.view(actor.carrying) if game.director.trial_for_slot("silent")=="silent" else [],"gear":gear,"seen":game.director.is_live() and actor.respawn_shield<=0.0 and game.socket_warning_left<=0.0 and game.eye_sees(actor.target_point()),
-		"hp":actor.health,"stamina":actor.stamina,"gaze":actor.gaze,"cargo":actor.carrying,
+		"hp":actor.health,"stamina":actor.stamina,"winded":actor.winded,"gaze":actor.gaze,"cargo":actor.carrying,
 		"ability":actor.ability_cooldown,"power":actor.ability_left,"protected":actor.respawn_shield,
 		"siphon":actor.siphon_left,"thread":actor.thread_left,
 		"marked":maxf(0.0,game.marked_until.get(actor.get_instance_id(),0.0)-now),

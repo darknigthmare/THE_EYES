@@ -255,6 +255,7 @@ func _own(own: Dictionary, first: bool) -> void:
 	var body: EyesSurvivor = game.player
 	body.health = own.hp
 	body.stamina = own.stamina
+	body.winded = own.winded
 	body.gaze = own.gaze
 	body.carrying = own.cargo
 	body.ability_cooldown = own.ability
@@ -609,7 +610,7 @@ func _prompt() -> String:
 	if game.squad_world.nearby_downed(actor)!=null or last.own.work=="rescue":
 		return "[ HOLD E ]    Stay still to rescue your ally."
 	if at.distance_to(EyesArena.EXIT_POSITION)<3.15 and last.phase=="escape":
-		return "[ HOLD E ]    Pass through the door    %.1f / 1.5 s"%last.own.seconds
+		return "[ HOLD E ]  Leave the observance"
 	if alternate and last.devices.has("hint"):
 		return last.devices.hint
 	if bays[0]==0 and actor.carrying>=0 and at.distance_to(EyesArena.STATIONS.silent)<=3 and game.has_sight(actor.target_point(),EyesArena.STATIONS.silent+Vector3.UP*1.65):

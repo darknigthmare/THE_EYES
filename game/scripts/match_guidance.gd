@@ -53,7 +53,7 @@ func answer(accept: bool) -> bool:
 	if game.track!=null:
 		game.track.mark(game.elapsed,"offer" if accept else "refusal")
 	if accept:
-		actor.stamina = actor.params.stamina
+		actor.restore_stamina()
 		trail = TRACE_SECONDS
 		sample = 0.0
 		game.soundscape.play("mark",0.86,-14)

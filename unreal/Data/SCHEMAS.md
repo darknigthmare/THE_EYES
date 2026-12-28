@@ -398,6 +398,21 @@ Create **ST_SquadDefaultsRow** for 1 rows.
 | RelayCombinedRateMaximum | Float |
 | RecoveriesPerMember | Integer |
 
+## [DT_Effort](DT_Effort.csv)
+
+Create **ST_EffortRow** for 1 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| SprintPerSecond | Float |
+| RecoveryPerSecond | Float |
+| RestSeconds | Float |
+| ResumeAt | Float |
+| JumpCost | Float |
+| ExitSeconds | Float |
+| RescueSeconds | Float |
+| DressSeconds | Float |
+
 ## [DT_WitnessRoster](DT_WitnessRoster.csv)
 
 Create **ST_WitnessRow** for 8 rows.

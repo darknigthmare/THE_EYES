@@ -11,6 +11,8 @@ const GUIDE := [
 	"Press Tab to read the floor plan. You can visit the three bays in any order. When the door opens, hold E at the northern threshold for 1.5 seconds. The escape timer replaces the hunt clock."],
 	["FIRST STEPS","Learn the room without a clock",
 	"The Trial Workshop opens all 25 trials individually. H hides or restores the guide. Try different survivors, slow the practice clock in Controls & Access or restart with the same seed. Slower practice runs leave your regular times untouched."],
+	["BREATH & WORK","Save enough breath to leave",
+	"Sprinting costs 18 per second. A jump costs 8. Rest from sprinting for one second to regain 15 per second, even while walking. If you run dry, you need 20 to sprint again. Watch the white notch. During a hold, the small dial shows accepted work. Keep holding until it clears."],
 	["STUDY TOOLS","Measure reach and sight",
 	"Quick Actions offers optional instruments during training. In the Workshop, dashed circles show interaction range. Blue rings mark places where a cell can recharge. During Eye lessons the aim trace ends at a visible target or solid cover. These guides do not change the rules."],
 	["OBSERVANCES","Three families of apparatus",

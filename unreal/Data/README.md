@@ -1,6 +1,6 @@
 # UE5 data table handoff
 
-The current handoff contains **38 UTF-8 CSV files and 552 rows**. The first
+The current handoff contains **39 UTF-8 CSV files and 553 rows**. The first
 column is the row name. Use [the exact generated schemas](SCHEMAS.md) and
 [the current editor instructions](../../docs/technical/UE5_CURRENT_HANDOFF.md).
 This directory contains import sources. The target UE5 project still needs

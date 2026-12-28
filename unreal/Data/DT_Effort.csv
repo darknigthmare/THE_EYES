@@ -1,0 +1,2 @@
+Name,SprintPerSecond,RecoveryPerSecond,RestSeconds,ResumeAt,JumpCost,ExitSeconds,RescueSeconds,DressSeconds
+survivor,18,15,1,20,8,1.5,6,3

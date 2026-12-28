@@ -199,7 +199,7 @@ func _escape(actor: EyesSurvivor, delta: float) -> void:
 	var id := actor.get_instance_id()
 	var held := actor.is_bot or actor.held("interact")
 	holds[id] = float(holds.get(id,0.0))+delta if held and _at_door(actor) else 0.0
-	if holds[id] >= 1.5:
+	if holds[id] >= TrialDirector.EXIT_HOLD:
 		game.ledger.crossed = actor == game.player
 		director.register_escape()
 
@@ -304,7 +304,7 @@ func prompt() -> String:
 		if hall.passage.room_at(game.player,3.8)!=null and director.phase=="hunt":
 			return "Optional record   /   Step through the outer arch"
 	if director.phase == "escape":
-		return "[ HOLD E ]  Escape  /  %d%%" % int(float(holds.get(game.player.get_instance_id(),0))*100/1.5) if _at_door(game.player) else "Go north to the exit"
+		return "[ HOLD E ]  Escape" if _at_door(game.player) else "Go north to the exit"
 	if operator != null and operator.is_bot:
 		return "%s operates  /  F  Take over" % operator.display_name
 	if travelling:

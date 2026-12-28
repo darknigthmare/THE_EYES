@@ -52,6 +52,11 @@ func _schema() -> void:
 			frame.aim = Vector2(NAN,0)
 			_check(not Shape.valid(frame,slot,7),"reject nonfinite aim")
 	var unsafe: Dictionary = fixture.states[Fixture.BODY][1].duplicate(true)
+	unsafe.own.erase("winded")
+	_check(not Shape.valid(unsafe,1,7),"no ambiguous sprint recovery")
+	unsafe.own.winded = 0
+	_check(not Shape.valid(unsafe,1,7),"boolean sprint state only")
+	unsafe = fixture.states[Fixture.BODY][1].duplicate(true)
 	unsafe.traps[0][0] = 1000000000
 	_check(not Shape.valid(unsafe,1,7),"reject invalid geometry index")
 	unsafe = fixture.states[Fixture.BODY][1].duplicate(true)
@@ -207,6 +212,8 @@ func _seat(peer: int) -> void:
 		game._echo_input(1)
 		_check(wire.inputs.back()[0]=="echo" and wire.inputs.back()[2]==client.cue[0],"answer includes the attempt")
 	_check(fixture.show(game,peer,4),"relay frame")
+	game.ui.work_dial.step(game)
+	_check(not game.ui.work_dial.visible if eye else game.ui.work_dial.visible and game.ui.work_dial.title=="WHEEL","wheel work restricted to operator")
 	if not eye:
 		_check(not game.echo_open and not game.ui.echo_panel.visible,"server ends the cue")
 		game.controls.options.toggle_interact = false

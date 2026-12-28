@@ -166,7 +166,7 @@ func _readable(game) -> bool:
 		return false
 	if current=="chimes" and not pinned and game.trial_world.third.keeper.seen==game.director.trial_set.third.chimes_phrase:
 		return false
-	if not pinned and ui.bindings.options.quiet_hud:
+	if not pinned and (ui.work_dial.visible or ui.bindings.options.quiet_hud):
 		return false
 	if not seen.has(current):
 		seen[current] = true

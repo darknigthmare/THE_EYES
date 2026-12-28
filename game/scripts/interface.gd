@@ -76,6 +76,9 @@ var timer_label: Label
 var phase_label: Label
 var health_bar: ProgressBar
 var stamina_bar: ProgressBar
+var breath_tick: ColorRect
+var breath_label: Label
+var work_dial := preload("res://scripts/work_dial.gd").new()
 var gaze_bar: ProgressBar
 var health_label: Label
 var gaze_label: Label
@@ -91,6 +94,8 @@ var guidance_label: Label
 var objective_detail_panel: Panel
 var whisper_meter := preload("res://scripts/whisper_meter.gd").new()
 var hint_label: Label
+var hint_back: ColorRect
+var hint_size := 0
 var notification: Label
 var notification_panel: Panel
 var controls_label: Label
@@ -503,12 +508,21 @@ func _build_hud() -> void:
 	health_label = label(bottom,"VITALITY  100",Vector2(16,12),Vector2(270,20),11,PAPER,mono_font)
 	health_bar = _bar(bottom,Vector2(16,39),Vector2(300,5),MINT)
 	stamina_bar = _bar(bottom,Vector2(16,50),Vector2(300,3),GOLD)
+	breath_tick = ColorRect.new()
+	breath_tick.size = Vector2(2,9)
+	breath_tick.color = PAPER
+	breath_tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.add_child(breath_tick)
+	breath_label = label(bottom,"",Vector2(16,55),Vector2(300,19),13,PAPER,mono_font)
+	breath_tick.hide()
+	breath_label.hide()
 	ability_label = label(bottom,"Q  ·  QUIET STEP  /  READY",Vector2(16,72),Vector2(304,27),10,GOLD,mono_font)
 	danger_panel = panel(hud,Vector2(1070,757),Vector2(334,103),Color(0.025,0.06,0.075,0.85),Color("344a4e"))
 	gaze_label = label(danger_panel,"UNSEEN",Vector2(17,13),Vector2(300,22),12,MINT,mono_font)
 	gaze_bar = _bar(danger_panel,Vector2(17,45),Vector2(300,5),ROSE)
 	eye_label = label(danger_panel,"ACTIVE SOCKET  01  /  NORTH",Vector2(17,64),Vector2(300,24),10,MUTED,mono_font)
 	var reticle = label(hud,"·",Vector2(703,425),Vector2(34,40),27,PAPER)
+	work_dial.build(self)
 	reticle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle_panel = panel(hud,Vector2(470,572),Vector2(500,36),Color("0c1517e6"),Color("435650"))
 	subtitle_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -516,6 +530,11 @@ func _build_hud() -> void:
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	subtitle_panel.hide()
+	hint_back = ColorRect.new()
+	hint_back.color = Color("0a1011db")
+	hint_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_back.hide()
+	hud.add_child(hint_back)
 	hint_label = label(hud,"",Vector2(390,616),Vector2(660,80),19,PAPER)
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1367,6 +1386,22 @@ func _process(delta: float) -> void:
 	notification_panel.modulate.a = notification.modulate.a
 	notification_panel.visible = notification_left > 0.0 and not notification.text.is_empty()
 
+# Surface glare and coloured warning lights can sit immediately behind the
+# hands. Fit the backing to the actual bound text, including large type.
+func _set_hint(message: String) -> void:
+	var type_size := hint_label.get_theme_font_size("font_size")
+	if message==hint_label.text and type_size==hint_size:
+		return
+	hint_size = type_size
+	hint_label.text = message
+	hint_back.visible = not message.is_empty()
+	if hint_back.visible:
+		var font := hint_label.get_theme_font("font")
+		var extent := font.get_multiline_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,660.,type_size)
+		hint_back.size = Vector2(minf(extent.x,660.)+32.,minf(extent.y+14.,80.))
+		hint_back.position = (Vector2(720,656)-hint_back.size*.5).round()
+
+
 func update_hud(info: Dictionary) -> void:
 	stats_label.visible = settings.stats
 	if stats_label.visible and Time.get_ticks_msec() >= stats_left:
@@ -1391,6 +1426,11 @@ func update_hud(info: Dictionary) -> void:
 	health_label.text = info.health_text
 	health_bar.value = info.health
 	stamina_bar.value = info.stamina
+	breath_label.visible = info.get("winded",false)
+	breath_tick.visible = breath_label.visible
+	if breath_label.visible:
+		breath_tick.position = Vector2(15+300*EyesSurvivor.SPRINT_RESUME/info.capacity,47)
+		breath_label.text = "WINDED   /   %02d OF %d FOR SPRINT"%[floori(info.reserve),EyesSurvivor.SPRINT_RESUME]
 	gaze_bar.value = info.gaze
 	gaze_label.text = info.gaze_text
 	gaze_label.add_theme_color_override("font_color",ROSE if info.gaze > 40 else MINT)
@@ -1419,7 +1459,7 @@ func update_hud(info: Dictionary) -> void:
 		objective_detail_panel.size.x = detail_width
 		objective_label.size.x = detail_width-32.
 	objective_label.text = bindings.prompt(info.objective,is_eye_mode)
-	hint_label.text = bindings.prompt(info.hint,is_eye_mode)
+	_set_hint(bindings.prompt(info.hint,is_eye_mode))
 	var charged: bool = info.get("charged",false) and not recovering
 	eye_label.text = ("SURGE  /  %02d  /  %s" if charged else "ACTIVE SOCKET  %02d  /  %s") % [info.socket+1,["NORTH","EAST","SOUTH","WEST"][info.socket]]
 	eye_label.add_theme_color_override("font_color",GOLD if charged else MUTED)
