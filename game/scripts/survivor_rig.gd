@@ -24,6 +24,15 @@ var eyelids: Array[Node3D] = []
 var brows: Array[Node3D] = []
 var pupils: Array[Node3D] = []
 var jaw: Node3D
+var lip_corners: Array[Node3D] = []
+var locks: Array[Node3D] = []
+var hair_offset := Vector3.ZERO
+var hair_speed := Vector3.ZERO
+var last_motion := Vector3.ZERO
+var last_turn := Vector3.ZERO
+var focus := Vector2.ZERO
+var exertion := 0.0
+var injury := 0.0
 var secondary := false
 var identity := 0
 var thighs: Array[Node3D] = []
@@ -32,6 +41,9 @@ var boots: Array[Node3D] = []
 var arms: Array[Node3D] = []
 var elbows: Array[Node3D] = []
 var wrists: Array[Node3D] = []
+var fingers: Array[Node3D] = []
+var thumbs: Array[Node3D] = []
+var lamp_on := false
 var tails: Array[Node3D] = []
 var hems: Array[Node3D] = []
 var tips: Array[Node3D] = []
@@ -56,7 +68,7 @@ var lean_side := 0.0
 
 var cloth: StandardMaterial3D
 var trim: StandardMaterial3D
-var hide := EyesArena.material(Color("241e1b"),0.54)
+var leather := EyesArena.material(Color("241e1b"),0.54)
 var dark := EyesArena.material(Color("16191b"),0.87)
 var edging := EyesArena.material(Color("49372c"),0.64)
 var bone := EyesArena.material(Color("b2a68e"),0.58)
@@ -120,11 +132,11 @@ func choose_detail(distance_squared: float, fov: float) -> void:
 	var level := detail
 	if range_squared > 15.0**2:
 		level = 2
-	elif range_squared < 5.0**2:
+	elif range_squared < 3.8**2:
 		level = 0
-	elif range_squared > 6.0**2 and range_squared < 13.0**2:
+	elif range_squared > 4.4**2 and range_squared < 13.0**2:
 		level = 1
-	elif range_squared <= 6.0**2:
+	elif range_squared <= 4.4**2:
 		level = mini(detail,1)
 	else:
 		level = maxi(detail,1)
@@ -153,12 +165,13 @@ func build(role: String, color: Color, alternate: bool) -> void:
 			[0.487,0.181,0.106],[0.494,0.134,0.097],[0.518,0.092,0.081]],cloth,0.042)
 	_welt(spine,Vector3(0,0.105,-0.117),Vector3(0,0.338,-0.147),0.023,edging)
 	_welt(spine,Vector3(0,0.338,-0.147),Vector3(0,0.472,-0.122),0.023,edging)
-	_sew(spine,[[0.047,0.174,0.122],[0.106,0.165,0.12]],hide,0.0)
+	_sew(spine,[[0.047,0.174,0.122],[0.106,0.165,0.12]],leather,0.0)
 	_strip(spine,Vector3(0,0.078,-0.123),Vector3(0.077,0.05,0.012),brass)
 	_strip(spine,Vector3(0,0.078,-0.13),Vector3(0.047,0.028,0.004),dark)
 	for i in 4:
 		_oval(spine,Vector3(0,0.19+i*0.075,-[0.127,0.139,0.15,0.136][i]),Vector3(0.01,0.01,0.006),brass)
-	var collar := EyesArena.material(Color("782b23"),0.84) if alternate and role == "Veil" else dark
+	var collar_color := ["302e28","34271f","252c26","222932","722f24","4c4434","2a2a27","322926"]
+	var collar := EyesArena.material(Color(collar_color[identity]),0.87)
 	# A folded storm collar turns over the sloping shoulder. The inner edge
 	# meets the neck, while the outer seam clears the jacket and straps.
 	if role != "Veil" or alternate:
@@ -170,8 +183,13 @@ func build(role: String, color: Color, alternate: bool) -> void:
 				[0.552,0.039,0.033]],collar,0.019)
 		_sew(spine,[[0.476,0.15,0.143],[0.48,0.149,0.142]],edging,0.019)
 		for side in [-1,1]:
-			_welt(spine,Vector3(0.007*side,0.478,-0.142),Vector3(0.012*side,0.53,-0.118),0.005,hide)
+			_welt(spine,Vector3(0.007*side,0.478,-0.142),Vector3(0.012*side,0.53,-0.118),0.005,leather)
 		_oval(spine,Vector3(0,0.485,-0.138),Vector3(0.006,0.006,0.004),brass)
+	# A small enamel clasp is also the survivor's public ability tell.
+	var pin := EyesArena.material(Color(color,0.82),0.38,0.24)
+	var depth := -0.143 if role != "Veil" or alternate else -0.158
+	_oval(spine,Vector3(0,0.464,depth),Vector3(0.015,0.018,0.007),edging)
+	_oval(spine,Vector3(0,0.464,depth-0.005),Vector3(0.01,0.013,0.005),pin)
 	_portrait()
 	for side in [-1,1]:
 		_limb(side,role)
@@ -185,7 +203,7 @@ func build(role: String, color: Color, alternate: bool) -> void:
 func _kit(role: String) -> void:
 	if secondary:
 		if role == "Keeper":
-			_strip(hips,Vector3(0.167,0.038,-0.119),Vector3(0.106,0.162,0.042),hide)
+			_strip(hips,Vector3(0.167,0.038,-0.119),Vector3(0.106,0.162,0.042),leather)
 			_strip(hips,Vector3(0.167,0.038,-0.123),Vector3(0.101,0.145,0.039),bone)
 			_strip(hips,Vector3(0.167,0.038,-0.141),Vector3(0.098,0.16,0.006),edging)
 			_strip(hips,Vector3(0.192,0.05,-0.146),Vector3(0.016,0.19,0.008),trim)
@@ -197,13 +215,21 @@ func _kit(role: String) -> void:
 				rope.scale.x = 0.69
 				_sew(rope,[[-0.012,0.142,0.142],[0.0,0.154,0.154],[0.012,0.142,0.142],
 						[0.014,0.131,0.131]],edging)
-			_strip(spine,Vector3(0.049,0.424,0.193),Vector3(0.047,0.103,0.038),hide)
+			_strip(spine,Vector3(0.049,0.424,0.193),Vector3(0.047,0.103,0.038),leather)
 		elif role == "Tinker":
-			_strip(spine,Vector3(0,0.152,0.14),Vector3(0.269,0.147,0.068),hide)
+			_strip(spine,Vector3(0,0.152,0.14),Vector3(0.269,0.147,0.068),leather)
 			_strip(spine,Vector3(0,0.19,0.181),Vector3(0.271,0.074,0.021),edging)
 			_oval(spine,Vector3(0.078,0.236,-0.129),Vector3(0.036,0.036,0.011),brass)
 			_oval(spine,Vector3(0.078,0.236,-0.136),Vector3(0.029,0.029,0.008),bone)
-			_welt(spine,Vector3(0.078,0.267,-0.134),Vector3(0.048,0.325,-0.143),0.007,brass)
+			var centre := Vector3(0.078,0.236,-0.145)
+			for i in 12:
+				var a := TAU*i/12.0
+				_strip(spine,centre+Vector3(sin(a),cos(a),0)*0.024,Vector3(0.002,0.004,0.002),dark,Vector3(0,0,-a))
+			_welt(spine,centre,centre+Vector3(-0.018,0.009,-0.001),0.0028,dark)
+			_welt(spine,centre,centre+Vector3(0.004,-0.013,-0.001),0.003,dark)
+			for i in 9:
+				var t := float(i)/8.
+				_oval(spine,Vector3(0.078-0.03*t,0.267+0.058*t,-0.137-0.008*t-0.008*sin(PI*t)),Vector3(0.003,0.005,0.002),brass)
 		else:
 			for i in 4:
 				_strip(hips,Vector3(0.084*i-0.126,0.013,-0.139),Vector3(0.042,0.134,0.026),edging)
@@ -218,12 +244,12 @@ func _kit(role: String) -> void:
 		_strip(bag,Vector3(0,-0.026,0.062),Vector3(0.093,0.025,0.008),cloth)
 		_strip(bag,Vector3(0,-0.026,0.063),Vector3(0.025,0.101,0.008),cloth)
 		for side in [-1,1]:
-			_strip(bag,Vector3(0.077*side,0.021,0.045),Vector3(0.026,0.104,0.016),hide)
+			_strip(bag,Vector3(0.077*side,0.021,0.045),Vector3(0.026,0.104,0.016),leather)
 			_strip(bag,Vector3(0.077*side,0.026,0.056),Vector3(0.031,0.021,0.009),brass)
 	elif role == "Tinker":
 		var pack := _joint(spine,Vector3(0,0.294,0.155))
 		_sew(pack,[[-0.19,0.114,0.039],[-0.17,0.156,0.068],[0.144,0.152,0.068],
-				[0.177,0.14,0.057],[0.185,0.068,0.029]],hide)
+				[0.177,0.14,0.057],[0.185,0.068,0.029]],leather)
 		for x in [-0.084,0.0,0.084]:
 			var tube := _joint(pack,Vector3(x,0.024,0.072))
 			_sew(tube,[[-0.149,0.011,0.011],[-0.139,0.035,0.035],[0.115,0.035,0.035],
@@ -239,7 +265,7 @@ func _kit(role: String) -> void:
 				[0.492,0.212,0.131],[0.531,0.16,0.117],[0.559,0.112,0.094],[0.566,0.091,0.086],[0.559,0.049,0.05]],cloth,0.05)
 		_sew(spine,[[0.38,0.239,0.158],[0.394,0.24,0.156]],trim,0.057)
 		_oval(spine,Vector3(0,0.439,-0.151),Vector3(0.032,0.03,0.011),brass)
-		_strip(hips,Vector3(0.123,-0.005,-0.127),Vector3(0.129,0.15,0.069),hide)
+		_strip(hips,Vector3(0.123,-0.005,-0.127),Vector3(0.129,0.15,0.069),leather)
 		_strip(hips,Vector3(0.123,0.037,-0.165),Vector3(0.139,0.071,0.012),edging)
 		_strip(hips,Vector3(0.123,0.001,-0.171),Vector3(0.028,0.042,0.011),brass)
 
@@ -251,6 +277,12 @@ func _portrait() -> void:
 		pupils.append(_joint(skull,Vector3(side*0.03,0.0086,-0.078)))
 	jaw = _joint(skull,Vector3(0,-0.023,0.01))
 	var pivots: Array[Node3D] = [skull,eyelids[0],eyelids[1],brows[0],brows[1],jaw,pupils[0],pupils[1],spine]
+	for side in [-1,1]:
+		lip_corners.append(_joint(skull,Vector3(side*0.019,-0.064 if secondary else -0.053,-0.098)))
+		locks.append(_joint(skull,Vector3(side*0.035,0.091,-0.05)))
+	locks.append(_joint(skull,Vector3(0,0.067,0.054)))
+	pivots.append_array(lip_corners)
+	pivots.append_array(locks)
 	for builder in builders:
 		builder.head(pivots,identity)
 
@@ -285,7 +317,7 @@ func _harness(side: int, role: String) -> void:
 				Vector3(0.137*side,0.514,0.055),Vector3(0.123*side,0.462,0.113),
 				Vector3(0,0.335,0.148+side*0.005),Vector3(-0.109*side,0.216,0.103),Vector3(-0.102*side,0.104,0.098)]
 		for builder in builders:
-			builder.strap(spine,route,hide)
+			builder.strap(spine,route,leather)
 		var angle := Vector3(0.19,0,-side*0.235)
 		_strip(spine,Vector3(0.118*side,0.389,-0.129),Vector3(0.051,0.038,0.011),brass,angle)
 		_strip(spine,Vector3(0.118*side,0.389,-0.135),Vector3(0.036,0.022,0.008),edging,angle)
@@ -303,13 +335,18 @@ func _limb(side: int, role: String) -> void:
 	_strip(spine,Vector3(side*0.186,0.512,0),Vector3(0.107,0.012,0.056),edging,Vector3(0,0,-0.31*side))
 	_strip(spine,Vector3(side*0.186,0.517,0),Vector3(0.102,0.008,0.053),cloth,Vector3(0,0,-0.31*side))
 	_oval(spine,Vector3(side*0.15,0.534,0),Vector3(0.011,0.005,0.011),brass)
+	# Roll the leather facing under the shoulder flap and rivet it down.
+	_oval(spine,Vector3(side*0.188,0.489,0),Vector3(0.081,0.022,0.063),cloth,Vector3(0,0,-0.2*side))
+	for i in 7:
+		_strip(spine,Vector3(side*(0.154+i*0.012),0.532-i*0.0038,-0.022),
+				Vector3(0.007,0.0027,0.002),edging,Vector3(0,0,-0.31*side))
 	if role != "Runner" or side < 0:
 		_sew(arm,[[-0.171,0.074,0.076],[-0.121,0.075,0.078]],bone if role == "Runner" else trim)
 	var elbow := _joint(arm,Vector3(0,-0.286,0))
 	elbows.append(elbow)
-	_oval(elbow,Vector3.ZERO,Vector3(0.059,0.06,0.059),hide)
+	_oval(elbow,Vector3.ZERO,Vector3(0.059,0.06,0.059),leather)
 	_sew(elbow,[[-0.273,0.039,0.037],[-0.202,0.043,0.046],[-0.196,0.049,0.051],
-			[-0.114,0.054,0.055],[-0.052,0.063,0.062],[0,0.059,0.057],[0.032,0.021,0.023]],hide)
+			[-0.114,0.054,0.055],[-0.052,0.063,0.062],[0,0.059,0.057],[0.032,0.021,0.023]],leather)
 	if side < 0 and not secondary:
 		if role == "Keeper":
 			_sew(elbow,[[-0.176,0.056,0.058],[-0.1,0.061,0.063]],bone)
@@ -327,7 +364,7 @@ func _limb(side: int, role: String) -> void:
 	_sew(shin,[[-0.423,0.05,0.056],[-0.26,0.06,0.071],[-0.165,0.073,0.083],
 			[-0.125,0.072,0.082],[-0.054,0.068,0.069],[0.009,0.069,0.079],[0.053,0.037,0.045]],dark)
 	_sew(shin,[[-0.44,0.054,0.065],[-0.348,0.068,0.074],[-0.317,0.062,0.071],
-			[-0.206,0.078,0.088],[-0.184,0.079,0.09]],hide)
+			[-0.206,0.078,0.088],[-0.184,0.079,0.09]],leather)
 	if role == "Tinker" or role == "Runner" and secondary:
 		_oval(shin,Vector3(0,0,-0.066),Vector3(0.069,0.086,0.027),edging)
 	var boot := _joint(shin,Vector3(0,-LEG,0))
@@ -336,7 +373,7 @@ func _limb(side: int, role: String) -> void:
 			[-0.072,0.076,0.142,-0.052],[-0.066,0.071,0.137,-0.052]],dark,0.0)
 	_sew(boot,[[-0.071,0.073,0.14,-0.052],[-0.041,0.071,0.138,-0.053],
 			[-0.021,0.066,0.124,-0.039],[0.004,0.059,0.094,-0.021],
-			[0.034,0.056,0.072,-0.006],[0.062,0.051,0.062]],hide,0.0)
+			[0.034,0.056,0.072,-0.006],[0.062,0.051,0.062]],leather,0.0)
 	_sew(shin,[[-0.268,0.077,0.086],[-0.247,0.078,0.088]],edging,0.0)
 	_strip(shin,Vector3(side*0.076,-0.256,-0.015),Vector3(0.009,0.03,0.037),brass)
 	for i in 3:
@@ -348,13 +385,17 @@ func _glove(elbow: Node3D, side: int) -> void:
 	var hand := _joint(elbow,Vector3(0,-0.253,0))
 	wrists.append(hand)
 	_sew(hand,[[-0.094,0.021,0.041],[-0.073,0.028,0.049],[-0.034,0.029,0.046],
-			[-0.01,0.031,0.038],[0.022,0.029,0.032]],hide,0.01)
+			[-0.01,0.031,0.038],[0.022,0.029,0.032]],leather,0.01)
+	var knuckles := _joint(hand,Vector3(0,-0.081,0))
+	fingers.append(knuckles)
 	for i in 4:
 		var z := -0.034 + i*0.023
 		var length: float = [0.033,0.037,0.033,0.027][i]
-		_oval(hand,Vector3(0,-0.081-length*0.64,z),Vector3(0.014,length,0.012),dark,Vector3(0.069,0,-side*0.16))
-		_oval(hand,Vector3(-0.013*side,-0.081-length*1.67,z),Vector3(0.012,0.023,0.011),hide,Vector3(0,0,-side*0.72))
-	_oval(hand,Vector3(-0.022*side,-0.056,-0.044),Vector3(0.017,0.041,0.017),hide,Vector3(0.31,0,-side*0.44))
+		_oval(knuckles,Vector3(0,-length*0.64,z),Vector3(0.014,length,0.012),dark,Vector3(0.069,0,-side*0.16))
+		_oval(knuckles,Vector3(-0.013*side,-length*1.67,z),Vector3(0.012,0.023,0.011),leather,Vector3(0,0,-side*0.72))
+	var thumb := _joint(hand,Vector3(-0.015*side,-0.033,-0.033))
+	thumbs.append(thumb)
+	_oval(thumb,Vector3(-0.007*side,-0.023,-0.011),Vector3(0.017,0.041,0.017),leather,Vector3(0.31,0,-side*0.44))
 
 # The ankles follow alternating lift and stance arcs. Solve both leg angles
 # from the desired foot position so crouching never scales bones or boots.
@@ -469,6 +510,29 @@ func _impulses(actor, delta: float, reduced: bool) -> void:
 	var lateral := clampf(velocity.dot(actor.global_basis.x)*0.043,-0.19,0.19)
 	lean_side = lerpf(lean_side,lateral,minf(1,delta*9))
 
+# A damped spring driven by local velocity changes and head turns. The
+# closed form stays stable when a distant actor catches up several ticks.
+func _hair(actor, delta: float, reduced: bool) -> void:
+	var motion: Vector3 = actor.global_basis.inverse()*actor.velocity
+	var angle := skull.rotation + spine.rotation
+	if reduced or detail == 2 or not actor.active:
+		hair_offset = Vector3.ZERO
+		hair_speed = Vector3.ZERO
+	else:
+		var impulse := motion - last_motion
+		hair_speed -= (angle-last_turn).limit_length(0.65)*10.0
+		hair_speed += Vector3(-impulse.z*0.39-impulse.y*0.16,0,-impulse.x*0.42)
+		var k := 14.0 if identity in [0,2,3,5] else 21.0
+		var decay := exp(-k*delta)
+		var slope := hair_speed+k*hair_offset
+		hair_offset = ((hair_offset+slope*delta)*decay).limit_length(0.138)
+		hair_speed = ((hair_speed-k*slope*delta)*decay).limit_length(4.0)
+	last_motion = motion
+	last_turn = angle
+	locks[0].rotation = hair_offset*Vector3(1.0,0.85,0.64)
+	locks[1].rotation = hair_offset*Vector3(0.75,1.0,0.91)
+	locks[2].rotation = hair_offset*Vector3(-0.74,0.64,-0.43)
+
 func _alarm(actor, delta: float, reduced: bool) -> float:
 	# Gaze is earned only after line-of-sight acquisition. Never aim the
 	# head at an unobserved socket, enemy, trap or teammate.
@@ -484,16 +548,32 @@ func _alarm(actor, delta: float, reduced: bool) -> float:
 		expression.set_shader_parameter(&"alarm",fear)
 	var blink := 0.0 if reduced else smoothstep(0.986,1.0,sin(breath*0.91+0.41*sin(breath*0.53)))
 	var strain := 1.0-clampf(actor.stamina/float(actor.params.stamina),0.0,1.0)
-	var gasp := 0.0 if reduced else (strain+fear)*0.019*(1.+sin(breath))
-	jaw.rotation.x = -minf(0.14,fear*0.079+recoil*0.056+gasp)
-	var glance := 0.0 if reduced else 0.059*sin(1.7*breath)+0.029*sin(4.3*breath)
+	var wound := 1.0-clampf(actor.health*0.01,0.0,1.0)
+	var effort := move_toward(exertion,maxf(strain,0.69*fear),delta*(0.39 if strain>exertion else 0.095))
+	if exertion != effort:
+		exertion = effort
+		expression.set_shader_parameter(&"exertion",effort)
+	if injury != wound:
+		injury = wound
+		expression.set_shader_parameter(&"injury",wound)
+	var gasp := 0.0 if reduced else (strain+fear)*0.017*(1.+sin(breath))
+	jaw.rotation.x = -minf(0.119,fear*0.078+recoil*0.056+gasp)
+	# Short saccades separated by fixations. Each face has its own rhythm.
+	var moment := floorf(breath*0.64)+identity*5.2
+	var fixation := Vector2(sin(moment*8.81)*0.095,cos(moment*3.13)*0.045)
+	focus = Vector2.ZERO if reduced else focus.lerp(fixation*(1.-0.87*fear),1.-exp(-35.*delta))
 	for i in 2:
 		var brow := brows[i]
 		var lid := eyelids[i]
 		brow.position.y = 0.028 + 0.0055*fear + 0.003*flinch
 		var side := -1.0 if i == 0 else 1.0
 		brow.rotation.z = -side*0.134*(fear+flinch)
-		pupils[i].rotation = Vector3(0.10*fear-0.04*strain,glance+side*0.014,0)
+		pupils[i].rotation = Vector3(0.10*fear-0.04*strain+focus.y,focus.x+side*0.014,0)
+		var corner := lip_corners[i]
+		var wince := (1.0 if i == identity%2 else 0.47)*(0.0026*recoil+0.0015*injury)
+		corner.position.x = side*(0.019+fear*0.0022+0.039*gasp-wince)
+		corner.position.y = (-0.064 if secondary else -0.053)-0.003*fear-0.054*gasp+wince
+		skeleton.set_bone_pose_position(joints.find(corner),corner.position)
 		lid.scale.y = maxf(0.035,(1.-0.965*blink)*(1.0-0.81*flinch+0.32*fear))
 		lid.position.z = -0.078 - 0.002*(1.0-lid.scale.y)
 		pupils[i].position.z = -0.078 + 0.003*(1.0-minf(lid.scale.y,1.0))
@@ -507,6 +587,10 @@ func pose(actor, delta: float) -> float:
 	var reduced: bool = actor.motion_reduced
 	_impulses(actor,delta,reduced)
 	var tremor := _alarm(actor,delta,reduced)
+	var active_ability: bool = actor.active and not actor.downed and actor.ability_left > 0.0
+	if active_ability != lamp_on:
+		lamp_on = active_ability
+		expression.set_shader_parameter(&"clasp",lamp_on)
 	var amount := 1.0 if reduced else clampf(delta*11.0,0.0,1.0)
 	var speed := Vector2(actor.velocity.x,actor.velocity.z).length() if actor.active else 0.0
 	var walk := clampf(speed/3.5,0.0,1.0)
@@ -532,6 +616,7 @@ func pose(actor, delta: float) -> float:
 	var cover_side := -1.0 if identity in [0,3,5,6] else 1.0
 	skull.rotation = Vector3(-lean*0.85-0.058-0.78*prone-inhale*0.5+recoil*0.23-0.14*flinch-0.19*fear,
 			-sway*0.09 + cover_side*0.36*fear + tremor,lean_side*0.7 - cover_side*0.16*fear)
+	_hair(actor,delta,reduced)
 	var guard := fear*(1.0-reach)*(1.0-prone)*(1.0-airborne)*(1.0-0.35*run)
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
@@ -551,6 +636,9 @@ func pose(actor, delta: float) -> float:
 		arms[i].rotation = Vector3(lerpf(pitch,0.19,prone)-lean,0,side*(0.12+duck*0.18+0.29*airborne+0.09*flinch))
 		elbows[i].rotation = Vector3(lerpf(bend,0.57,prone),0,-side*(reach*0.56+shield*0.61+brace*0.68))
 		wrists[i].rotation = Vector3(-step*0.35-0.24*reach+tremor*2.0-0.31*shield,side*(0.43*reach+0.86*shield),-side*0.08)
+		var grip := maxf(reach*0.77,maxf(0.44*run,0.21*recoil))
+		fingers[i].rotation.z = -side*(grip-0.13*shield+0.065*fear)
+		thumbs[i].rotation.y = -side*(grip*0.58-0.2*shield)
 		_drape(i,step,walk,delta,reduced)
 	contact_due = true
 	skeleton.set_bone_pose_position(0,hips.position)

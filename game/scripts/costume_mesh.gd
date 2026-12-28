@@ -98,6 +98,10 @@ func sew(joint: Node3D, profile: Array, mat: StandardMaterial3D, fold: float,
 			var u := float(col)/segments
 			var a := u*TAU
 			var groove := sin(7*a + ring[0]*9)
+			# Pinch cloth between seams. Hard fittings keep their exact profile.
+			var tailoring := smoothstep(0.7,0.9,mat.roughness)*fold
+			var diagonal := a*3.0+float(ring[0])*85.0
+			groove += tailoring*16.0*sin(diagonal)*sin(2.0*a-1.6)
 			var wave := 1.0 + fold*groove
 			var depth: float = sin(a)*ring[2]*wave + offset
 			if hem:
@@ -110,7 +114,8 @@ func sew(joint: Node3D, profile: Array, mat: StandardMaterial3D, fold: float,
 			var normal := Vector3(cos(a)*rise,-run,sin(a)*rise*ring[1]/ring[2])
 			surface.set_normal((normals*normal).normalized())
 			surface.set_uv(Vector2(u*TAU*profile[1][1],ring[0])*1.5)
-			surface.add_vertex(frame*Vector3(cos(a)*ring[1]*wave,ring[0],depth))
+			var tuck: float = ring[1]*tailoring*(sin(a*2.0+0.74)+0.4*groove)
+			surface.add_vertex(frame*Vector3(cos(a)*ring[1]*wave,ring[0]+tuck,depth))
 			if row > 0 and col > 0:
 				var p := count-segments-2
 				for index in [p,p+1,count-1,p+1,count,count-1]:
@@ -130,6 +135,8 @@ func strap(joint: Node3D, path: Array, mat: StandardMaterial3D) -> void:
 			distance += path[i].distance_to(path[i-1])
 		for side in [-1,1]:
 			surface.set_normal((normals*outward).normalized())
+			# The leather band gets an edge stitch in the costume material.
+			surface.set_color(Color(mat.albedo_color,0.91))
 			surface.set_uv(Vector2(0.041*side,distance*1.5))
 			surface.add_vertex(frame*(path[i]+across*0.022*side))
 		if i > 0:

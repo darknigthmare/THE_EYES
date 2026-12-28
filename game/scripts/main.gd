@@ -2,6 +2,8 @@ extends Node3D
 ## The playable local slice. TrialDirector owns match authority; this scene
 ## verifies world interactions, simulates physical actors and presents feedback.
 
+const HandRig = preload("res://scripts/survivor_hands.gd")
+var gloves: HandRig
 const Hunter = preload("res://scripts/hunter.gd")
 const PracticeRecords = preload("res://scripts/practice_records.gd")
 const PracticeState = preload("res://scripts/practice_state.gd")
@@ -119,7 +121,7 @@ func _ready() -> void:
 	player.visible = false
 	ui = EyesInterface.new()
 	add_child(ui)
-	ui.start_requested.connect(start_match)
+	ui.start_requested.connect(_start_from_menu)
 	ui.resume_requested.connect(_resume)
 	ui.menu_requested.connect(_return_to_menu)
 	ui.echo_pressed.connect(_echo_input)
@@ -202,7 +204,10 @@ func _block_rect(center: Vector2, size_value: Vector2) -> void:
 			if navigation.is_in_boundsv(Vector2i(x,z)):
 				navigation.set_point_solid(Vector2i(x,z))
 
-func start_match(requested_mode: String, archetype: String, difficulty: String, match_seed: int, selected_contract: String = "first", practice_trial: String = "") -> void:
+func _start_from_menu(requested_mode: String, role: String, difficulty: String, match_seed: int, selected_contract: String) -> void:
+	start_match(requested_mode,role,difficulty,match_seed,selected_contract,"",ui.alternate_selected())
+
+func start_match(requested_mode: String, archetype: String, difficulty: String, match_seed: int, selected_contract: String = "first", practice_trial: String = "", alternate := false) -> void:
 	var entry := PracticeState.entry(practice_trial) if not practice_trial.is_empty() else {}
 	if not practice_trial.is_empty() and (entry.is_empty() or archetype not in PracticeRecords.ARCHETYPES or not TrialSet.valid_practice_seed(match_seed)):
 		return
@@ -256,7 +261,10 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 		arena.hide()
 		apparatus.hide()
 	if mode == "survivor":
-		player.reset_body(hall.to_global(TrialSet.Annex.SPAWN) if hall != null else EyesArena.SPAWN,archetype,false)
+		player.reset_body(hall.to_global(TrialSet.Annex.SPAWN) if hall != null else EyesArena.SPAWN,archetype,false,alternate)
+		gloves = HandRig.new()
+		player.camera.add_child(gloves)
+		gloves.fit(player)
 		actors.append(player)
 		if not player.footstep.is_connected(_player_step):
 			player.footstep.connect(_player_step)
@@ -265,14 +273,11 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 		player.visible = false
 	if mode == "eye" or session_mode == "squad":
 		var roles = ["Veil","Tinker","Runner","Keeper"]
-		var alternatives = ["Ivo Mercer","Tomas Venn","Elias Rook","Soren Bell"]
 		for i in range(4):
 			var bot = EyesSurvivor.new()
 			add_child(bot)
-			bot.reset_body(Vector3(-3+i*2,0.1,19 if session_mode == "squad" else 20),roles[i],true)
-			if session_mode == "squad":
-				if bot.archetype == player.archetype:
-					bot.set_character_name(alternatives[i])
+			var partner: bool = session_mode == "squad" and roles[i] == player.archetype and not alternate
+			bot.reset_body(Vector3(-3+i*2,0.1,19 if session_mode == "squad" else 20),roles[i],true,partner)
 			bot.footstep.connect(_ally_step.bind(bot))
 			actors.append(bot)
 			bots.append({"actor":bot,"task":"","target":Vector3.ZERO,"path":PackedVector2Array(),"path_index":0,"repath":0.0,"think":0.0,"action_time":0.0,"hiding":0.0,"mote":-1})
@@ -357,6 +362,10 @@ func _release_gameplay_input() -> void:
 			Input.action_release(action)
 
 func _cleanup_match() -> void:
+	if gloves != null:
+		gloves.hide()
+		gloves.queue_free()
+		gloves = null
 	picture.reset()
 	_release_gameplay_input()
 	soundscape.set_hall(false)
@@ -534,6 +543,11 @@ func _physics_process(delta: float) -> void:
 		soundscape.observe_player(delta,player,player_seen,director.phase == "hunt" and director.time_left > 12.0 and not punishment and not echo_open)
 	elapsed += delta
 	picture.step(self)
+	if gloves != null:
+		var source := trial_world.cargo_source(player)
+		gloves.show_cargo(source)
+		var reviving: bool = squad_world != null and squad_world.player_rescuing
+		gloves.step(player,delta,source != null,reviving,punishment or echo_open)
 	director.step(delta)
 	if director.phase == "ended":
 		return
@@ -1026,7 +1040,7 @@ func _hurt(actor: EyesSurvivor, amount: float, reason: String) -> void:
 			actor.visible = false
 			director.register_elimination()
 			if mode == "eye":
-				ui.toast("%s has fallen. %d remain." % [actor.params.name,director.alive_count],3)
+				ui.toast("%s has fallen. %d remain." % [actor.display_name,director.alive_count],3)
 
 func _mote_position(index: int) -> Vector3:
 	return arena.motes[index].get_parent().global_position
@@ -1063,6 +1077,8 @@ func _drop_mote(actor: EyesSurvivor) -> void:
 func _interact_player() -> void:
 	if get_tree().paused or director == null or not director.is_live() or player.eliminated or player.downed:
 		return
+	if gloves != null:
+		gloves.action_left = 0.46
 	if squad_world != null and squad_world.nearby_downed(player) != null:
 		return
 	for shadow in shadows:
@@ -1704,7 +1720,7 @@ func _update_hud() -> void:
 		}
 		hint = "Look for movement. Switch sockets with 1–4."
 		if target != null:
-			hint = "[ RMB ]  Mark %s" % target.params.name
+			hint = "[ RMB ]  Mark %s" % target.display_name
 		elif trap >= 0:
 			hint = "[ LMB ]  Trigger floor trap" if eye_commands.trap == "idle" else "Floor trap  /  %s" % str(eye_commands.trap).to_upper()
 		if director.phase == "preparation":

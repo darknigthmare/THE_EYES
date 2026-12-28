@@ -4,6 +4,13 @@ extends CharacterBody3D
 signal footstep(loudness: float)
 
 const SurvivorRig = preload("res://scripts/survivor_rig.gd")
+const ALTERNATES := {"Veil":"Ivo Mercer","Tinker":"Tomas Venn","Runner":"Elias Rook","Keeper":"Soren Bell"}
+const ABILITIES := {
+	"Veil":"Quiet Step   /   Quieter for 5s. The Eye can still see you.",
+	"Tinker":"Overclock   /   8s of faster Relay work or a Clock hint.",
+	"Runner":"Second Wind   /   Move 25% faster for 5s. Still vulnerable.",
+	"Keeper":"Mend   /   Up to 30 health. Rescue a downed ally first."
+}
 const STANDING_HEIGHT := 1.7
 const EYE_HEIGHT := 1.6
 const ARCHETYPES: Dictionary = {
@@ -119,7 +126,7 @@ func _process(delta: float) -> void:
 	tag.position.y = rig.pose(self,pose_elapsed)
 	pose_elapsed = 0.0
 
-func reset_body(at: Vector3, role: String, bot: bool) -> void:
+func reset_body(at: Vector3, role: String, bot: bool, alternate := false) -> void:
 	global_position = at
 	archetype = role if ARCHETYPES.has(role) else "Veil"
 	params = ARCHETYPES[archetype]
@@ -142,7 +149,7 @@ func reset_body(at: Vector3, role: String, bot: bool) -> void:
 	eliminated = false
 	downed = false
 	team_id = 0
-	display_name = params.name
+	display_name = ALTERNATES[archetype] if alternate else params.name
 	invulnerability = 0.0
 	respawn_shield = 4.0
 	ability_left = 0.0

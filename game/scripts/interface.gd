@@ -301,14 +301,20 @@ func _build_menu() -> void:
 	label(menu,"BENEATH THE SEALS",Vector2(68,300),Vector2(650,37),19,GOLD,mono_font)
 	var description = label(menu,"It cannot follow you.\nIt only needs to see you.",Vector2(68,359),Vector2(610,84),29,PAPER,title_font)
 	description.add_theme_constant_override("line_spacing",8)
-	label(menu,"Three seals. One way out. Stay together.",Vector2(68,451),Vector2(620,32),17,MUTED)
+	var talent := label(menu,EyesSurvivor.ABILITIES.Veil,Vector2(68,451),Vector2(675,32),16,MUTED)
 	button(menu,"PLAY SOLO AS A SURVIVOR     →",Vector2(68,488),Vector2(570,50)).pressed.connect(_start.bind("survivor"))
 	button(menu,"LEAD A LOCAL SQUAD  ·  YOU + 4 AI    →",Vector2(68,550),Vector2(570,54),true).pressed.connect(_start.bind("squad"))
 	button(menu,"TAKE THE EYE'S SEAT       →",Vector2(68,616),Vector2(570,50)).pressed.connect(_start.bind("eye"))
 	label(menu,"SURVIVOR",Vector2(70,686),Vector2(180,24),11,MUTED,mono_font)
 	label(menu,"DIFFICULTY",Vector2(289,686),Vector2(160,24),11,MUTED,mono_font)
 	label(menu,"SEED",Vector2(480,686),Vector2(150,24),11,MUTED,mono_font)
-	role_select = _option(menu,Vector2(68,715),205,["Veil · stealth","Tinker · machinery","Runner · speed","Keeper · recovery"])
+	var people: Array[String] = []
+	for alternate in [false,true]:
+		for role: String in EyesSurvivor.ARCHETYPES:
+			var survivor: String = EyesSurvivor.ALTERNATES[role] if alternate else EyesSurvivor.ARCHETYPES[role].name
+			people.append(survivor.get_slice(" ",0)+" · "+role)
+	role_select = _option(menu,Vector2(68,715),205,people)
+	role_select.item_selected.connect(func(_i: int): talent.text = EyesSurvivor.ABILITIES[selected_role()])
 	difficulty_select = _option(menu,Vector2(285,715),175,["Story","Standard","Ruthless"])
 	difficulty_select.selected = 1
 	seed_select = SpinBox.new()
@@ -348,8 +354,14 @@ func _build_menu() -> void:
 	contract_select.item_selected.connect(func(index: int): contract_description.text = descriptions[index])
 	label(contract_panel,"LOCAL: SOLO / YOU + 4 AI / THE EYE",Vector2(24,247),Vector2(454,20),10,MUTED,mono_font)
 
+func selected_role() -> String:
+	return EyesSurvivor.ARCHETYPES.keys()[role_select.selected%4]
+
+func alternate_selected() -> bool:
+	return role_select.selected >= 4
+
 func _start(mode: String) -> void:
-	var archetype = ["Veil","Tinker","Runner","Keeper"][role_select.selected]
+	var archetype = selected_role()
 	var difficulty = ["story","standard","ruthless"][difficulty_select.selected]
 	start_requested.emit(mode,archetype,difficulty,int(seed_select.value),contract_ids[contract_select.selected])
 
@@ -1037,7 +1049,7 @@ func show_practice_catalog(items: Array, records: Dictionary, archetype: String 
 	is_eye_mode = false
 	set_squad_enabled(false)
 	_refresh_fov_scope()
-	var chosen_role: String = archetype if not archetype.is_empty() else ["Veil","Tinker","Runner","Keeper"][role_select.selected]
+	var chosen_role: String = archetype if not archetype.is_empty() else selected_role()
 	var chosen_seed: int = seed_value if seed_value > 0 else int(seed_select.value)
 	practice_view.show_catalog(items,records,chosen_role,chosen_seed)
 	overlay_material.set_shader_parameter("danger",0.0)

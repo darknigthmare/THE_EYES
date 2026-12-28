@@ -438,7 +438,14 @@ func _build_motes() -> void:
 		root.position = MOTE_POSITIONS[i]
 		add_child(root)
 		cylinder(Vector3(0,0.35,0),0.65,0.7,mats.stone,root)
-		var orb = sphere(Vector3(0,1.5,0),0.27,mats.cyan,root)
+		var glass := ShaderMaterial.new()
+		glass.shader = preload("res://assets/materials/whisper.gdshader")
+		glass.set_shader_parameter("mark",float(i))
+		glass.set_shader_parameter("patina",preload("res://assets/materials/oxide_base.png"))
+		glass.set_shader_parameter("etched",preload("res://assets/materials/oxide_normal.png"))
+		var orb = sphere(Vector3(0,1.5,0),0.27,glass,root)
+		(orb.mesh as SphereMesh).radial_segments = 48
+		(orb.mesh as SphereMesh).rings = 24
 		motes.append(orb)
 		var r = ring(Vector3(0,1.5,0),0.42,0.46,mats.brass,root)
 		r.rotation_degrees.x = 60

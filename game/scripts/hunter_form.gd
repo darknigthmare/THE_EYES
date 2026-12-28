@@ -87,7 +87,8 @@ func build(arena: EyesArena, name_of_form: String) -> void:
 		echo.build("Veil",EyesSurvivor.ARCHETYPES.Veil.color,false)
 		echo.choose_detail(10.0*10.0,80)
 		echo.pose({"motion_reduced":true,"active":false,"velocity":Vector3.ZERO,"downed":false,
-			"crouching":false,"carrying":-1,"stamina":100.0,"params":{"stamina":100.0},"bob_time":0.0},0.0)
+			"crouching":false,"carrying":-1,"health":100.0,"global_basis":Basis.IDENTITY,
+			"stamina":100.0,"params":{"stamina":100.0},"bob_time":0.0},0.0)
 		echo.set_physics_process(false)
 	pose(0.0,0.0,"arrive",0.0,false)
 

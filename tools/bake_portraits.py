@@ -82,6 +82,25 @@ def grid(h, w):
     return triangles(rows.reshape(-1, 1)+np.array([0, 1, 1+w, w]))
 
 
+def refine(v, f):
+    """Project shared midpoints towards the two tangent planes in close-ups.
+
+    Keep the lip, eye and neck borders welded. Damp the displacement at
+    hard creases where smoothing the two sides together would close a fold.
+    """
+    pairs = f[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    edges, ids = np.unique(np.sort(pairs, axis=1), axis=0, return_inverse=True)
+    a, b = v[edges].transpose((1, 0, 2))
+    na, nb = normals(v, f)[edges].transpose((1, 0, 2))
+    tangent = (b-a)*.5
+    bulge = ((tangent*nb).sum(1)[:, None]*nb - (tangent*na).sum(1)[:, None]*na)
+    bulge *= smooth(.14, .8, (na*nb).sum(1))[:, None]*.22
+    mid = .5*(a+b)+bulge
+    corners = np.column_stack((f, ids.reshape(-1, 3)+len(v)))
+    sub = corners[:, [0, 3, 5, 3, 1, 4, 5, 4, 2, 3, 4, 5]].reshape(-1, 3)
+    return np.vstack((v, mid)), sub
+
+
 def rgb(code):
     return np.array(list(bytes.fromhex(code)), dtype=float)/255.
 
@@ -145,6 +164,8 @@ class Portrait:
         v, f = self.v, self.faces
         if lod:
             v, f = reduce_mesh(v, f, (0, 3.8, 11.5)[lod])
+        else:
+            v, f = refine(v, f)
         n = normals(v, f)
         # Mild cavity shading on folds and the backs of the ears.
         dist, neighbours = cKDTree(v).query(v, k=15)
@@ -169,7 +190,7 @@ class Portrait:
         lip = smooth(11., 5., abs(my)+ax*.19)*smooth(-85., self.lips, z)*width
         tone *= 1.+lip[:, None]*[.015, -.31, -.21]
         fold = smooth(2.4, .2, abs(my))*smooth(24., 13., ax)*front
-        tone *= 1-.49*fold[:, None]
+        tone *= 1-.30*fold[:, None]
         # Only the mucosa facing inwards borders the mouth cavity. A hard
         # depth cut also blackens the outer cheeks on narrower faces.
         inside = smooth(15., 4., abs(my))*smooth(22., 14., ax)*front
@@ -188,11 +209,53 @@ class Portrait:
         arch = smooth(25., 11., abs(dx))*smooth(22., 3., abs(y-28.))*front
         jaw = smooth(1., -2., my)*smooth(38., -36., z)*smooth(58., 26., ax)
         neck = smooth(-35., -111., y)*smooth(-76., -29., z)
-        weights = np.stack((lid, arch, jaw, neck))
+        corner = np.exp(-((ax-19.)/12.)**2 - (my/11.)**2)*front
+        jaw *= 1.-corner
+        weights = np.stack((lid, arch, jaw, neck, corner))
         part = np.argmax(weights, axis=0)
-        bone = np.choose(part, [1+(x > 0).astype(int), 3+(x > 0).astype(int), 5, 8])
+        bone = np.choose(part, [1+(x > 0).astype(int), 3+(x > 0).astype(int), 5, 8, 9+(x > 0).astype(int)])
         uv = np.column_stack((x, y))*.005
         self.add(v, f, uv, np.clip(tone, .01, 1.), .10, bone, weights.max(axis=0), n)
+
+    def filaments(self):
+        # Individual brows and upper lashes. Fit roots to the wearer's
+        # own skin and attach them to the same moving pivots as the lids.
+        rng = np.random.default_rng(8143+self.id)
+        front = self.v[(self.v[:, 2] < -56.) & (self.v[:, 1] > 4.)]
+        tree = cKDTree(front[:, :2])
+        for side in (-1, 1):
+            for brow in (True, False):
+                count = 94 if brow else 36
+                t = np.linspace(0., 1., 5)[None]
+                along = (np.arange(count)[:, None]+rng.random((count, 1)))/count
+                if brow:
+                    x = 10.+41.*along
+                    arc = (x-32.)*.046
+                    y = 28.-6.4*arc*arc+2.25*arc+1.7*np.cos(self.id)
+                    y += rng.uniform(-3., 1.65, (count, 1))*(1.16-.37*along)
+                    length = rng.uniform(2.4, 5.2, (count, 1))
+                    u = x+t*length*(.5+.6*along)
+                    w = y+t*length*(.93-1.42*along)+.73*np.sin(t*np.pi)
+                    width = .20
+                else:
+                    dx = -10.3+21.6*along
+                    x = self.eye+dx
+                    y = 12.26-.029*dx*dx+.089*dx
+                    length = rng.uniform(2.4, 4.7, (count, 1))*(.45+.84*along)
+                    u = x+t*length*(along-.19)
+                    w = y+length*t*(.26+.54*t)
+                    width = .159
+                d, idx = tree.query(np.column_stack((side*u.ravel(), w.ravel())), k=6)
+                proximity = 1./(.2+d*d)
+                z = ((front[idx, 2]*proximity).sum(1)/proximity.sum(1)).reshape(u.shape)
+                if brow:
+                    z = z+.48-1.54*np.sin(t*2.35)
+                else:
+                    z = z[:, :1]+.63-length*t*1.12
+                path = np.stack((side*u, w, z), axis=-1)
+                radius = width*rng.uniform(.67, 1.27, (count, 1))*(1.-.94*t)
+                self.locks(path, np.array([0., .54, -1.]), radius, 3,
+                           rng.uniform(.68, 1.52, count), joint=(3 if brow else 1)+int(side > 0))
 
     def pupils(self, lod):
         h, w = [(20, 32), (11, 16), (6, 9)][lod]
@@ -205,7 +268,7 @@ class Portrait:
             v[:, 2] -= .68*smooth(7., 1.2, np.linalg.norm(v[:, :2], axis=1))
             self.add(v+[self.eye*side, 8.6, -78.], f, v[:, :2]/6., self.iris, .30, 6+int(side > 0), n=n)
 
-    def locks(self, path, outward, radius, sides, shade, twist=0.):
+    def locks(self, path, outward, radius, sides, shade, twist=0., joint=None):
         """Close a bundle of swept locks around a path on the scalp."""
         count, height, _ = path.shape
         def unit(v):
@@ -222,8 +285,14 @@ class Portrait:
         tone = (self.hair * shade.reshape(-1, 1))[:, None, None] * (1.-.24*t[..., None])
         block = grid(height, sides+1)
         faces = block[None] + np.arange(count)[:, None, None]*height*(sides+1)
+        weight = 1.
+        if joint is None:
+            # One side per lock. Splitting a strand at the parting opens
+            # cracks as the two sides react to a sudden change of direction.
+            joint = np.repeat(11+(path[:, -1, 0] > 0), height*(sides+1))
+            weight = np.tile(.68*smooth(.28, 1., t).ravel(), count)
         self.add(positions.reshape(-1, 3), faces.reshape(-1, 3), uv.reshape(-1, 2),
-                 tone.reshape(-1, 3), .56, n=surface.reshape(-1, 3))
+                 tone.reshape(-1, 3), .56, joint, weight, surface.reshape(-1, 3))
 
     def scalp(self, lod):
         # Trace ribbons across the actual scalp. Use a smoothed radius field
@@ -355,7 +424,21 @@ class Portrait:
                 s += np.sin(t*12.+j)*.021*t
                 v, n = ribbons(s, .56+t*(tail-.56), .7+2.6*np.sin(t*np.pi), (1.-abs(width))*1.6)
                 tone = self.hair*rng.uniform(.8, 1.6)
-                self.add(v, grid(k, 3), np.c_[width.ravel()*.32, t.ravel()], tone, .56, n=n)
+                self.add(v, grid(k, 3), np.c_[width.ravel()*.32, t.ravel()], tone, .56,
+                         11+int(a > 0), smooth(.12, 1., t.ravel()), n)
+        if lod == 0:
+            # Fine wisps over the silhouette and a few damp strands down
+            # the temples. No transparent cards or alpha sorting.
+            count, k = (84 if short else 160), 11
+            a = rng.uniform(-np.pi, np.pi, (count, 1))
+            t = np.linspace(0., 1., k)
+            bend = rng.uniform(-.11, .13, (count, 1))
+            theta = a+t*bend+.021*np.sin(t*7.+a*4.)
+            length = .38+t*rng.uniform(.48, .655 if short else .718, (count, 1))
+            lift = rng.uniform(1., 6., (count, 1))*np.sin(t*2.7)+.75
+            v, n = ribbons(theta, length, lift, 0.)
+            radius = rng.uniform(.22, .58, (count, 1))*(1.-t*.94)
+            self.locks(v.reshape(-1, k, 3), n.reshape(-1, k, 3), radius, 3, rng.uniform(.7, 1.7, count))
         if self.id in [1, 2, 3]:
             # Bound hair, held well behind the collar.
             h, w = [(20, 38), (11, 24), (6, 10)][lod]
@@ -366,12 +449,14 @@ class Portrait:
             if self.id == 2:
                 volume += (.054*np.sin(a*23.+t*9)*np.cos(t*17))[...,None]
             v = centre+shape*volume*([60., 55., 51.] if self.id == 2 else [45., 43., 42.])
-            self.add(v.reshape(-1, 3), grid(h, w), np.c_[((a+t*.78)*2).ravel(), t.ravel()], self.hair, .56)
+            self.add(v.reshape(-1, 3), grid(h, w), np.c_[((a+t*.78)*2).ravel(), t.ravel()], self.hair, .56, 13)
 
     def bake(self, stream, lod):
         self.parts, self.tris, self.total = [], [], 0
         self.face(lod)
         self.pupils(lod)
+        if lod == 0:
+            self.filaments()
         self.scalp(lod)
         points = np.concatenate(self.parts).astype('<f4')
         faces = np.concatenate(self.tris).astype('<i4')

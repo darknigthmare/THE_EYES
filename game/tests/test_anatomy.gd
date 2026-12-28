@@ -129,6 +129,8 @@ func _test_costume(role: String) -> void:
 	actor.velocity = Vector3.FORWARD*5.0
 	actor.bob_time = 1.2
 	rig.pose(actor,1.0/60)
+	_check(rig.locks.size() == 3 and rig.hair_speed.length() > 0.1 and rig.hair_offset.length() < 0.14,role+" damped lock limits")
+	_check(rig.locks[0].rotation != rig.locks[1].rotation and rig.locks[0].rotation != rig.locks[2].rotation,role+" independent temples and knot")
 	_check(rig.hem_speed[0].length() > 0.1 and absf(rig.hems[0].rotation.x) < 0.1,role+" fabric responds with inertia")
 	rig.pose(actor,0.2)
 	_check(rig.hems[0].rotation.x != rig.hems[1].rotation.x,role+" hems move independently")
@@ -145,6 +147,8 @@ func _test_costume(role: String) -> void:
 	_check(rig.fear > 0.95 and maxf(rig.elbows[0].rotation.x,rig.elbows[1].rotation.x) > 2.0 and absf(rig.skull.rotation.y) > 0.2,role+" covers face and turns away")
 	_check(rig.jaw.rotation.x < -0.07 and rig.brows[0].position.y > 0.032,role+" gasp opens jaw and lifts the brows")
 	_check(rig.pupils[0].rotation.x > 0.07 and rig.eyelids[0].scale.y > 1.,role+" eye opens after the flinch")
+	_check(rig.lip_corners[0].position.x < -0.02 and rig.lip_corners[1].position.x > 0.02,role+" lips pull apart while gasping")
+	_check(rig.exertion > 0.0 and rig.exertion == float(rig.expression.get_shader_parameter(&"exertion")) and second.rig.exertion == 0.0,role+" individual sweat response")
 	_check(second.rig.jaw.rotation.x == 0.0 and second.rig.fear == 0.0,role+" no expression leakage")
 	second.queue_free()
 	actor.carrying = 0
@@ -157,6 +161,7 @@ func _test_costume(role: String) -> void:
 	actor.respawn_shield = 0.0
 	actor.damage(10.0)
 	rig.pose(actor,0.07)
+	_check(absf(rig.lip_corners[0].position.y-rig.lip_corners[1].position.y)>0.0001 and is_equal_approx(rig.injury,0.1),role+" asymmetric wince follows damage")
 	_check(rig.recoil > 0.0 and rig.spine.rotation.y > 0.1,role+" reacts to actual damage")
 	actor.crouching = true
 	rig.pose(actor,0.2)
@@ -171,6 +176,7 @@ func _test_costume(role: String) -> void:
 	rig.pose(actor,0.5)
 	_check(rig.skull.global_transform == previous,role+" reduced idle motion")
 	_check(rig.jaw.rotation.x == 0.0 and rig.eyelids[0].scale.y == 1.0,role+" no involuntary blink or gasp with reduced motion")
+	_check(rig.focus == Vector2.ZERO and rig.hair_speed == Vector3.ZERO and rig.hair_offset == Vector3.ZERO,role+" no saccades or free hair motion in reduced mode")
 	_check(rig.hem_speed[0] == Vector2.ZERO and rig.hems[0].rotation == Vector3.ZERO and rig.recoil == 0.0,role+" reduced motion clears spring and recoil state")
 	actor.queue_free()
 

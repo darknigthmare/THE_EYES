@@ -28,6 +28,22 @@ func has_cargo(actor: EyesSurvivor) -> bool:
 	var id = actor.get_instance_id()
 	return state.carried_relic(id) >= 0 or state.ember_owner == id or third.has_cargo(actor)
 
+# Hand display reads the same ownership as deposit and release. A shelf
+# may be hidden while carried, so share geometry without moving its root.
+func cargo_source(actor: EyesSurvivor) -> Node3D:
+	if actor.carrying >= 0:
+		return game.arena.motes[actor.carrying]
+	var id := actor.get_instance_id()
+	var relic: int = state.carried_relic(id)
+	if relic >= 0:
+		return apparatus.relic_nodes[relic]
+	if state.ember_owner == id:
+		return apparatus.ember
+	var cell: int = third.state.carried_cell(id)
+	if cell >= 0:
+		return apparatus.third.cell_nodes[cell]
+	return null
+
 func release(actor: EyesSurvivor) -> void:
 	state.release_actor(actor.get_instance_id())
 	third.release(actor)
