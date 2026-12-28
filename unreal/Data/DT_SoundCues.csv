@@ -98,6 +98,11 @@ halo_felt,halo_felt.wav,1,0,1000,False,Bell 3 · Halo (felt)
 vessel_felt,vessel_felt.wav,1,0,1000,False,Bell 4 · Vessel (felt)
 buckle,buckle.wav,1,0,1100,False,Damper buckle
 runner,runner.wav,1,0,2700,False,Bell wheels scrape
+filecase,filecase.wav,1,0,2100,False,Display shutters lift
+vice,vice.wav,1,0,1600,False,A cradle locks
+return_spring,return_spring.wav,1,0,2600,False,A spring kicks back
+exchange,exchange.wav,2,0,2900,False,Shelves shifting
+slip,slip.wav,1,0,900,False,A paper tab folds
 flint,flint.wav,1,0,1700,False,A wick catches
 snuff,snuff.wav,1,0,1900,False,A flame dies
 potsherd,potsherd.wav,1,150,1100,False,Pottery knocks

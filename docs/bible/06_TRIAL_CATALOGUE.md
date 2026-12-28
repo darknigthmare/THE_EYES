@@ -404,9 +404,11 @@ A fall lands on a lower service shelf while it remains above the heat line, then
 
 ## T24 — The Memory Vault
 
-**Status / realm:** v0.2 implemented physical subset; full Labyrinth of Shadows and Dollhouse versions planned. **Skill:** distributed memory and object identification. **Goal:** retrieve four objects matching a displayed ordered set.
+**Status / realm** — Playable in the Second Observance, Seeded Mix and the Workshop. Realm-specific aisle layouts remain open. **Skill** — Distributed memory and object identification. **Goal** — Retrieve four objects matching a displayed ordered set.
 
-**Implemented subset:** four target relics selected from six named shapes, actual pickup/carry movement, and four indexed physical cradles. Each cradle validates its exact target ID; accepted placements are permanent and a wrong deposit retains the carried object. Moving decoys, split-team demonstrations, and realm-specific storage wings below remain production proposals.
+**Current observatory rules** — Each entry has a physical miniature, name and raised stamp. Read both faces for 8 seconds, or 12 in practice. A Register squad sees the first pair and then the second. Its next viewing shows all four. R at the desk pins a visible entry. Each reader may share one. R with cargo raises it for a closer look. Each successful transfer locks its pan and retires the corresponding note. The Register cycle lasts 120 seconds from the first viewing or checkout. Expiry returns loose cargo and clears the notes. The four targets and all locks persist.
+
+Blackout can cover a shelf name, leaving the object's shape and stamp in view. False Witness can appear with a copy and warn of a transfer between two free non-targets. Claiming either before the 2.4 second warning ends cancels the exchange. A copy has no pickup or deposit command. The Eye cannot move a requested item.
 
 The vault briefly displays four relics with shape, symbol, and spoken or written name. Players then enter storage aisles containing real objects and clearly distinguishable near matches. A reference replay is available at the cost of time. The task is not dependent on tiny texture differences or color alone.
 

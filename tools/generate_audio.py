@@ -830,6 +830,42 @@ def generate_vigil():
     write("shuffle",1.75,tread)
 
 
+def generate_property():
+    """Slats folding into a case, a loose ticket, fired clay and a sprung catch."""
+    def drawer(name, contacts, duration, weight, steel):
+        frame = band(191.*weight,63.)
+        plate = band(611.*weight,71.)
+        teeth = band(1643.*weight,122.)
+        drag = band(964.,203.)
+
+        def knock(t,d,rng):
+            noise = rng.uniform(-1.,1.)
+            drive = 0.
+            for start,strength in contacts:
+                if start<=t<start+.141:
+                    dt = t-start
+                    drive += strength*math.exp(-57.*dt)*min(1.,dt*918.)
+            charge = drive*noise
+            scrape = pulse(t,.015,d*.715)*drag(noise)
+            low = .54*frame(charge)+.31*plate(charge)
+            high = .28*teeth(charge)+.128*scrape
+            return min(1.,(d-t)*119.)*(low+steel*high)
+        write(name,duration,knock)
+
+    drawer("filecase",[(.01,1.),(.061,.34),(.127,.46),(.176,.71),
+                       (.238,.6),(.297,.92),(.332,.37)],.62,.819,1.3)
+    drawer("vice",[(.01,.36),(.056,.41),(.162,1.17),(.189,.71)],.46,.63,1.03)
+    drawer("return_spring",[(.001,.82),(.036,.58),(.114,.94),(.231,.52),
+                            (.31,.33),(.378,.28)],.594,1.31,1.6)
+    drawer("exchange",[(.012,.91)]+[(.141+i*.085,.44) for i in range(9)]
+           +[(.974,.97),(1.026,.62)],1.32,.835,1.22)
+    fiber, snap = band(2451.,785.), band(486.,173.)
+    def note(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        return .39*snap(x)*pulse(t,.137,.064)+.29*fiber(x)*(pulse(t,.009,.103)+pulse(t,.126,.112))
+    write("slip",.269,note)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -857,6 +893,7 @@ def main():
     generate_bells()
     generate_clock()
     generate_vigil()
+    generate_property()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

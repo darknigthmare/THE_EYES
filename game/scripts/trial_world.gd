@@ -17,6 +17,8 @@ func configure(p_game, p_state, p_apparatus: EyesTrialApparatus) -> void:
 	state = p_state
 	apparatus = p_apparatus
 	clock_operator = 0
+	state.cards.timed = game.director.extended
+	state.cards.team = state.cards.timed and game.session_mode=="squad"
 	state.gears.timed = game.director.extended
 	state.vigil.timed = game.director.extended
 	third = ThirdWorld.new()
@@ -78,7 +80,10 @@ func apparatus_options(actor: EyesSurvivor) -> Array[Dictionary]:
 	options.append_array(third.options(actor))
 	var id = actor.get_instance_id()
 	if state.trial_for_slot("silent") == "vault" and not game.director.seals.silent:
-		options.append(_command("vault_read",0,Props.VAULT_DESK,2.7,"[ E ]  Read the four relics / eight-second display"))
+		var instruction := "[ E ]  Show the four relics  /  %ds"%int(state.cards.STUDY if state.cards.lesson else state.cards.WINDOW)
+		if state.cards.shown>0.:
+			instruction = "[ R ]  Pin a visible row   /   %.1fs"%state.cards.shown
+		options.append(_command("vault_read",0,Props.VAULT_DESK,2.7,instruction))
 		var relic: int = state.carried_relic(id)
 		if relic >= 0:
 			for i in range(4):
@@ -87,7 +92,7 @@ func apparatus_options(actor: EyesSurvivor) -> Array[Dictionary]:
 		elif actor.carrying < 0 and state.ember_owner != id and not third.has_cargo(actor):
 			for i in range(6):
 				if state.relic_available(i):
-					options.append(_command("vault_pickup",i,Props.RELIC_POSITIONS[i],1.9,"[ E ]  Carry %s / G returns it to its shelf" % Props.RELIC_NAMES[i]))
+					options.append(_command("vault_pickup",i,shelf(i),1.9,shelf_hint(i)))
 	if state.trial_for_slot("echoes") == "ritual" and not game.director.seals.echoes:
 		if state.ember_owner == 0 and state.ritual_index < 5 and not has_cargo(actor) and actor.carrying < 0:
 			options.append(_command("ember_pickup",0,Props.EMBER_POSITION,1.8,"[ E ]  Take the shared ember"))
@@ -126,6 +131,11 @@ func nearest(actor: EyesSurvivor) -> Dictionary:
 
 func interact(actor: EyesSurvivor, direction: int = 1, reset: bool = false) -> bool:
 	var option = nearest(actor)
+	if direction<0 and not reset:
+		if option.get("kind")=="vault_read" and state.cards.shown>0.:
+			return perform(actor,"vault_note")
+		if state.carried_relic(actor.get_instance_id())>=0:
+			return perform(actor,"vault_inspect")
 	if option.is_empty():
 		return false
 	if reset:
@@ -163,14 +173,16 @@ func perform(actor: EyesSurvivor, kind: String, index: int = 0, direction: int =
 		return third.perform(actor,kind,index)
 	match kind:
 		"vault_read":
-			if state.trial_for_slot("silent") != "vault" or not _within(actor,Props.VAULT_DESK,2.7):
+			if not _within(actor,Props.VAULT_DESK,2.7) or not state.read_vault():
 				return false
-			apparatus.show_vault_reference()
-			if actor == game.player:
-				game.ui.toast("The target relics are shown above the vault. Four cradles, four exact identities.",4)
+			apparatus.refresh(0.)
 			return true
+		"vault_note":
+			return _within(actor,Props.VAULT_DESK,2.7) and state.mark_cradle(id)
+		"vault_inspect":
+			return state.weigh_relic(id)
 		"vault_pickup":
-			if index < 0 or index >= 6 or actor.carrying >= 0 or third.has_cargo(actor) or not _within(actor,Props.RELIC_POSITIONS[index],1.9):
+			if index < 0 or index >= 6 or actor.carrying >= 0 or third.has_cargo(actor) or not _within(actor,shelf(index),1.9):
 				return false
 			return state.pickup_relic(id,index)
 		"vault_deposit":
@@ -214,6 +226,17 @@ func perform(actor: EyesSurvivor, kind: String, index: int = 0, direction: int =
 
 func step(delta: float) -> void:
 	third.step(delta)
+	if state.live and not game.get_tree().paused and not state.vault_carriers.is_empty():
+		for id in state.vault_carriers.keys():
+			var found := false
+			for member: EyesSurvivor in game.actors:
+				if member.get_instance_id()!=id or not _valid(member):
+					continue
+				var at := member.global_position
+				found = at.is_finite() and absf(at.x)<=27. and absf(at.z)<=24. and at.y>=-2. and at.y<=10.
+				break
+			if not found:
+				state.release_actor(id)
 	if state.trial_for_slot("echoes") != "ritual":
 		return
 	if not state.live or game.get_tree().paused or game.director.seals.echoes:
@@ -235,6 +258,44 @@ func step(delta: float) -> void:
 	state.charge_ritual(delta,occupied)
 	if apparatus.candles!=null:
 		apparatus.candles.procession(game,carrier,delta)
+
+
+func shelf(id: int) -> Vector3:
+	return Props.RELIC_POSITIONS[state.cards.rack.find(id)]
+
+
+func shelf_hint(id: int) -> String:
+	if state.cards.covered==state.cards.rack.find(id):
+		return "[ E ]  Carry object   /   Label obscured. Inspect in hand."
+	return "[ E ]  Carry %s      [ G ]  Return to shelf"%state.cards.describe(id)
+
+
+func vault_display(actor: EyesSurvivor) -> String:
+	if not _valid(actor):
+		return ""
+	var id := actor.get_instance_id()
+	var held: int = state.carried_relic(id)
+	var cards: TrialSet.CardIndex = state.cards
+	var nearby := actor.global_position.distance_squared_to(Props.VAULT_DESK)<=6.4*6.4
+	var note := cards.compare(id,held,state.vault_targets)
+	if held<0 and not nearby and note.is_empty():
+		return ""
+	var word := "VAULT    %d / 4"%(4-state.vault_cradles.count(-1))
+	if held>=0:
+		word = cards.describe(held)
+	if cards.left>0.:
+		word += "    %ds"%ceili(cards.left)
+	if cards.shown>0. and nearby and game.has_sight(actor.target_point(),Props.VAULT_DESK+Vector3.UP*2.):
+		var rows := PackedStringArray()
+		for i in 4:
+			if cards.seen(i):
+				rows.append("%d %s"%[i+1,Props.RELIC_NAMES[state.vault_targets[i]]])
+		return word+"     %.1fs"%cards.shown+"\n"+"    ".join(rows)
+	if not note.is_empty():
+		return word+"\n"+note
+	if held>=0:
+		return word+"\nR  Inspect    /    G  Return to shelf"
+	return word+"\nE   View the desk. R   Pin one row."
 
 
 func flame_guard(id: int) -> bool:
@@ -341,13 +402,13 @@ func assign_slot(data: Dictionary, slot: String) -> bool:
 						reserved = true
 				if reserved:
 					continue
-				var d = actor.global_position.distance_to(Props.RELIC_POSITIONS[relic])
+				var d = actor.global_position.distance_to(shelf(relic))
 				if d < distance:
 					distance = d
 					nearest_relic = relic
 			if nearest_relic < 0:
 				return false
-			return _assign(data,"vault_pickup",Props.RELIC_POSITIONS[nearest_relic]+Vector3(0,0,1.0),nearest_relic)
+			return _assign(data,"vault_pickup",shelf(nearest_relic)+Vector3(0,0,1.0),nearest_relic)
 		"ritual":
 			if state.ritual_index >= 5:
 				return _assign(data,"ritual_hold",Props.RITUAL_CENTER+Vector3(0,0,2.0))

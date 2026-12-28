@@ -17,6 +17,8 @@ var last_ability := 0.0
 var display_pose := ""
 var gripping := false
 var extension := Vector2.ZERO
+var examining := false
+var scrutiny := 0.
 var cargo := Node3D.new()
 var held_source: Node3D
 var half := Vector3.ONE*.075
@@ -210,6 +212,8 @@ func step(actor: EyesSurvivor, delta: float, carrying_item: bool, reviving: bool
 		hide()
 		return
 	var aim := _gesture(actor,reviving,carrying_item,reduced)
+	if display_pose=="carry" and examining:
+		aim = Vector2.ONE
 	var blend := 1. if reduced else 1.-exp(-14.*delta)
 	extension = extension.lerp(aim,blend)
 	visible = extension.length_squared()>.008
@@ -221,6 +225,8 @@ func step(actor: EyesSurvivor, delta: float, carrying_item: bool, reviving: bool
 	var breath := 0. if reduced else sin(actor.bob_time*1.38)
 	var effort := 1.-clampf(actor.stamina/actor.params.stamina,0.,1.)
 	cargo.position = Vector3(.006*breath,-.218-.33*(.78-extension.x)-.005*breath*breath,-.436+.005*breath)
+	scrutiny = move_toward(scrutiny,1. if examining and cargo.visible else 0.,1. if reduced else 5.2*delta)
+	cargo.position += Vector3(0,.039,.037)*scrutiny
 	expression.set_shader_parameter("winded",effort)
 	expression.set_shader_parameter("grip",maxf(extension.x,extension.y))
 	expression.set_shader_parameter("injury",1.-actor.health/100.)

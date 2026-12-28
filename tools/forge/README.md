@@ -282,3 +282,12 @@ and the 2.4 m cloth width when changing the folds. The screen turns at
 a radius of 3.12 m. Its longitudinal plane matches `Vigil.crosses`. Check
 the two inscriptions on every vessel, the copied order, hand-held volume,
 warm light, smoke and approach lanes in `capture_vigil.gd`.
+
+## Property Office
+
+`mementos.py` builds `bureau property catch name_cover chart_flap
+reliquary` plus `stamp0` to `stamp5` and `relic0` to `relic5`. The base
+of a relic sits on its zero plane. Keep the same identity across shelf,
+hand, locked cradle, copy and miniature. Both covers must retract toward
+the case so that readers below the top row can see the names. The
+raised marks stay with their objects if the two spare ones trade shelves.

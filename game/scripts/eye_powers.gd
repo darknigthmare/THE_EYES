@@ -69,6 +69,12 @@ func preview(power: String, at: Vector3) -> String:
 	var state := status(power,at)
 	if state!="ready":
 		return state
+	var shelf := shelf_at(at)
+	if shelf>=0:
+		if power=="blackout":
+			return "aisle"
+		if game.director.trial_set.relic_available(game.director.trial_set.cards.rack[shelf]):
+			return "forgery"
 	if power=="blackout" and flame_at(at)>=0:
 		return "snuff"
 	if power=="witness" and near_tablet(at):
@@ -108,6 +114,13 @@ func issue(power: String, at: Vector3) -> bool:
 			game.director.trial_set.third.rattle()
 		elif near_register(at):
 			game.recital.plant(game.elapsed,LIFE,posmod(game.seed_value+count*3,4))
+		var shelf := shelf_at(at)
+		if shelf>=0:
+			var rules: TrialSet = game.director.trial_set
+			var id := rules.cards.rack[shelf]
+			if rules.relic_available(id):
+				witness.carry_copy(game.apparatus.relic_nodes[id])
+				rules.warn_decoy(id)
 		if near_tablet(at):
 			var radial := at-EyesTrialApparatus.RITUAL_CENTER
 			game.director.trial_set.warn_veil(atan2(radial.x,radial.z))
@@ -121,6 +134,24 @@ func issue(power: String, at: Vector3) -> bool:
 	else:
 		warn(at)
 	return true
+
+
+func _vault() -> bool:
+	return game.hall==null and not game.director.seals.silent and game.director.trial_for_slot("silent")=="vault"
+
+
+func shelf_at(at: Vector3) -> int:
+	if not _vault():
+		return -1
+	var closest := TrialSet.CardIndex.AIM*TrialSet.CardIndex.AIM
+	var best := -1
+	for i in 6:
+		var point := EyesTrialApparatus.RELIC_POSITIONS[i]
+		var d := point.distance_squared_to(at)
+		if d<closest and game.has_sight(at+Vector3.UP,point+Vector3.UP*1.35):
+			best = i
+			closest = d
+	return best
 
 
 func _ritual() -> bool:
@@ -258,6 +289,11 @@ func input(power: String) -> void:
 	if not hit.is_empty() and issue(power,hit.position):
 		if reason in ["rail","invert","snuff","veil"]:
 			return # The station identifies the affected mechanism for both roles.
+		elif reason=="aisle":
+			game.ui.toast("Blackout    /    The shelf name will close.",2.2)
+		elif reason=="forgery":
+			if game.director.trial_set.cards.requested<0:
+				game.ui.toast("False Witness    /    An imitation in its hands.",2.3)
 		elif reason=="diagram":
 			game.ui.toast("Blackout    /    The front ratio diagram will close.",2.2)
 		elif reason=="mute":
@@ -302,6 +338,8 @@ func _lower() -> void:
 				nearest = distance
 		if candidate!=null:
 			fixtures[candidate] = candidate.light_energy
+	if _vault():
+		game.director.trial_set.cards.covered = shelf_at(zone)
 	if _ritual():
 		var victim: int = game.director.trial_set.vigil.threatened
 		game.director.trial_set.extinguish(game.trial_world.flame_guard(victim))
@@ -321,6 +359,8 @@ func _restore() -> void:
 		if is_instance_valid(light):
 			light.light_energy = fixtures[light]
 	fixtures.clear()
+	if game.director!=null and _vault():
+		game.director.trial_set.cards.covered = -1
 	if game.director!=null and _ritual() and game.director.trial_set.vigil.threatened>=0:
 		game.director.trial_set.vigil.change()
 	if game.director!=null and _clock():
@@ -337,6 +377,8 @@ func _restore() -> void:
 func reset() -> void:
 	_restore()
 	attention.clear()
+	if game.director!=null and _vault():
+		game.director.trial_set.cards.stop_swap()
 	if game.director!=null and _ritual():
 		game.director.trial_set.vigil.opening = 0.
 		game.director.trial_set.vigil.turning = 0.

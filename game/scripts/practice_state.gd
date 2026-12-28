@@ -97,13 +97,13 @@ static func catalogue() -> Array[Dictionary]:
 			"trial_id": "vault", "slot_id": "silent", "title": "The Memory Vault",
 			"summary": "Memorize the four relics and fill their matching north-west cradles.",
 			"instructions": [
-				"Read the north-west memory desk with E. For eight seconds, it shows the relic required by each of the four numbered cradles.",
-				"Find that relic among the six on the southern shelves and pick it up with E.",
-				"Return to the matching cradle and press E. You can carry only one relic at a time.",
-				"Use the desk again to review the targets. A wrong deposit keeps the relic in your hands; G returns it to its shelf.",
+				"E shows four relics at the north-west desk. Practice gives you 12s. Live play gives 8s. R pins one visible row.",
+				"Find a matching shelf in the south. Check its shape and stamp even if a sign is covered. E takes the object.",
+				"Press R to lift your item for inspection. Carry it to the matching cradle and press E. Each fit is permanent.",
+				"Repeat the reading to see all four together. A wrong placement keeps the item in hand. G returns it to its shelf.",
 			],
 			"checkpoints": "Every correctly filled cradle stays filled.",
-			"controls": "E read / pick up / deposit · G return relic",
+			"controls": "E read / take / place · R pin / inspect · G return",
 		},
 		{
 			"trial_id": "ritual", "slot_id": "echoes", "title": "The Ritual Circle",

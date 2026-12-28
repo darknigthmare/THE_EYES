@@ -604,8 +604,8 @@ func _update_commands(aim: Dictionary, energy: float) -> void:
 		targets.trap = "LIVE"
 	for key: String in ["witness","blackout"]:
 		var state: String = aim.get(key,"floor")
-		valid[key] = state in ["ready","register","shake","shutter","rail","mute","invert","diagram","snuff","veil"]
-		targets[key] = {"ready":"AIM OK","register":"FALSE ECHO","shake":"CAGE JOLT","shutter":"SHUT CLUE","rail":"ARM RAIL","mute":"MUTE SCORE","invert":"SHIFT LEVER","diagram":"SHUT RATIO","snuff":"SNUFF FLAME","veil":"TURN VEIL","opening":"REOPENING","protected":"PROTECTED","blocked":"BLOCKED","range":"OUT OF RANGE","busy":"IN EFFECT"}.get(state,"AIM AT FLOOR")
+		valid[key] = state in ["ready","register","shake","shutter","rail","mute","invert","diagram","snuff","veil","aisle","forgery"]
+		targets[key] = {"ready":"AIM OK","register":"FALSE ECHO","shake":"CAGE JOLT","shutter":"SHUT CLUE","rail":"ARM RAIL","mute":"MUTE SCORE","invert":"SHIFT LEVER","diagram":"SHUT RATIO","aisle":"HIDE NAME","forgery":"COPY ITEM","snuff":"SNUFF FLAME","veil":"TURN VEIL","opening":"REOPENING","protected":"PROTECTED","blocked":"BLOCKED","range":"OUT OF RANGE","busy":"IN EFFECT"}.get(state,"AIM AT FLOOR")
 	for power: String in command_rows:
 		var row: Dictionary = command_rows[power]
 		var spec: Dictionary = TrialDirector.POWER_SPECS[power]

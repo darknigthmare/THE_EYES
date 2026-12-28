@@ -190,6 +190,29 @@ Create **ST_AlternateTrialDefaultsRow** for 1 rows.
 | ClockPositions | Integer |
 | ClockCommandCooldownSeconds | Float |
 
+## [DT_PropertyDefaults](DT_PropertyDefaults.csv)
+
+Create **ST_PropertyDefaultsRow** for 1 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| RegisterSeconds | Float |
+| DisplaySeconds | Float |
+| StudySeconds | Float |
+| InspectionSeconds | Float |
+| CoverRadiusCm | Float |
+| SwapWarningSeconds | Float |
+
+## [DT_Relics](DT_Relics.csv)
+
+Create **ST_RelicRow** for 6 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| RelicIndex | Integer |
+| DisplayName | String |
+| Stamp | String |
+
 ## [DT_VigilDefaults](DT_VigilDefaults.csv)
 
 Create **ST_VigilDefaultsRow** for 1 rows.
@@ -509,7 +532,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 109 rows.
+Create **ST_SoundCueRow** for 114 rows.
 
 | Member | Blueprint type |
 | --- | --- |

@@ -827,6 +827,7 @@ func _physics_process(delta: float) -> void:
 		ui.study.step(self,delta)
 	if gloves != null:
 		var source := trial_world.cargo_source(player)
+		gloves.examining = director.trial_set.cards.inspecting.has(player.get_instance_id())
 		gloves.show_cargo(source)
 		var reviving: bool = squad_world != null and squad_world.player_rescuing
 		gloves.step(player,delta,source != null,reviving,punishment or echo_open)
@@ -2094,18 +2095,15 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 		soundscape.play("checkpoint",1.0,-12)
 		soundscape.machine("pawl")
 		arena.spray(EyesArena.STATIONS.relay+Vector3.UP*2,Color("dfbd79"))
-	elif kind in ["vault_pickup","vault_deposit"]:
-		soundscape.play("deposit" if kind=="vault_deposit" else "pickup",1.,-14)
-		if kind=="vault_deposit":
-			ui.toast("Vault cradle locked / %d of 4" % payload.deposited,3)
+	elif kind.begins_with("vault_"):
+		_property_feedback(kind,payload)
 	elif kind=="ember_taken" or kind.begins_with("ritual_"):
 		_vigil_feedback(kind,payload)
 	elif kind.begins_with("clock_") and kind!="clock_error":
 		_clock_feedback(kind,payload)
-	elif kind in ["vault_error","clock_error"]:
+	elif kind=="clock_error":
 		soundscape.play("fail",1.0,-17)
-		var messages = {"vault_error":"Wrong relic for this cradle. It remains in your hands; G returns it safely.","clock_error":"The constellation is not aligned. Reverse with R, or reset at the centre with X."}
-		ui.toast(messages[kind],4)
+		ui.toast("The constellation is not aligned. Reverse with R, or reset at the centre with X.",4)
 		for actor in actors:
 			if actor.get_instance_id() == int(payload.get("actor_id",0)):
 				last_noise = actor.global_position
@@ -2116,6 +2114,37 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 		_end_match(payload)
 	elif kind == "practice_completed":
 		_end_practice(payload)
+
+func _property_feedback(kind: String, payload: Dictionary) -> void:
+	var desk := EyesTrialApparatus.VAULT_DESK+Vector3.UP*2.28
+	var cradle: int = payload.get("cradle",-1)
+	var pan := EyesTrialApparatus.CRADLE_POSITIONS[cradle]+Vector3.UP*.82 if cradle>=0 else desk
+	match kind:
+		"vault_read":
+			soundscape.play_at("filecase",desk,.94,-11)
+			if payload.split:
+				ui.toast("Cradles 1–2, then 3–4. Replay for all four.",3.)
+		"vault_note":
+			soundscape.play_at("slip",desk,1.04,-9)
+		"vault_pickup":
+			soundscape.play_at("potsherd",trial_world.shelf(payload.relic)+Vector3.UP,.76,-10)
+		"vault_deposit":
+			soundscape.play_at("vice",pan,.97+.024*cradle,-9)
+			ui.toast("Cradle %d secured    /    %d of 4"%[cradle+1,payload.deposited],2.65)
+		"vault_error":
+			soundscape.play_at("return_spring",pan,.92,-6)
+			last_noise = pan
+			noise_memory = 6.
+			ui.toast("Cradle %d refused the item. You still have it."%(cradle+1),3.1)
+		"vault_timeout":
+			soundscape.play_at("filecase",desk,.64,-9)
+			ui.toast("Checkouts expired. %d cradles remain secure."%payload.deposited,3.8)
+		"vault_warn","vault_shift":
+			for id in [payload.relic,payload.partner]:
+				soundscape.play_at("exchange",trial_world.shelf(id)+Vector3.UP,.83 if kind=="vault_warn" else 1.18,-10)
+			if kind=="vault_warn":
+				ui.toast("Two shelf positions will change in 2.4s. Check their stamps.",2.36)
+
 
 func _vigil_feedback(kind: String, payload: Dictionary) -> void:
 	var centre := EyesTrialApparatus.RITUAL_CENTER
@@ -2344,6 +2373,11 @@ func _update_hud() -> void:
 	if cell >= 0:
 		objective = "CELL %d / LANTERN %d%%\nHold E at refuge %d. Lit refuges recharge; G returns cargo." % [cell+1,ceili(director.trial_set.third.charge_for(player.get_instance_id())),cell+1]
 	var score_view := false
+	if not eye_mode and director.trial_for_slot("silent")=="vault" and not director.seals.silent and player.carrying<0 and cell<0 and director.trial_set.ember_owner!=player.get_instance_id():
+		var memory := trial_world.vault_display(player)
+		if not memory.is_empty():
+			score_view = true
+			objective = memory
 	if not eye_mode and director.trial_for_slot("echoes")=="ritual" and not director.seals.echoes and player.carrying<0 and carried_relic<0 and cell<0:
 		var tablet := trial_world.vigil_display(player)
 		if not tablet.is_empty():

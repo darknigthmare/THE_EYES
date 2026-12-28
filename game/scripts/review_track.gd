@@ -18,6 +18,7 @@ const ACTIONS := {
 	"delivery":"Whisper delivered","relay_checkpoint":"Relay banked","vault_deposit":"Relic secured",
 	"ritual_vessel":"Vessel lit","light_deposit":"Lamp aligned","strings_cut":"Rope cut","chime_strike":"Bell struck",
 	"echo_error":"Incorrect glyph","vault_error":"Cradle refused the relic","ritual_error":"Ember returned",
+	"vault_read":"Catalogue opened","vault_warn":"Transfer pending","vault_shift":"Shelves changed","vault_timeout":"Loans returned",
 	"ritual_warn":"Wick in danger","ritual_timeout":"Vigil expired","ritual_veil":"Veil drawn",
 	"ritual_snuff":"Wick extinguished","ritual_guard":"Wick protected","ritual_mourning":"Eye regen halved",
 	"clock_error":"Wrong alignment","clock_reset":"Clock reset","clock_timeout":"Clock ran out",
@@ -36,6 +37,7 @@ const ACTIONS := {
 const IMPORTANT := ["begin","practice","hunt","escape","first_escape","hunt_timeout","escape_timeout","all_eliminated",
 	"practice_completed","seal_1","seal_2","seal_3","lost","return","down","up","out","rescued","offer","refusal","relic","crossing"]
 const PUBLIC := ["delivery","relay_checkpoint","vault_deposit","ritual_vessel","light_deposit","strings_cut","chime_strike",
+	"vault_read","vault_warn","vault_shift","vault_timeout",
 	"ritual_warn","ritual_timeout","ritual_veil","ritual_snuff","ritual_guard","ritual_mourning",
 	"echo_error","vault_error","ritual_error","clock_error","clock_reset","clock_timeout","clock_latch","clock_warn","clock_shift","light_depleted","light_shiver","strings_mark","strings_timeout","strings_shake","strings_error","chime_error","chime_warn","chime_stop","chime_timeout"]
 const TrialList = preload("res://scripts/practice_state.gd")

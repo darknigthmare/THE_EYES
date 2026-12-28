@@ -350,6 +350,13 @@ func _legacy() -> void:
 	_add("AlternateTrialDefaults",["prototype_0_2",TrialSet.RELIC_NAMES.size(),EyesTrialApparatus.CRADLE_POSITIONS.size(),
 		EyesTrialApparatus.VESSEL_POSITIONS.size(),TrialSet.RITUAL_HOLD_SECONDS,2,4,TrialSet.ACTOR_COMMAND_SECONDS,
 		TrialSet.CLOCK_TRANSFORMS.size(),TrialSet.CLOCK_STEPS,TrialSet.CLOCK_COMMAND_SECONDS])
+	var cards := TrialSet.CardIndex.new()
+	_table("PropertyDefaults","PropertyDefaults","RegisterSeconds:f DisplaySeconds:f StudySeconds:f InspectionSeconds:f CoverRadiusCm:f SwapWarningSeconds:f")
+	_add("PropertyDefaults",["observatory",cards.CYCLE,cards.WINDOW,cards.STUDY,cards.WEIGH,100*cards.AIM,cards.WARNING])
+	_table("Relics","Relic","RelicIndex:i DisplayName:s Stamp:s")
+	for i in cards.NAMES.size():
+		_verify(cards.NAMES[i]==EyesTrialApparatus.RELIC_NAMES[i] and cards.NAMES[i]==TrialSet.RELIC_NAMES[i].to_upper(),"same physical identity")
+		_add("Relics",["vault_relic_%02d"%i,i,cards.NAMES[i],cards.MARKS[i]])
 	var watch := TrialSet.Vigil.new()
 	_table("VigilDefaults","VigilDefaults","RegisterSeconds:f CopySeconds:f TagSeconds:f HoldRadiusCm:f SnuffRadiusCm:f WarningSeconds:f TurnSeconds:f TrackRadiusCm:f ClothWidthCm:f ClothHeightCm:f ApproachDelay:f ProcessionSeconds:f SlowSeconds:f RegenReduction:f")
 	_add("VigilDefaults",["observatory",watch.CYCLE,watch.READING,watch.TAG,100*EyesTrialWorld.RITUAL_RADIUS,

@@ -24,6 +24,7 @@ const ACTOR_COMMAND_SECONDS: float = 0.35
 const CLOCK_COMMAND_SECONDS: float = 0.25
 const CLOCK_STEPS: int = 6
 const CLOCK_MIN_SOLUTION_TURNS: int = 4
+const CardIndex = preload("res://scripts/card_index.gd")
 const Vigil = preload("res://scripts/vigil.gd")
 const GearTrain = preload("res://scripts/gear_train.gd")
 const CLOCK_TRANSFORMS = GearTrain.EFFECTS
@@ -35,6 +36,7 @@ var contract: String = "first"
 var slot_trials: Dictionary = {"silent": "silent", "echoes": "echoes", "relay": "relay"}
 var live: bool = false
 var completed: Dictionary = {"silent": false, "echoes": false, "relay": false}
+var cards := CardIndex.new()
 var vault_targets: Array[int] = []
 var vault_cradles: Array[int] = [-1, -1, -1, -1]
 var vault_carriers: Dictionary = {}
@@ -125,6 +127,8 @@ func _configure(p_seed: int, p_contract: String, practice_trial: String = "", ch
 	vault_targets.assign(_permutation(6, vault_rng).slice(0, 4))
 	vault_cradles.assign([-1, -1, -1, -1])
 	vault_carriers.clear()
+	cards = CardIndex.new()
+	cards.lesson = contract=="practice"
 	var ritual_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	ritual_rng.seed = p_seed ^ 0x52495455414C
 	ritual_sequence = _permutation(5, ritual_rng)
@@ -177,6 +181,15 @@ func step(delta: float) -> void:
 	if not live or not _valid_delta(delta):
 		return
 	third.step(delta)
+	if _can_act("silent","vault"):
+		if cards.tick(delta):
+			for id in vault_carriers.keys():
+				release_actor(id)
+			cards.hide_labels()
+			cards.stop_swap()
+			event_raised.emit("vault_timeout",{"deposited":4-vault_cradles.count(-1)})
+		elif cards.requested>=0 and cards.warning<=0.:
+			_swap_decoys()
 	if _can_act("echoes","ritual") and vigil.tick(delta):
 		_lose_ember("ritual_timeout",_unbanked())
 	clock_cooldown = maxf(0.0, clock_cooldown - delta)
@@ -237,11 +250,76 @@ func carried_relic(actor_id: int) -> int:
 	return int(vault_carriers.get(actor_id, -1))
 
 
+func read_vault() -> bool:
+	if not _can_act("silent","vault"):
+		return false
+	if cards.display():
+		event_raised.emit("vault_read",{"copy":cards.copies,"split":cards.split})
+	return true
+
+
+func mark_cradle(id: int) -> bool:
+	if not _can_act("silent","vault") or not _actor_ready(id):
+		return false
+	var slot := cards.pin(id,vault_cradles)
+	if slot<0:
+		return false
+	actor_cooldowns[id] = ACTOR_COMMAND_SECONDS
+	event_raised.emit("vault_note",{"actor_id":id,"cradle":slot})
+	return true
+
+
+func weigh_relic(id: int) -> bool:
+	if not _can_act("silent","vault") or id<=0 or carried_relic(id)<0:
+		return false
+	if cards.inspecting.has(id):
+		cards.inspecting.erase(id)
+	else:
+		cards.inspecting[id] = CardIndex.WEIGH
+	return true
+
+
+func decoy_partner(relic: int) -> int:
+	if not _can_act("silent","vault") or not relic_available(relic) or vault_targets.has(relic):
+		return -1
+	for id in 6:
+		if id!=relic and not vault_targets.has(id) and relic_available(id):
+			return id
+	return -1
+
+
+func warn_decoy(id: int) -> bool:
+	var other := decoy_partner(id)
+	if other<0 or cards.requested>=0:
+		return false
+	cards.requested = id
+	cards.partner = other
+	cards.warning = CardIndex.WARNING
+	event_raised.emit("vault_warn",{"relic":id,"partner":other})
+	return true
+
+
+func _swap_decoys() -> void:
+	var a := cards.requested
+	var b := cards.partner
+	cards.stop_swap()
+	if b<0 or b!=decoy_partner(a):
+		return
+	var slot_a := cards.rack.find(a)
+	var slot_b := cards.rack.find(b)
+	cards.rack[slot_a] = b
+	cards.rack[slot_b] = a
+	event_raised.emit("vault_shift",{"relic":a,"partner":b})
+
+
 func pickup_relic(actor_id: int, index: int) -> bool:
 	if not _can_act("silent", "vault") or actor_id <= 0 or carried_relic(actor_id) >= 0 or ember_owner == actor_id or third.carried_cell(actor_id) >= 0:
 		return false
 	if not relic_available(index):
 		return false
+	cards.start()
+	if index==cards.requested or index==cards.partner:
+		cards.stop_swap()
 	vault_carriers[actor_id] = index
 	event_raised.emit("vault_pickup", {"actor_id": actor_id, "relic": index})
 	return true
@@ -254,13 +332,24 @@ func deposit_relic(actor_id: int, cradle: int) -> bool:
 	if relic < 0 or vault_cradles[cradle] >= 0:
 		return false
 	actor_cooldowns[actor_id] = ACTOR_COMMAND_SECONDS
+	cards.inspecting.erase(actor_id)
 	if relic != vault_targets[cradle]:
+		cards.refused = cradle
+		cards.refusal = .87
 		event_raised.emit("vault_error", {"actor_id": actor_id, "cradle": cradle, "relic": relic})
 		return false
+	cards.unpin(cradle)
+	if cards.refused==cradle:
+		cards.refused = -1
+		cards.refusal = 0.
 	vault_cradles[cradle] = relic
 	vault_carriers.erase(actor_id)
 	event_raised.emit("vault_deposit", {"actor_id": actor_id, "cradle": cradle, "relic": relic, "deposited": 4 - vault_cradles.count(-1), "required": 4})
 	if not vault_cradles.has(-1):
+		# A teammate could still be holding an unrequested piece.
+		for id in vault_carriers.keys():
+			release_actor(id)
+		cards.retire()
 		_complete("silent", "vault")
 	return true
 
@@ -274,6 +363,7 @@ func release_actor(actor_id: int) -> Dictionary:
 	if int(released_third.cell) >= 0:
 		released.cell = int(released_third.cell)
 	vault_carriers.erase(actor_id)
+	cards.inspecting.erase(actor_id)
 	if bool(released["ember"]):
 		ember_owner = 0
 	if int(released["relic"]) >= 0 or bool(released["ember"]):

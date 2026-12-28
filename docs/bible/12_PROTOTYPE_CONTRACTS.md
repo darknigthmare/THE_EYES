@@ -26,7 +26,11 @@ The northwest apparatus contains the reference desk and four indexed cradles. Si
 
 A deposit validates the actor, proximity, held relic, cradle index, and the exact target ID for that cradle. A correct placement becomes permanent and consumes that carried relic. A wrong placement retains the cargo and leaves accepted cradles unchanged. One actor carries one objective object at a time across both original and alternate trials. G returns a relic to its shelf or the ember to its cradle; a legacy mote drops through its existing physical path. A lethal wound releases carried objective ownership through the same recovery path, keeping required objects obtainable.
 
-Shapes, names, and cradle numbers carry the rule; color is supplementary. The Eye applies its existing gaze, floor traps, and shadows to the carrier's route. The player can use cover between the southern shelves and northwest cradles, re-read the reference, and bank one permanent placement at a time. The full production design's moving decoys, split-team clue windows, and realm-specific vault environments remain future work.
+Shapes, names, and cradle numbers carry the rule; color is supplementary. The Eye applies its existing gaze, floor traps, and shadows to the carrier's route. The player can use cover between the southern shelves and northwest cradles, re-read the reference, and bank one permanent placement at a time. A wrong placement audibly kicks the clasp back and leaves the relic in hand for another try after the 0.35 second interaction delay.
+
+Each shelf and each displayed miniature has a matching insignia. Blackout covers one name for its normal outage window. The corresponding stamp remains visible. False Witness carries an inert replica. If the aimed object is one of two free surplus pieces, both positions flash a 2.4 second exchange warning. Only their shelf addresses can move. A pickup of either piece cancels this warning even after a subsequent drop.
+
+A regular reading lasts eight seconds. Practice allows twelve. In a Register squad the first eight seconds show pairs in succession. Subsequent readings reveal all four together. R pins one visible row per reader or examines the carried piece away from a live reading. The Register allows repeated 120 second checkout periods within the match. Timeout returns outstanding loans, clears notes and keeps all accepted placements. The quick and practice variants have no local timeout. The fourth lock frees any surplus cargo.
 
 ## T10 — The Ritual Circle: spatial sequence and sustained occupancy
 

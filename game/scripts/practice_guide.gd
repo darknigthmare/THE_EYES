@@ -35,9 +35,9 @@ static func snapshot(game, records: Dictionary) -> Dictionary:
 			text_value = "Hold E at the wheel. Work banks at each third. Step left and press E to lock loose work for 6 s. Step right to draw the overhead shade for 7.5 s. Return to the centre to keep turning."
 		"vault":
 			heading = "DELIVER THE RELIC" if state.carried_relic(actor_id) >= 0 else "READ THE FOUR TARGETS"
-			text_value = "Read the northwest desk with E, then retrieve a requested relic from a shelf. Each numbered cradle requires its own target."
+			text_value = "E shows the four effects for 12 seconds. R pins a row. Match its shape and stamp on the southern shelves."
 			if state.carried_relic(actor_id) >= 0:
-				text_value = "You are carrying a relic. Walk to its matching numbered cradle and press E. A wrong cradle leaves it in your hands; G returns it safely."
+				text_value = "R raises your relic. Press E at the matching numbered cradle. A wrong choice leaves it in your hands. G returns it safely."
 			text_value += "\nFilled cradles: %d / 4." % _filled_cradles(state.vault_cradles)
 		"ritual":
 			if state.ritual_index >= 5:

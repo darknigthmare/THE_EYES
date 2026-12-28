@@ -61,6 +61,23 @@ the 648 configurations described in `test_gear_train.gd` against PIE.
 Include timeout during a latch, a late arrival at an inverted handle,
 two operators and reset during the paid warning.
 
+### T24 and the property office
+
+Join the six `DT_Relics` rows to their initial shelf anchors. The
+authoritative permutation maps shelf addresses to immutable identities.
+Store four ordered targets independently of the permutation. Resolve a
+pickup in one transaction on the server. Validate the current address,
+line of sight, empty hands and unique ownership. A False Witness replica
+must never implement the pickup interface.
+
+Use `DT_PropertyDefaults` for the checkout clock, inspection, split
+display, practice duration and shelf commands. Replicate the display
+phase with a server deadline. Team notes contain only an exposed row
+that a reader actually chose. Publish the release of that note when its
+pan locks. Cancel pending shelf transfers on intervening checkout.
+Verify that all 360 orders in `test_property.gd` still work after swaps
+and the sixth relic never strands a carrier at match exit.
+
 ### T10 and the provisional flame
 
 Join `DT_Vessels` to the ritual anchors by row key. Replicate the fixed

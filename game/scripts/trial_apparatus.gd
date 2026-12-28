@@ -29,7 +29,8 @@ var ember: Node3D
 var hold_ring: MeshInstance3D
 var reveal_left: float = 0.0
 var age: float = 0.0
-var _last_vault: String = ""
+const PropertyOffice = preload("res://scripts/property_office.gd")
+var office: PropertyOffice
 const Candelabra = preload("res://scripts/candelabra.gd")
 var candles: Candelabra
 const Regulator = preload("res://scripts/regulator.gd")
@@ -52,11 +53,12 @@ func configure(p_arena: EyesArena, p_state) -> void:
 	ember = null
 	hold_ring = null
 	reveal_left = 0.0
-	_last_vault = ""
+	office = null
 	candles = null
 	regulator = null
 	if state.trial_for_slot("silent") == "vault":
-		_build_vault()
+		office = PropertyOffice.new()
+		office.build(self)
 	if state.trial_for_slot("echoes") == "ritual":
 		candles = Candelabra.new()
 		candles.build(self)
@@ -74,53 +76,9 @@ func _root_at(point: Vector3) -> Node3D:
 	add_child(node)
 	return node
 
-func _relic(index: int, parent: Node3D, height: float = 1.15) -> Node3D:
-	var object = Node3D.new()
-	object.position.y = height
-	parent.add_child(object)
-	var mat: Material = [arena.mats.cyan,arena.mats.amber,arena.mats.violet,arena.mats.bone,arena.mats.brass,arena.mats.red][index]
-	match index:
-		0:
-			arena.sphere(Vector3.ZERO,0.32,mat,object)
-		1:
-			var spire = arena.cylinder(Vector3.ZERO,0.3,0.8,mat,object)
-			(spire.mesh as CylinderMesh).top_radius = 0.025
-		2:
-			arena.box(Vector3.ZERO,Vector3(0.53,0.53,0.53),mat,false,object)
-		3:
-			var hoop = arena.ring(Vector3.ZERO,0.25,0.39,mat,object)
-			hoop.rotation_degrees.x = 90
-		4:
-			arena.cylinder(Vector3(0,-0.12,0),0.32,0.16,mat,object)
-			for i in range(5):
-				var angle = i*TAU/5
-				var tooth = arena.cylinder(Vector3(cos(angle)*0.25,0.12,sin(angle)*0.25),0.07,0.45,mat,object)
-				(tooth.mesh as CylinderMesh).top_radius = 0.01
-		5:
-			var gem = arena.box(Vector3.ZERO,Vector3(0.45,0.45,0.45),mat,false,object)
-			gem.rotation_degrees = Vector3(0,45,45)
-	return object
-
-func _build_vault() -> void:
-	for i in range(RELIC_POSITIONS.size()):
-		var shelf = _root_at(RELIC_POSITIONS[i])
-		arena.cylinder(Vector3(0,0.4,0),0.58,0.8,arena.mats.dark,shelf)
-		arena.ring(Vector3(0,0.83,0),0.4,0.58,arena.mats.brass,shelf)
-		relic_nodes.append(_relic(i,shelf))
-		arena.inscription("%02d  /  %s" % [i+1,RELIC_NAMES[i]],Vector3(0,2.0,0),Color("d6d8ca"),20,shelf)
-	for i in range(4):
-		var cradle = _root_at(CRADLE_POSITIONS[i])
-		arena.cylinder(Vector3(0,0.35,0),0.68,0.7,arena.mats.dark,cradle)
-		arena.ring(Vector3(0,0.76,0),0.4,0.6,arena.mats.cyan,cradle)
-		arena.inscription("CRADLE %d" % [i+1],Vector3(0,1.3,0),Color("b9e2d3"),14,cradle)
-		var object = _relic(state.vault_targets[i],cradle)
-		object.hide()
-		cradle_objects.append(object)
-	vault_reference = arena.inscription("",VAULT_DESK+Vector3(0,4.0,0.15),Color("d4eddf"),18,self)
-
 func show_vault_reference() -> void:
 	if state != null and state.trial_for_slot("silent") == "vault":
-		reveal_left = 8.0
+		state.cards.display()
 		refresh(0.0)
 
 func _process(delta: float) -> void:
@@ -132,22 +90,9 @@ func refresh(delta: float) -> void:
 	age += delta
 	if third != null:
 		third.refresh(delta)
-	reveal_left = maxf(0.0,reveal_left-delta)
-	if vault_reference != null:
-		var value = "[ E ]  REPLAY THE FOUR RELICS\nG drops a carried relic safely"
-		if reveal_left > 0:
-			var parts: Array[String] = []
-			for i in range(4):
-				parts.append("%d  %s" % [i+1,RELIC_NAMES[state.vault_targets[i]]])
-			value = "%s   /   %s\n%s   /   %s\nMEMORIZE FOUR CRADLES" % parts
-		if value != _last_vault:
-			vault_reference.text = value
-			_last_vault = value
-		for i in range(relic_nodes.size()):
-			relic_nodes[i].visible = state.relic_available(i)
-			relic_nodes[i].rotation.y = age*0.35
-		for i in range(cradle_objects.size()):
-			cradle_objects[i].visible = state.vault_cradles[i] >= 0
+	reveal_left = state.cards.shown
+	if office!=null:
+		office.read(self,delta)
 	if candles!=null:
 		candles.read(self,delta)
 	if regulator!=null:

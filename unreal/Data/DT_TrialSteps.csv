@@ -11,10 +11,10 @@ relay_1,relay,1,Approach the southern relay and hold E while in reach.
 relay_2,relay,2,Keep holding until its charge fills. A normal survivor needs twelve seconds of active charge.
 relay_3,relay,3,Use E on the left lever to retain work for six seconds or on the right lever for cover.
 relay_4,relay,4,Tinker's normal machinery advantage still applies. Notebook best times are kept per survivor archetype.
-vault_1,vault,1,"Read the north-west memory desk with E. For eight seconds, it shows the relic required by each of the four numbered cradles."
-vault_2,vault,2,Find that relic among the six on the southern shelves and pick it up with E.
-vault_3,vault,3,Return to the matching cradle and press E. You can carry only one relic at a time.
-vault_4,vault,4,Use the desk again to review the targets. A wrong deposit keeps the relic in your hands; G returns it to its shelf.
+vault_1,vault,1,E shows four relics at the north-west desk. Practice gives you 12s. Live play gives 8s. R pins one visible row.
+vault_2,vault,2,Find a matching shelf in the south. Check its shape and stamp even if a sign is covered. E takes the object.
+vault_3,vault,3,Press R to lift your item for inspection. Carry it to the matching cradle and press E. Each fit is permanent.
+vault_4,vault,4,Repeat the reading to see all four together. A wrong placement keeps the item in hand. G returns it to its shelf.
 ritual_1,ritual,1,E at the north-east tablet copies five numbers for 10s. The Roman numerals give the order. The names and numbers identify the vessels.
 ritual_2,ritual,2,"Take the ember with E. R marks a vessel. Follow BEGIN HERE and AFTER, using E to light each wick. Two and four are secure."
 ritual_3,ritual,3,"A mistake returns the ember. In live play, bank quickly or aim a lamp at a threatened wick. Walk through the rotating veil."

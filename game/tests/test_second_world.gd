@@ -135,6 +135,9 @@ func _test_nearest_interaction_and_occlusion() -> void:
 	_check(option.get("kind", "") == "vault_read", "nearby desk resolves its real read command")
 	_check(game.trial_world.interact(actor) and game.apparatus.reveal_left > 7.9, "ordinary interaction reveals the eight-second memory reference")
 	game.apparatus.refresh(8.0)
+	_check(game.apparatus.reveal_left>7.9,"render refresh cannot skip the memory window")
+	game.director.step(8.0)
+	game.apparatus.refresh(0.0)
 	_near(game.apparatus.reveal_left, 0.0, "memory reference hides after its display budget")
 	var target: int = game.director.trial_set.vault_targets[0]
 	var point: Vector3 = Props.RELIC_POSITIONS[target]

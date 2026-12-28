@@ -403,3 +403,11 @@ lighting race, both issued Eye powers, mirrored tablet, shared tag, the
 real lamp cone, single-lane practice dismissal and regeneration at the
 exact twelve-second boundary. `capture_vigil.gd` shows both tablet faces,
 the portable ember, vessel, smoke, screen and two approaching figures.
+
+### Northwest Property Office
+
+`test_property.gd` checks all 360 four-place orders, intervening checkout,
+repeated requests, return on expiry, release on seal, the first two
+team windows and full replay, authoritative shelf aim and concealed
+signs at low detail. `capture_office.gd` shows the samples on both faces,
+the shutters, spare forgery, close inspection and two cradle outcomes.

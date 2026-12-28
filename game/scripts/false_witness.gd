@@ -10,6 +10,7 @@ var exposed := 0.0
 var face := 0.0
 var identity := 0
 var sample := Silhouette.new()
+var forgery: MeshInstance3D
 
 
 # Use the same articulated stride as a survivor, without joining the
@@ -60,6 +61,30 @@ func appear(point: Vector3, role: String, other: bool, duration: float, heading:
 	scale = Vector3(0.94,1.06,0.94)
 
 
+# A shadowless casting follows the animated wrists. There is no inventory
+# slot, prompt, actor or deposit path for a false copy.
+func carry_copy(source: Node3D) -> void:
+	if forgery!=null or source.get_child_count()==0:
+		return
+	var original := source.get_child(0) as MeshInstance3D
+	if original==null or original.mesh==null:
+		return
+	forgery = MeshInstance3D.new()
+	forgery.mesh = original.mesh
+	forgery.material_override = original.material_override
+	forgery.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	forgery.scale = Vector3.ONE*(.216/maxf(.1,original.get_aabb().get_longest_axis_size()))
+	add_child(forgery)
+	sample.carrying = 0
+	puppet.pose(sample,.12)
+	_hold()
+
+
+func _hold() -> void:
+	var palms: Vector3 = (puppet.wrists[0].global_position+puppet.wrists[1].global_position)*.5
+	forgery.global_position = palms-global_basis.z*.075-global_basis.y*.029-global_basis*forgery.scale*forgery.get_aabb().get_center()
+
+
 func step(delta: float, camera: Camera3D, beam: SpotLight3D, reduced: bool) -> bool:
 	age += delta
 	if age >= life:
@@ -77,6 +102,9 @@ func step(delta: float, camera: Camera3D, beam: SpotLight3D, reduced: bool) -> b
 	if exposed >= 0.99:
 		life = minf(life,age+0.9)
 	var dissolve := maxf(1.0-smoothstep(0.0,0.44,age),1.0-smoothstep(0.0,0.89,life-age))
+	if forgery!=null:
+		forgery.visible = dissolve<.41 and exposed<.6
+		_hold()
 	puppet.expression.set_shader_parameter("sift",dissolve)
 	puppet.expression.set_shader_parameter("ash",exposed)
 	sample.motion_reduced = reduced
