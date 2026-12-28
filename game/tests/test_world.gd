@@ -26,6 +26,7 @@ func _run() -> void:
 	game.qa_done = true
 	_test_rematch_body()
 	await _test_world_sight()
+	await _test_threshold()
 	await _test_trap_validation_and_telegraph()
 	await _test_mote_and_exit_authority()
 	await _test_dead_survivor_damage()
@@ -100,6 +101,23 @@ func _test_world_sight() -> void:
 	_check(game.has_sight(Vector3(-23, 1.2, -12), Vector3(-23, 1.2, 12)), "the west circulation lane has clear physical sight")
 	_check(not game.has_sight(Vector3(0, 1.2, 20), Vector3(0, 1.2, 28)), "the south perimeter blocks sight outside the arena")
 	_check(game.player.camera.current, "survivor mode activates the player's first-person camera")
+
+
+func _test_threshold() -> void:
+	cases += 1
+	await _start_isolated()
+	var body: CharacterBody3D = game.player
+	body.set_physics_process(false)
+	for opened in [false,true]:
+		game.arena.open_exit(opened)
+		await physics_frame
+		for x in [-1.87,0.0,1.87]:
+			body.global_position = Vector3(x,0.01,-20)
+			var hit := body.move_and_collide(Vector3.FORWARD*7.0)
+			_check(hit!=null and hit.get_normal().z>0.99,"stop at the north grille without falling, open %s x %s"%[opened,x])
+			_check(body.global_position.z > -23.35 and body.global_position.z < -22.5 and body.global_position.distance_to(Arena.EXIT_POSITION)<3.15,"usable extraction point at the stop")
+			_check(not game.has_sight(Vector3(x,1.5,-21),Vector3(x,1.5,-26)),"grille seals the boundary")
+	body.set_physics_process(true)
 
 
 func _test_trap_validation_and_telegraph() -> void:

@@ -538,7 +538,9 @@ func _build_exit() -> void:
 		door_trim.append(box(Vector3(x,3.6,-21.95),Vector3(0.15,5.9,0.1),mats.brass))
 	box(Vector3(0,7.4,-22.8),Vector3(6.8,0.9,1.6),mats.brass)
 	portal_material = material(Color("253b3d"),0.4,0.2,0.3)
-	portal = box(Vector3(0,3.4,-23.3),Vector3(4.5,6.8,0.15),portal_material)
+	# The usable exit is the 1.5 s hold in front of this grille. The floor
+	# ends behind it, so the stop stays solid even after the third seal.
+	portal = box(Vector3(0,3.4,-23.48),Vector3(4.6,6.8,0.28),portal_material,true)
 	inscription("THE UNSEEN DOOR",Vector3(0,8.2,-22),Color("d6c5a1"),33)
 	for i in range(3):
 		door_seals[STATIONS.keys()[i]] = sphere(Vector3(-0.8+i*0.8,6.2,-22.9),0.17,mats.amber)
