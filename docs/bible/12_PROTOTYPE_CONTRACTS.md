@@ -36,7 +36,11 @@ Correct prefix lengths of two and four form permanent pair checkpoints. A wrong 
 
 The final step requires **eight continuous seconds of actual survivor occupancy inside the ritual ring**. The world checks eligible actors within a 2.8 m horizontal radius of the ring center and at floor level. Survivors may keep moving inside this boundary: circling the central pedestal offers a practical response to the Eye's tracking while preserving occupancy. The HUD explicitly prompts the player to keep moving inside the ring. If no eligible survivor remains inside, only the final hold resets to zero; all five lit vessels remain intact. Another attempt therefore repeats the hold, not the completed lighting sequence. Bots and the human use the same actor-based occupancy rule.
 
-Existing gaze, traps, and shadows can make the hold dangerous and force a retreat. An Eye power that extinguishes candles, a new phantom family, a completed Dollhouse map, and an energy-regeneration debuff on ritual completion remain production designs.
+The tablet numbers follow the same seeded order as the five raised signs. Players can read both faces, hold a copy for ten seconds and share a proposed vessel for fifteen. Each registered pickup starts the 120 second clock only when no cycle is active. The clock stops at five. A timeout ends that attempt and recovers the ember. Quick matches and practice omit this clock.
+
+The Eye can spend Blackout on a provisional flame within 2.35 m of its target. The warning records the flame's revision. At 2.4 s the pair, revision, sealed state and lamp cone are checked again. An unprotected fifth flame can still go out before the seal. A successful defence preserves the hold. A False Witness near the tablet announces the outer veil and rotates it through one circuit in eight seconds. Sight crosses the same plane from either side. The body of the tablet provides fixed cover.
+
+A 1.8 s warning precedes the final procession. The figures keep to two lanes and can be dispersed with light. Neither harms a survivor or counts toward occupancy. Workshop uses only the west lane. At completion the twelve-second reduction applies to the actual live regeneration rate, including pressure and Rage. The exact boundary is integrated even when a simulation tick spans the end of the effect.
 
 ## T16 — The Clock Room: coupled physical controls
 

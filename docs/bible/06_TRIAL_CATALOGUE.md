@@ -174,9 +174,11 @@ A failed cover choice causes bounded damage and pushes the survivor toward a saf
 
 ## T10 — The Ritual Circle
 
-**Status / realm:** v0.2 implemented physical subset; full Dollhouse version planned. **Skill:** sequencing and defensive movement. **Goal:** light five ritual vessels in the correct relation and hold the final circle.
+**Status / realm** — Playable in the Second Observance, Seeded Mix and the Workshop. The site in the larger Dollhouse is still a design target. **Skill** — Sequencing and defensive movement. **Goal** — Light five linked vessels and hold the final circle.
 
-**Implemented subset:** five spatial vessels, one shared ember, a seeded order, permanent pair banks at two and four, and an eight-second continuous physical ring hold after all five are lit. A wrong unlit vessel returns the ember and rolls back only unbanked sequence progress; already lit vessels are harmless to revisit. Survivors can move inside the 2.8 m ring to evade gaze. Leaving it resets only the final hold. Bespoke Eye extinguishing and the completion debuff described below remain production proposals.
+**Current observatory rules** — Read the double-sided tablet. Roman figures count steps. Each vessel has a fixed number, name, relief and predecessor. The first engraving reads BEGIN HERE. Copy the numbers for ten seconds with E or mark a suggestion with R. The Register allows 120 seconds from taking the ember through lighting the fifth wick. A lost attempt returns the ember and retains locked pairs. A dropped ember returns to the cup without refreshing the deadline.
+
+A paid Blackout warns for 2.4 seconds. It remembers one exposed wick. Banking the pair, relighting after a mistake or covering that wick with an inspection beam prevents that extinction. False Witness calls a rolling cloth screen that breaks sight for both sides. A survivor can run through it. The west and east figures announce themselves and walk toward the ring. They can draw attention but deal no damage. Practice has only a west figure and permits E at the tablet to dismiss it. The seal halves Eye energy regeneration for twelve seconds in live matches.
 
 The vessels sit around a central table, each bearing a shape and a short inscription. The instructions define a sequence through relationships rather than vague trial and error. Players can inspect a complete reference tablet before starting. Each correct pair locks into a stable partial pattern; the Eye cannot erase a locked pair.
 

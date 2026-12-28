@@ -61,6 +61,24 @@ the 648 configurations described in `test_gear_train.gd` against PIE.
 Include timeout during a latch, a late arrival at an inverted handle,
 two operators and reset during the paid warning.
 
+### T10 and the provisional flame
+
+Join `DT_Vessels` to the ritual anchors by row key. Replicate the fixed
+permutation and the lit prefix, bank, revision, ember owner, shared tag
+and hold time. Use `DT_VigilDefaults` for the two clocks, tag and copy,
+screen and penalty. A copied order belongs to the reader's team. Only
+the server advances the local clock or settles a warned Blackout.
+Bind a warning to the current wick and revision. Recheck a real lamp cone
+and sight at resolution. Cancel on a bank, wrong step, timeout, relight
+or seal. Exclude downed pawns from floor occupancy and beam protection.
+
+Rotate the screen at the authoritative phase on an eight-second circuit.
+Block sight traces in both directions. Keep movement clear. Start the
+west and east arrivals at the two procession anchors. They never enter
+the pawn count. Check that the practice dismissal leaves occupancy intact.
+Recreate the 120 clue readings, overlap and partial regeneration tick in
+`test_vigil.gd` on both clients.
+
 ### Western supply circuit
 
 Combine `DT_ThirdTrialDefaults` and `DT_RefugeDefaults.observatory`. Keep the
@@ -136,7 +154,7 @@ Create `IMC_Common`, `IMC_Survivor`, `IMC_Eye`, `IMC_Watch` and `IMC_Echo`. The 
 
 Join hazard, summon and item identities through TR, MN and IT numbers. `DT_Hazards.BaseDamage` excludes conditional state effects. A zero value still permits the documented interruption, siphon or delay. Use `DT_Summons.SelectionOrder` for the UI, the actor component for hearing and vision, and a short-lived target reservation for pursuit. Followers must lose a hidden witness after the evidence expires.
 
-Import the original wave files from `game/assets/audio`. Check the 78 `SourceFile` entries. Route `ambience` through a looping room submix. Share a two-voice step concurrency group across surface finishes. Reserve separate voices for warning cues. Sound attenuation uses centimetres. Drive the caption from the received acoustic cue and the listener's heading. A caption cannot reveal an unseen actor's identity.
+Import the original wave files from `game/assets/audio`. Check each `SourceFile` entry in `DT_SoundCues`. Route `ambience` through a looping room submix. Share a two-voice step concurrency group across surface finishes. Reserve separate voices for warning cues. Sound attenuation uses centimetres. Drive the caption from the received acoustic cue and the listener's heading. A caption cannot reveal an unseen actor's identity.
 
 Use `BPI_TrialInteraction` for a targeted action. Bind a widget to its own `OnSnapshotChanged` dispatcher and unbind on Destruct. GameState carries public phase and deadlines. Private cues, offers and command results return through the owning controller. Use [the authority and persistence contract](NETWORK_AND_SAVE_CONTRACTS.md) for admission, leases and reconnect.
 

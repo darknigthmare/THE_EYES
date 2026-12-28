@@ -149,7 +149,7 @@ func show_cargo(source: Node3D) -> void:
 	round_grip = copies.size()==1 and copies[0].mesh is SphereMesh
 	if round_grip and copies[0].material_override is ShaderMaterial:
 		bounce = Vector3(.073,.42,.346)
-	elif copies.size()==2 and copies[0].mesh is SphereMesh:
+	elif source.name=="Ember":
 		bounce = Vector3(.76,.315,.059)
 
 

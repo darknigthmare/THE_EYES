@@ -30,7 +30,8 @@ var hold_ring: MeshInstance3D
 var reveal_left: float = 0.0
 var age: float = 0.0
 var _last_vault: String = ""
-var _last_ritual: String = ""
+const Candelabra = preload("res://scripts/candelabra.gd")
+var candles: Candelabra
 const Regulator = preload("res://scripts/regulator.gd")
 var regulator: Regulator
 var third: ThirdApparatus
@@ -52,12 +53,13 @@ func configure(p_arena: EyesArena, p_state) -> void:
 	hold_ring = null
 	reveal_left = 0.0
 	_last_vault = ""
-	_last_ritual = ""
+	candles = null
 	regulator = null
 	if state.trial_for_slot("silent") == "vault":
 		_build_vault()
 	if state.trial_for_slot("echoes") == "ritual":
-		_build_ritual()
+		candles = Candelabra.new()
+		candles.build(self)
 	if state.trial_for_slot("relay") == "clock":
 		regulator = Regulator.new()
 		regulator.build(self)
@@ -116,25 +118,6 @@ func _build_vault() -> void:
 		cradle_objects.append(object)
 	vault_reference = arena.inscription("",VAULT_DESK+Vector3(0,4.0,0.15),Color("d4eddf"),18,self)
 
-func _build_ritual() -> void:
-	hold_ring = arena.ring(RITUAL_CENTER+Vector3(0,0.11,0),2.65,2.82,arena.mats.violet,self)
-	for i in range(5):
-		var vessel = _root_at(VESSEL_POSITIONS[i])
-		arena.cylinder(Vector3(0,0.65,0),0.32,1.3,arena.mats.brass,vessel)
-		arena.ring(Vector3(0,1.32,0),0.27,0.46,arena.mats.bone,vessel)
-		var flame = arena.sphere(Vector3(0,1.5,0),0.23,arena.mats.dark,vessel)
-		flame.scale.y = 1.7
-		vessel_flames.append(flame)
-		arena.inscription("VESSEL %d" % [i+1],Vector3(0,2.0,0),Color("dcd2e7"),16,vessel)
-	var cradle = _root_at(EMBER_POSITION)
-	arena.cylinder(Vector3(0,0.4,0),0.5,0.8,arena.mats.dark,cradle)
-	ember = Node3D.new()
-	cradle.add_child(ember)
-	arena.sphere(Vector3(0,1.0,0),0.23,arena.mats.amber,ember)
-	arena.ring(Vector3(0,1.0,0),0.3,0.4,arena.mats.brass,ember)
-	arena.inscription("SHARED EMBER",Vector3(0,1.3,0),Color("e7c99d"),14,cradle)
-	ritual_reference = arena.inscription("",RITUAL_CENTER+Vector3(0,4.0,0.15),Color("e0cfeb"),19,self)
-
 func show_vault_reference() -> void:
 	if state != null and state.trial_for_slot("silent") == "vault":
 		reveal_left = 8.0
@@ -165,17 +148,7 @@ func refresh(delta: float) -> void:
 			relic_nodes[i].rotation.y = age*0.35
 		for i in range(cradle_objects.size()):
 			cradle_objects[i].visible = state.vault_cradles[i] >= 0
-	if ritual_reference != null:
-		var parts: Array[String] = []
-		for id in state.ritual_sequence:
-			parts.append(str(id+1))
-		var value = "ORDER  "+" → ".join(parts)+"\nPAIRS BANK / FINISH INSIDE THE RING"
-		if value != _last_ritual:
-			ritual_reference.text = value
-			_last_ritual = value
-		for i in range(5):
-			vessel_flames[i].material_override = arena.mats.amber if state.ritual_vessel_lit(i) else arena.mats.dark
-		ember.visible = state.ember_owner == 0 and state.ritual_index < 5
-		hold_ring.material_override = arena.mats.cyan if state.ritual_index >= 5 else arena.mats.violet
+	if candles!=null:
+		candles.read(self,delta)
 	if regulator!=null:
 		regulator.read(self,delta)

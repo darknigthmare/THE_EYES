@@ -9,9 +9,38 @@ var life := 0.0
 var exposed := 0.0
 var face := 0.0
 var identity := 0
-var sample := {"motion_reduced":false,"active":false,"velocity":Vector3.ZERO,"downed":false,
-	"crouching":false,"carrying":-1,"health":100.0,"global_basis":Basis.IDENTITY,
-	"stamina":100.0,"params":{"stamina":100.0},"bob_time":0.0}
+var sample := Silhouette.new()
+
+
+# Use the same articulated stride as a survivor, without joining the
+# actor list, requesting a collision body or registering a noise source.
+class Silhouette:
+	var motion_reduced := false
+	var active := false
+	var velocity := Vector3.ZERO
+	var downed := false
+	var crouching := false
+	var carrying := -1
+	var health := 100.
+	var global_basis := Basis.IDENTITY
+	var stamina := 100.
+	var params := {"stamina":100.}
+	var bob_time := 0.
+	var gaze := 0.
+	var ability_left := 0.
+	var aiding := false
+	var rescued_left := 0.
+
+	func is_on_floor() -> bool:
+		return true
+
+
+func advance(point: Vector3, forward: Vector3, stride: float) -> void:
+	global_position = point
+	sample.active = true
+	sample.global_basis = global_basis.orthonormalized()
+	sample.velocity = forward*1.72
+	sample.bob_time = stride*5.12
 
 
 func appear(point: Vector3, role: String, other: bool, duration: float, heading: float) -> void:
@@ -50,7 +79,10 @@ func step(delta: float, camera: Camera3D, beam: SpotLight3D, reduced: bool) -> b
 	var dissolve := maxf(1.0-smoothstep(0.0,0.44,age),1.0-smoothstep(0.0,0.89,life-age))
 	puppet.expression.set_shader_parameter("sift",dissolve)
 	puppet.expression.set_shader_parameter("ash",exposed)
+	sample.motion_reduced = reduced
 	if reduced:
+		if sample.active:
+			puppet.pose(sample,delta)
 		return true
 	# A person would turn their shoulders. This neck keeps going.
 	var turned := wrapf(atan2(-to_view.x,-to_view.z)-rotation.y,-PI,PI)

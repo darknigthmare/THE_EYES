@@ -305,6 +305,8 @@ func _anchors() -> void:
 	_places("vault","cradle",EyesTrialApparatus.CRADLE_POSITIONS)
 	_places("ritual","center",[EyesTrialApparatus.RITUAL_CENTER])
 	_places("ritual","ember",[EyesTrialApparatus.EMBER_POSITION])
+	var paths := EyesTrialApparatus.Candelabra.LANES
+	_places("ritual","procession",[EyesTrialApparatus.RITUAL_CENTER+paths[0],EyesTrialApparatus.RITUAL_CENTER+paths[1]])
 	_places("ritual","vessel",EyesTrialApparatus.VESSEL_POSITIONS)
 	_places("clock","center",[EyesTrialApparatus.CLOCK_CENTER])
 	_places("clock","lever",EyesTrialApparatus.CLOCK_LEVERS)
@@ -348,6 +350,14 @@ func _legacy() -> void:
 	_add("AlternateTrialDefaults",["prototype_0_2",TrialSet.RELIC_NAMES.size(),EyesTrialApparatus.CRADLE_POSITIONS.size(),
 		EyesTrialApparatus.VESSEL_POSITIONS.size(),TrialSet.RITUAL_HOLD_SECONDS,2,4,TrialSet.ACTOR_COMMAND_SECONDS,
 		TrialSet.CLOCK_TRANSFORMS.size(),TrialSet.CLOCK_STEPS,TrialSet.CLOCK_COMMAND_SECONDS])
+	var watch := TrialSet.Vigil.new()
+	_table("VigilDefaults","VigilDefaults","RegisterSeconds:f CopySeconds:f TagSeconds:f HoldRadiusCm:f SnuffRadiusCm:f WarningSeconds:f TurnSeconds:f TrackRadiusCm:f ClothWidthCm:f ClothHeightCm:f ApproachDelay:f ProcessionSeconds:f SlowSeconds:f RegenReduction:f")
+	_add("VigilDefaults",["observatory",watch.CYCLE,watch.READING,watch.TAG,100*EyesTrialWorld.RITUAL_RADIUS,
+		100*watch.REACH,watch.NOTICE,watch.TURN,100*watch.DISTANCE,100*watch.WIDTH,100*watch.HEIGHT,
+		watch.RISE,watch.PROCESSION,watch.MOURNING,watch.SLOW])
+	_table("Vessels","Vessel","VesselIndex:i Engraving:s")
+	for i in watch.NAMES.size():
+		_add("Vessels",["ritual_vessel_%02d"%i,i,watch.NAMES[i]])
 	_table("ClockLevers","ClockLever","LeverIndex:i HandADelta:i HandBDelta:i HandCDelta:i")
 	for i in TrialSet.CLOCK_TRANSFORMS.size():
 		var turns := TrialSet.CLOCK_TRANSFORMS[i]

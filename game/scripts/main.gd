@@ -995,6 +995,10 @@ func eye_origin() -> Vector3:
 	return socket_points[director.eye_socket]+eye_forward*2.65
 
 func has_sight(origin: Vector3, target: Vector3) -> bool:
+	if director!=null and director.trial_set.slot_trials.echoes=="ritual":
+		var centre := EyesTrialApparatus.RITUAL_CENTER
+		if TrialSet.Vigil.tablet_blocks(origin,target,centre) or director.trial_set.vigil.crosses(origin,target,centre):
+			return false
 	var query = PhysicsRayQueryParameters3D.create(origin,target,1)
 	var hit = get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.is_empty()
@@ -2090,19 +2094,17 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 		soundscape.play("checkpoint",1.0,-12)
 		soundscape.machine("pawl")
 		arena.spray(EyesArena.STATIONS.relay+Vector3.UP*2,Color("dfbd79"))
-	elif kind in ["vault_pickup","vault_deposit","ember_taken","ritual_vessel"]:
-		soundscape.play("deposit" if kind in ["vault_deposit","ritual_vessel"] else "pickup",1.0,-14)
-		if kind == "vault_deposit":
+	elif kind in ["vault_pickup","vault_deposit"]:
+		soundscape.play("deposit" if kind=="vault_deposit" else "pickup",1.,-14)
+		if kind=="vault_deposit":
 			ui.toast("Vault cradle locked / %d of 4" % payload.deposited,3)
-		elif kind == "ritual_vessel":
-			ui.toast("Ritual vessel lit / %d of 5 / %d banked" % [payload.progress,payload.bank],3)
-	elif kind == "ritual_ready":
-		ui.toast("All five vessels are lit. Keep moving inside the ring for eight continuous seconds.",5)
+	elif kind=="ember_taken" or kind.begins_with("ritual_"):
+		_vigil_feedback(kind,payload)
 	elif kind.begins_with("clock_") and kind!="clock_error":
 		_clock_feedback(kind,payload)
-	elif kind in ["vault_error","ritual_error","clock_error"]:
+	elif kind in ["vault_error","clock_error"]:
 		soundscape.play("fail",1.0,-17)
-		var messages = {"vault_error":"Wrong relic for this cradle. It remains in your hands; G returns it safely.","ritual_error":"Wrong vessel. Banked pairs remain lit; the ember returns to its cradle.","clock_error":"The constellation is not aligned. Reverse with R, or reset at the centre with X."}
+		var messages = {"vault_error":"Wrong relic for this cradle. It remains in your hands; G returns it safely.","clock_error":"The constellation is not aligned. Reverse with R, or reset at the centre with X."}
 		ui.toast(messages[kind],4)
 		for actor in actors:
 			if actor.get_instance_id() == int(payload.get("actor_id",0)):
@@ -2114,6 +2116,42 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 		_end_match(payload)
 	elif kind == "practice_completed":
 		_end_practice(payload)
+
+func _vigil_feedback(kind: String, payload: Dictionary) -> void:
+	var centre := EyesTrialApparatus.RITUAL_CENTER
+	var id := int(payload.get("vessel",-1))
+	var source := EyesTrialApparatus.VESSEL_POSITIONS[id] if id>=0 else EyesTrialApparatus.EMBER_POSITION
+	source.y = 1.47
+	match kind:
+		"ember_taken","ritual_mark","ritual_read":
+			soundscape.play_at("potsherd",centre+Vector3.UP*1.86 if kind=="ritual_read" else source,1.03,-12)
+		"ritual_vessel":
+			soundscape.play_at("flint",source,.92+.04*id,-10)
+			if payload.bank==payload.progress:
+				soundscape.play_at("potsherd",source,.87,-14)
+				ui.toast("Ritual   /   %d permanently banked"%payload.bank,2.)
+		"ritual_ready":
+			var lane := "West" if director.is_practice() else "West and east"
+			ui.toast(lane+"    /    Footsteps approaching. Stay inside for 8s.",3.)
+		"ritual_error","ritual_timeout","ritual_snuff":
+			soundscape.play_at("snuff",source,.91,-9)
+			var why: String = {"ritual_error":"Wrong vessel","ritual_timeout":"Vigil expired","ritual_snuff":"Wick extinguished"}[kind]
+			ui.toast("%s    /    %d banked. Take the ember again."%[why,payload.bank],3.7)
+			if kind=="ritual_error":
+				last_noise = source
+				noise_memory = 6.
+		"ritual_guard":
+			soundscape.play_at("flint",source,1.14,-11)
+			ui.toast("Lamp shielded the wick.",2.2)
+		"ritual_warn":
+			ui.toast("Extinguishing vessel %d in 2.4s."%(id+1),2.3)
+		"ritual_veil":
+			var at := centre+Vector3.BACK.rotated(Vector3.UP,payload.angle)*TrialSet.Vigil.DISTANCE
+			soundscape.play_at("drape",at+Vector3.UP*3.1,.93,-10)
+			ui.toast("The veil will turn. It blocks sight from both sides.",2.35)
+		"ritual_mourning":
+			soundscape.play_at("snuff",centre+Vector3.UP*2.,.68,-10)
+
 
 func _clock_feedback(kind: String, payload: Dictionary) -> void:
 	var lever: int = payload.get("lever",0)
@@ -2306,6 +2344,11 @@ func _update_hud() -> void:
 	if cell >= 0:
 		objective = "CELL %d / LANTERN %d%%\nHold E at refuge %d. Lit refuges recharge; G returns cargo." % [cell+1,ceili(director.trial_set.third.charge_for(player.get_instance_id())),cell+1]
 	var score_view := false
+	if not eye_mode and director.trial_for_slot("echoes")=="ritual" and not director.seals.echoes and player.carrying<0 and carried_relic<0 and cell<0:
+		var tablet := trial_world.vigil_display(player)
+		if not tablet.is_empty():
+			score_view = true
+			objective = tablet
 	if not eye_mode and director.trial_for_slot("relay")=="chimes" and not director.seals.relay and player.carrying<0 and not trial_world.has_cargo(player):
 		if trial_world.third.keeper.nearby(player):
 			score_view = true
@@ -2446,6 +2489,8 @@ func _update_hud() -> void:
 		hint = lesson.prompt()
 		phase_text = "TRAINING    /    "+("TEST THE PLATE" if lesson.lesson==4 else "TEST THE MARK")
 		eye_commands.lesson = lesson.lesson
+	if director.mourning>0.:
+		direction = "EYE REGEN   -50%%    /    %.1fs"%snappedf(ceilf(director.mourning*10.)/10.,.1)
 	var anomaly := powers.view(hud_actor,eye_mode) if powers!=null else {}
 	if not anomaly.is_empty() and not eye_mode and not punishment:
 		hazards.feedback(hud_actor,anomaly)

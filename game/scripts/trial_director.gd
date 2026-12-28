@@ -45,6 +45,7 @@ var outcome_reason := ""
 var time_left: float = 480.0
 var grace_left: float = PREPARATION_SECONDS
 var escape_left: float = 65.0
+var mourning := 0.
 var energy: float = MAX_ENERGY
 var terror: float = 0.0
 var opening_left := 0.0
@@ -125,6 +126,7 @@ func _configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_coun
 	_escape_duration = float(settings["escape"]) if lobby.is_empty() else Lobby.ESCAPE
 	escape_left = _escape_duration
 	energy = MAX_ENERGY
+	mourning = 0.
 	terror = 0.0
 	seals = {"silent": false, "echoes": false, "relay": false}
 	command_left = 0.0
@@ -206,7 +208,9 @@ func step(delta: float) -> void:
 	var budget: float = time_left if phase == "hunt" else escape_left
 	var live_delta: float = minf(remaining_delta, maxf(0.0, budget))
 	var regen := ENERGY_PER_SECOND + pressure_tier*0.25 + (RAGE_REGEN if rage else 0.0)
-	energy = clampf(energy + regen*live_delta,0.0,MAX_ENERGY)
+	var weakened := minf(mourning,live_delta)
+	mourning -= weakened
+	energy = clampf(energy + regen*(live_delta-TrialSetRules.Vigil.SLOW*weakened),0.0,MAX_ENERGY)
 	command_left = maxf(command_left-live_delta,0.0)
 	opening_left = maxf(opening_left-live_delta,0.0)
 	if opening_left<EPSILON:
@@ -406,6 +410,9 @@ func _complete_seal(seal_id: String) -> void:
 		return
 	seals[seal_id] = true
 	trial_set.mark_slot_complete(seal_id)
+	if not is_practice() and not training and trial_for_slot(seal_id)=="ritual":
+		mourning = TrialSetRules.Vigil.MOURNING
+		event_raised.emit("ritual_mourning",{"seconds":mourning,"slow":TrialSetRules.Vigil.SLOW})
 	event_raised.emit("seal", {"seal": seal_id, "completed": seals.values().count(true), "required": 1 if is_practice() else 3})
 	if is_practice():
 		_finish_drill(trial_for_slot(seal_id))

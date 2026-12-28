@@ -123,7 +123,7 @@ func _ritual_step() -> void:
 	if state.ritual_index >= 5:
 		if not await _walk_to(Props.RITUAL_CENTER+Vector3(0,0,2.0)):
 			return
-		while _live() and not game.punishment and not game.director.seals.echoes:
+		while _live() and not game.punishment and not game.director.seals.echoes and state.ritual_index>=5:
 			# Occupancy allows movement. Circle the real pedestal inside the ring,
 			# outrunning shadows with the normal controller instead of standing still.
 			var radial = game.player.global_position-Props.RITUAL_CENTER

@@ -1,6 +1,6 @@
 extends Node3D
 ## Shared, validated surface commands for a seated or automated Eye.
-## Decoys and dimming cannot add colliders or alter an objective's state.
+## Timed station effects are bound to the mechanism visible when aimed.
 
 const Witness = preload("res://scripts/false_witness.gd")
 const RADIUS := 7.5
@@ -69,6 +69,10 @@ func preview(power: String, at: Vector3) -> String:
 	var state := status(power,at)
 	if state!="ready":
 		return state
+	if power=="blackout" and flame_at(at)>=0:
+		return "snuff"
+	if power=="witness" and near_tablet(at):
+		return "veil"
 	if near_rigging(at):
 		if power=="blackout":
 			return "shutter"
@@ -104,6 +108,9 @@ func issue(power: String, at: Vector3) -> bool:
 			game.director.trial_set.third.rattle()
 		elif near_register(at):
 			game.recital.plant(game.elapsed,LIFE,posmod(game.seed_value+count*3,4))
+		if near_tablet(at):
+			var radial := at-EyesTrialApparatus.RITUAL_CENTER
+			game.director.trial_set.warn_veil(atan2(radial.x,radial.z))
 		var rail := bell_rail(at)
 		if rail>=0:
 			game.director.trial_set.third.mark_rail(rail)
@@ -114,6 +121,27 @@ func issue(power: String, at: Vector3) -> bool:
 	else:
 		warn(at)
 	return true
+
+
+func _ritual() -> bool:
+	return game.hall==null and not game.director.seals.echoes and game.director.trial_for_slot("echoes")=="ritual"
+
+
+func flame_at(at: Vector3) -> int:
+	if not _ritual():
+		return -1
+	var id: int = game.director.trial_set._unbanked()
+	if id<0:
+		return -1
+	var point := EyesTrialApparatus.VESSEL_POSITIONS[id]
+	if at.distance_to(point)>TrialSet.Vigil.REACH or not game.has_sight(at+Vector3.UP,point+Vector3.UP*1.53):
+		return -1
+	return id
+
+
+func near_tablet(at: Vector3) -> bool:
+	var anchor := EyesTrialApparatus.RITUAL_CENTER
+	return _ritual() and at.distance_to(anchor)<=5.7 and game.has_sight(at+Vector3.UP*1.67,anchor+Vector3.UP*1.86)
 
 
 func _clock() -> bool:
@@ -174,6 +202,9 @@ func near_register(at: Vector3) -> bool:
 
 func warn(at: Vector3) -> void:
 	zone = at
+	var id := flame_at(at)
+	if id>=0:
+		game.director.trial_set.warn_flame(id)
 	rim.global_position = zone+Vector3.UP*0.04
 	rim.material_override = game.arena.mats.amber
 	rim.show()
@@ -225,7 +256,7 @@ func input(power: String) -> void:
 	var hit: Dictionary = game._aimed_floor()
 	var reason := "floor" if hit.is_empty() else preview(power,hit.position)
 	if not hit.is_empty() and issue(power,hit.position):
-		if reason in ["rail","invert"]:
+		if reason in ["rail","invert","snuff","veil"]:
 			return # The station identifies the affected mechanism for both roles.
 		elif reason=="diagram":
 			game.ui.toast("Blackout    /    The front ratio diagram will close.",2.2)
@@ -271,6 +302,9 @@ func _lower() -> void:
 				nearest = distance
 		if candidate!=null:
 			fixtures[candidate] = candidate.light_energy
+	if _ritual():
+		var victim: int = game.director.trial_set.vigil.threatened
+		game.director.trial_set.extinguish(game.trial_world.flame_guard(victim))
 	if near_rigging(zone):
 		game.director.trial_set.third.clue_cover = ThirdTrials.SHUTTER_TIME
 	if near_clock(zone):
@@ -287,6 +321,8 @@ func _restore() -> void:
 		if is_instance_valid(light):
 			light.light_energy = fixtures[light]
 	fixtures.clear()
+	if game.director!=null and _ritual() and game.director.trial_set.vigil.threatened>=0:
+		game.director.trial_set.vigil.change()
 	if game.director!=null and _clock():
 		game.director.trial_set.gears.covered = false
 	if game.director!=null and _chimes():
@@ -301,6 +337,9 @@ func _restore() -> void:
 func reset() -> void:
 	_restore()
 	attention.clear()
+	if game.director!=null and _ritual():
+		game.director.trial_set.vigil.opening = 0.
+		game.director.trial_set.vigil.turning = 0.
 	if witness!=null:
 		witness.hide()
 		witness.queue_free()
@@ -370,6 +409,17 @@ func view(actor: EyesSurvivor, seated: bool) -> Dictionary:
 	var info := {"fade":0.0,"notice":""}
 	if game.punishment:
 		return info
+	if _ritual() and (seated or actor.global_position.distance_squared_to(EyesTrialApparatus.RITUAL_CENTER)<9.*9.):
+		var watch: TrialSet.Vigil = game.director.trial_set.vigil
+		if watch.threatened>=0:
+			info.notice = "SNUFF   %s     /     %.1fs"%[watch.label(watch.threatened),warned]
+			return info
+		if watch.opening>0.:
+			info.notice = "VEIL TURNS IN   %.1fs     /     PASS THROUGH"%watch.opening
+		elif watch.turning>0.:
+			info.notice = "VEIL     /     %.1fs     WALK THROUGH"%watch.turning
+		if not info.notice.is_empty() and dark_left<=0. and warned<=0.:
+			return info
 	if seated:
 		if dark_left>0:
 			info.notice = "SECTOR DARK    /    %.1fs"%dark_left

@@ -782,6 +782,54 @@ def generate_clock():
                                        for j in range(17)]+[(1.017,1.04)],163.,.143)
 
 
+def generate_vigil():
+    """Pitch pot, smothered wick, cracked porcelain, drapes and approaching feet."""
+    def fire(name, d, dying):
+        spit = band(3911.,1192.)
+        wind = band(494.,236.)
+        throat = band(102.,26.)
+        def frame(t, total, rng):
+            env = min(1.,t*55.) * math.exp(-t*(5. if dying else 2.8))
+            noise = rng.uniform(-1.,1.)
+            lift = pulse(t,0.,.66) if dying else pulse(t,0.,.21)
+            air = .45*wind(noise)+.32*throat(noise)
+            grains = spit(noise)
+            crack = (rng.uniform(.01,1.)**12)*(.47 if not dying else .06)
+            return min(1.,(total-t)*16)*(env*(air+grains*crack)+.38*lift*air)
+        write(name,d,frame)
+    fire("flint",.96,False)
+    fire("snuff",1.14,True)
+
+    scrape = band(2330.,632.)
+    def pottery(t,d,rng):
+        body = 0.
+        for start, weight in ((0.,.46),(.074,.86),(.093,.31)):
+            dt = t-start
+            if dt>=0.:
+                for hz,gain,decay in ((392.,.18,13.),(983.,.224,17.),(2171.,.112,29.),(4066.,.071,46.)):
+                    body += weight*gain*math.exp(-dt*decay)*math.sin(dt*math.tau*hz)
+        return min(1.,t*600.,(d-t)*30.)*(body+.14*scrape(rng.uniform(-1.,1.))*pulse(t,0.,.12))
+    write("potsherd",.58,pottery)
+
+    cloth, ring, grit = band(347.,217.), band(1713.,201.), band(2892.,991.)
+    def clothrail(t,d,rng):
+        force = pulse(t,.02,1.813)
+        noise = rng.uniform(-1.,1.)
+        fold = .34+.21*math.cos(47*t+math.sin(13*t))
+        clink = max(0.,math.cos(29.*t-1.42*t*t))**12
+        return force*(fold*cloth(noise)+.089*grit(noise)+.28*clink*ring(noise))
+    write("drape",1.96,clothrail)
+
+    palm, shoe, breath = band(84.,23.), band(261.,92.), band(846.,194.)
+    def tread(t,d,rng):
+        noise = rng.uniform(-1.,1.)
+        sole = .53*palm(noise)+.24*shoe(noise)
+        wind = .36*breath(noise)
+        taps = sum(pulse(t,x,.142) for x in (.035,.613,1.19))
+        return .72*sole*taps+wind*sum(pulse(t,x,.423) for x in (.019,.69,1.25))
+    write("shuffle",1.75,tread)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -808,6 +856,7 @@ def main():
     generate_rigging()
     generate_bells()
     generate_clock()
+    generate_vigil()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

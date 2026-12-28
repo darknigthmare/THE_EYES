@@ -272,3 +272,13 @@ vertical housing. The axle is 3.686 m high and the lever bearings sit at
 and ends before the two pressure plates. The test aperture belongs below
 the ratio row, clear of the deep outer dial. Check overlap of hands and
 alignment of the three moving floor pointers in `capture_regulator.gd`.
+
+## Vigil
+
+`vigil.py` makes `tallow missal brazier ember_cup shroud canopy token0
+token1 token2 token3 token4`. The five tokens fit the same rimmed socket.
+The wick stands above the 1.44 m tallow pool. Keep the 60 mm hem gap
+and the 2.4 m cloth width when changing the folds. The screen turns at
+a radius of 3.12 m. Its longitudinal plane matches `Vigil.crosses`. Check
+the two inscriptions on every vessel, the copied order, hand-held volume,
+warm light, smoke and approach lanes in `capture_vigil.gd`.

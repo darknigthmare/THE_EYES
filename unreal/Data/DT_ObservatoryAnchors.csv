@@ -35,6 +35,8 @@ vault_cradle_02,vault,cradle,2,920,-1550,0
 vault_cradle_03,vault,cradle,3,1200,-1320,0
 ritual_center_00,ritual,center,0,1300,1700,0
 ritual_ember_00,ritual,ember,0,930,1700,0
+ritual_procession_00,ritual,procession,0,1316,1086,0
+ritual_procession_01,ritual,procession,1,1276,2314,0
 ritual_vessel_00,ritual,vessel,0,1100,1320,0
 ritual_vessel_01,ritual,vessel,1,1540,1350,0
 ritual_vessel_02,ritual,vessel,2,1729.99988,1700,0

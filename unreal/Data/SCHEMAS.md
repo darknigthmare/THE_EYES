@@ -126,7 +126,7 @@ Create **ST_RecordRow** for 8 rows.
 
 ## [DT_ObservatoryAnchors](DT_ObservatoryAnchors.csv)
 
-Create **ST_ObservatoryAnchorRow** for 72 rows.
+Create **ST_ObservatoryAnchorRow** for 74 rows.
 
 | Member | Blueprint type |
 | --- | --- |
@@ -189,6 +189,36 @@ Create **ST_AlternateTrialDefaultsRow** for 1 rows.
 | ClockHandCount | Integer |
 | ClockPositions | Integer |
 | ClockCommandCooldownSeconds | Float |
+
+## [DT_VigilDefaults](DT_VigilDefaults.csv)
+
+Create **ST_VigilDefaultsRow** for 1 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| RegisterSeconds | Float |
+| CopySeconds | Float |
+| TagSeconds | Float |
+| HoldRadiusCm | Float |
+| SnuffRadiusCm | Float |
+| WarningSeconds | Float |
+| TurnSeconds | Float |
+| TrackRadiusCm | Float |
+| ClothWidthCm | Float |
+| ClothHeightCm | Float |
+| ApproachDelay | Float |
+| ProcessionSeconds | Float |
+| SlowSeconds | Float |
+| RegenReduction | Float |
+
+## [DT_Vessels](DT_Vessels.csv)
+
+Create **ST_VesselRow** for 5 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| VesselIndex | Integer |
+| Engraving | String |
 
 ## [DT_ClockLevers](DT_ClockLevers.csv)
 
@@ -479,7 +509,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 104 rows.
+Create **ST_SoundCueRow** for 109 rows.
 
 | Member | Blueprint type |
 | --- | --- |

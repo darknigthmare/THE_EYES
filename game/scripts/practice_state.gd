@@ -109,13 +109,13 @@ static func catalogue() -> Array[Dictionary]:
 			"trial_id": "ritual", "slot_id": "echoes", "title": "The Ritual Circle",
 			"summary": "Carry the ember through five vessels, then remain inside the circle.",
 			"instructions": [
-				"At the north-east ritual, read the engraved vessel order and take the ember with E.",
-				"Visit each vessel in that order and press E to light it. Correct pairs bank at two and four vessels.",
-				"A wrong unlit vessel rolls back only unbanked progress and returns the ember. Take it again to continue.",
-				"Once all five are lit, remain grounded inside the central ring for eight continuous seconds. Leaving resets only this final hold.",
+				"E at the north-east tablet copies five numbers for 10s. The Roman numerals give the order. The names and numbers identify the vessels.",
+				"Take the ember with E. R marks a vessel. Follow BEGIN HERE and AFTER, using E to light each wick. Two and four are secure.",
+				"A mistake returns the ember. In live play, bank quickly or aim a lamp at a threatened wick. Walk through the rotating veil.",
+				"At five, walk inside the ring for eight unbroken seconds. E at the tablet dismisses the west procession in practice.",
 			],
 			"checkpoints": "Vessels bank at two and four. The final circle hold must be continuous.",
-			"controls": "E take ember / light vessel · G return ember · Stay inside ring",
+			"controls": "E read / take / light / dismiss · R mark · G return",
 		},
 		{
 			"trial_id": "clock", "slot_id": "relay", "title": "The Clock Room",

@@ -394,3 +394,12 @@ It checks response to human and bot commands, both Eye purchases, release
 and expiry, the two pressure plates and all three rendered indicators per
 hand. `capture_regulator.gd` provides staged views of both faces, the test,
 a moving lever, clutch and offset, inlaid dial and isolated crossing.
+
+### Northeast vigil
+
+`test_vigil.gd` reconstructs all 120 possible orders from the inscribed
+predecessors. It verifies pair locks, timeout, unsafe drops, the repeated
+lighting race, both issued Eye powers, mirrored tablet, shared tag, the
+real lamp cone, single-lane practice dismissal and regeneration at the
+exact twelve-second boundary. `capture_vigil.gd` shows both tablet faces,
+the portable ember, vessel, smoke, screen and two approaching figures.

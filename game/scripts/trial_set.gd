@@ -24,6 +24,7 @@ const ACTOR_COMMAND_SECONDS: float = 0.35
 const CLOCK_COMMAND_SECONDS: float = 0.25
 const CLOCK_STEPS: int = 6
 const CLOCK_MIN_SOLUTION_TURNS: int = 4
+const Vigil = preload("res://scripts/vigil.gd")
 const GearTrain = preload("res://scripts/gear_train.gd")
 const CLOCK_TRANSFORMS = GearTrain.EFFECTS
 const EPSILON: float = 0.000001
@@ -42,6 +43,7 @@ var ritual_index: int = 0
 var ritual_bank: int = 0
 var ritual_hold: float = 0.0
 var ember_owner: int = 0
+var vigil := Vigil.new()
 var gears := GearTrain.new()
 var clock_hands: Array[int] = []
 var clock_target: Array[int] = []
@@ -130,6 +132,7 @@ func _configure(p_seed: int, p_contract: String, practice_trial: String = "", ch
 	ritual_bank = 0
 	ritual_hold = 0.0
 	ember_owner = 0
+	vigil = Vigil.new()
 	gears = GearTrain.new()
 	gears.persistent = contract=="practice"
 	var clock_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -174,6 +177,8 @@ func step(delta: float) -> void:
 	if not live or not _valid_delta(delta):
 		return
 	third.step(delta)
+	if _can_act("echoes","ritual") and vigil.tick(delta):
+		_lose_ember("ritual_timeout",_unbanked())
 	clock_cooldown = maxf(0.0, clock_cooldown - delta)
 	if _can_act("relay","clock"):
 		var reversed_before := gears.reversed_lever
@@ -280,6 +285,7 @@ func take_ember(actor_id: int) -> bool:
 	if not _can_act("echoes", "ritual") or actor_id <= 0 or ember_owner != 0 or carried_relic(actor_id) >= 0 or ritual_index >= 5 or third.carried_cell(actor_id) >= 0:
 		return false
 	ember_owner = actor_id
+	vigil.start()
 	event_raised.emit("ember_taken", {"actor_id": actor_id})
 	return true
 
@@ -293,6 +299,65 @@ func ritual_vessel_lit(index: int) -> bool:
 	return false
 
 
+func read_tablet() -> bool:
+	if not _can_act("echoes","ritual") or vigil.read_left>Vigil.READING-0.65:
+		return false
+	vigil.read_left = Vigil.READING
+	event_raised.emit("ritual_read",{})
+	return true
+
+
+func mark_vessel(actor_id: int, index: int) -> bool:
+	if not _can_act("echoes","ritual") or not _actor_ready(actor_id) or index<0 or index>=5 or ritual_vessel_lit(index):
+		return false
+	actor_cooldowns[actor_id] = ACTOR_COMMAND_SECONDS
+	vigil.tag(index)
+	event_raised.emit("ritual_mark",{"actor_id":actor_id,"vessel":index,"marked":vigil.marked>=0})
+	return true
+
+
+func _unbanked() -> int:
+	if ritual_index<=ritual_bank:
+		return -1
+	return ritual_sequence[ritual_index-1]
+
+
+func warn_flame(id: int) -> bool:
+	if not _can_act("echoes","ritual") or id<0 or _unbanked()!=id or vigil.threatened>=0:
+		return false
+	vigil.threatened = id
+	vigil.version = vigil.serial
+	event_raised.emit("ritual_warn",{"vessel":id})
+	return true
+
+
+func extinguish(lit: bool) -> void:
+	var id := vigil.threatened
+	if id<0 or not _can_act("echoes","ritual") or vigil.version!=vigil.serial or _unbanked()!=id:
+		return
+	if lit:
+		vigil.change()
+		event_raised.emit("ritual_guard",{"vessel":id})
+		return
+	_lose_ember("ritual_snuff",id)
+
+
+func warn_veil(angle: float) -> bool:
+	if not is_finite(angle) or not _can_act("echoes","ritual") or vigil.turning>0. or vigil.opening>0.:
+		return false
+	vigil.curtain(angle)
+	event_raised.emit("ritual_veil",{"angle":angle})
+	return true
+
+
+func _lose_ember(kind: String, id: int, actor_id: int = 0) -> void:
+	ritual_index = ritual_bank
+	ritual_hold = 0.
+	ember_owner = 0
+	vigil.failure(id)
+	event_raised.emit(kind,{"actor_id":actor_id,"vessel":id,"progress":ritual_index,"bank":ritual_bank,"ember_released":true})
+
+
 func light_vessel(actor_id: int, index: int) -> bool:
 	if not _can_act("echoes", "ritual") or not _actor_ready(actor_id) or ember_owner != actor_id or index < 0 or index >= 5 or ritual_index >= 5:
 		return false
@@ -301,17 +366,18 @@ func light_vessel(actor_id: int, index: int) -> bool:
 		return false
 	actor_cooldowns[actor_id] = ACTOR_COMMAND_SECONDS
 	if index != ritual_sequence[ritual_index]:
-		ritual_index = ritual_bank
-		ritual_hold = 0.0
-		ember_owner = 0
-		event_raised.emit("ritual_error", {"actor_id": actor_id, "vessel": index, "progress": ritual_index, "bank": ritual_bank, "ember_released": true})
+		_lose_ember("ritual_error",index,actor_id)
 		return false
+	vigil.change()
+	if vigil.marked==index:
+		vigil.tag(index)
 	ritual_index += 1
 	if ritual_index == 2 or ritual_index == 4:
 		ritual_bank = ritual_index
 	event_raised.emit("ritual_vessel", {"actor_id": actor_id, "vessel": index, "progress": ritual_index, "bank": ritual_bank, "required": 5})
 	if ritual_index == 5:
 		ember_owner = 0
+		vigil.ready()
 		event_raised.emit("ritual_ready", {"actor_id": actor_id, "hold_seconds": RITUAL_HOLD_SECONDS})
 	return true
 
@@ -325,6 +391,7 @@ func charge_ritual(delta: float, occupied: bool) -> void:
 	ritual_hold = minf(RITUAL_HOLD_SECONDS, ritual_hold + delta)
 	if ritual_hold + EPSILON >= RITUAL_HOLD_SECONDS:
 		ritual_hold = RITUAL_HOLD_SECONDS
+		vigil.finish()
 		_complete("echoes", "ritual")
 
 

@@ -18,6 +18,7 @@ func configure(p_game, p_state, p_apparatus: EyesTrialApparatus) -> void:
 	apparatus = p_apparatus
 	clock_operator = 0
 	state.gears.timed = game.director.extended
+	state.vigil.timed = game.director.extended
 	third = ThirdWorld.new()
 	third.configure(self,apparatus.third)
 
@@ -90,10 +91,17 @@ func apparatus_options(actor: EyesSurvivor) -> Array[Dictionary]:
 	if state.trial_for_slot("echoes") == "ritual" and not game.director.seals.echoes:
 		if state.ember_owner == 0 and state.ritual_index < 5 and not has_cargo(actor) and actor.carrying < 0:
 			options.append(_command("ember_pickup",0,Props.EMBER_POSITION,1.8,"[ E ]  Take the shared ember"))
-		if state.ember_owner == id:
-			for i in range(5):
+		if state.ritual_index==5 and game.director.is_practice() and state.vigil.approach>0.:
+			options.append(_command("ritual_ward",0,Props.RITUAL_CENTER,2.4,"[ E ]  Dismiss the west procession"))
+		if state.ritual_index<5:
+			options.append(_command("ritual_read",0,Props.RITUAL_CENTER,2.4,"[ E ]  Copy the five names  /  10s"))
+			for i in 5:
 				if not state.ritual_vessel_lit(i):
-					options.append(_command("ritual_light",i,Props.VESSEL_POSITIONS[i],1.8,"[ E ]  Light vessel %d / read the engraved order" % [i+1]))
+					var word: String = state.vigil.label(i)
+					var note: String = "[ R ]  %s %s"%["Unmark" if state.vigil.marked==i else "Mark",word]
+					if state.ember_owner==id:
+						note = "[ E ]  Light %s      "%word+note
+					options.append(_command("ritual_light" if state.ember_owner==id else "ritual_mark",i,Props.VESSEL_POSITIONS[i],1.8,note))
 	if state.trial_for_slot("relay") == "clock" and not game.director.seals.relay:
 		for i in 3:
 			var lever: String = state.gears.LETTER[i]
@@ -127,6 +135,11 @@ func interact(actor: EyesSurvivor, direction: int = 1, reset: bool = false) -> b
 			perform(actor,"clock_reset",0)
 			return true
 		return false
+	if option.kind in ["ritual_light","ritual_mark"]:
+		if direction<0:
+			return perform(actor,"ritual_mark",option.index)
+		if option.kind=="ritual_mark":
+			return false
 	if direction<0 and option.kind=="clock_confirm":
 		return perform(actor,"clock_preview")
 	if direction < 0 and option.kind == "strings_cut":
@@ -168,6 +181,15 @@ func perform(actor: EyesSurvivor, kind: String, index: int = 0, direction: int =
 			if actor.carrying >= 0 or third.has_cargo(actor) or not _within(actor,Props.EMBER_POSITION,1.8):
 				return false
 			return state.take_ember(id)
+		"ritual_ward":
+			if not game.director.is_practice() or state.vigil.approach<=0. or not _within(actor,Props.RITUAL_CENTER,2.4):
+				return false
+			state.vigil.approach = 0.
+			return true
+		"ritual_read":
+			return _within(actor,Props.RITUAL_CENTER,2.4) and state.read_tablet()
+		"ritual_mark":
+			return index>=0 and index<5 and _within(actor,Props.VESSEL_POSITIONS[index],1.8) and state.mark_vessel(id,index)
 		"ritual_light":
 			if index < 0 or index >= 5 or not _within(actor,Props.VESSEL_POSITIONS[index],1.8):
 				return false
@@ -194,21 +216,81 @@ func step(delta: float) -> void:
 	third.step(delta)
 	if state.trial_for_slot("echoes") != "ritual":
 		return
-	var occupied = false
-	for actor in game.actors:
-		if not _valid(actor) or absf(actor.global_position.y) > 0.5:
+	if not state.live or game.get_tree().paused or game.director.seals.echoes:
+		return
+	var occupied := false
+	var carrier: EyesSurvivor
+	for actor: EyesSurvivor in game.actors:
+		if not _valid(actor):
 			continue
-		var offset = Vector2(actor.global_position.x-Props.RITUAL_CENTER.x,actor.global_position.z-Props.RITUAL_CENTER.z)
-		if offset.length() <= RITUAL_RADIUS:
+		var at := actor.global_position
+		if not at.is_finite() or absf(at.x)>27. or absf(at.z)>24. or at.y< -2. or at.y>10.:
+			continue
+		if actor.get_instance_id()==state.ember_owner:
+			carrier = actor
+		if absf(at.y)<=.5 and (at-Props.RITUAL_CENTER).slide(Vector3.UP).length_squared()<=RITUAL_RADIUS*RITUAL_RADIUS:
 			occupied = true
-			break
+	if carrier==null and state.ember_owner!=0:
+		state.release_actor(state.ember_owner)
 	state.charge_ritual(delta,occupied)
+	if apparatus.candles!=null:
+		apparatus.candles.procession(game,carrier,delta)
+
+
+func flame_guard(id: int) -> bool:
+	if id<0 or id>=5:
+		return false
+	var point := Props.VESSEL_POSITIONS[id]+Vector3.UP*1.53
+	for actor: EyesSurvivor in game.actors:
+		if not _valid(actor):
+			continue
+		var beam := actor.lamp
+		if beam!=null and beam.visible:
+			var ray := point-beam.global_position
+			if ray.length_squared()<=beam.spot_range*beam.spot_range and ray.normalized().dot(-beam.global_basis.z)>cos(deg_to_rad(beam.spot_angle)):
+				if game.has_sight(beam.global_position,point):
+					return true
+	return false
+
+
+func vigil_display(actor: EyesSurvivor) -> String:
+	if not _valid(actor):
+		return ""
+	var held: bool = state.ember_owner==actor.get_instance_id()
+	var watch: TrialSet.Vigil = state.vigil
+	if not held and actor.global_position.distance_squared_to(Props.RITUAL_CENTER)>7.8*7.8:
+		return ""
+	var note := "EMBER     " if held else "VIGIL     "
+	note += "%d / 5    BANK  %d"%[state.ritual_index,state.ritual_bank]
+	if watch.left>0.:
+		note += "      %ds"%ceili(watch.left)
+	if watch.threatened>=0:
+		return note+"\nProtect "+watch.label(watch.threatened)+" with a lamp or bank the pair."
+	if state.ritual_index>=5:
+		var lane := "West" if game.director.is_practice() else "West & east"
+		if watch.approach>watch.PROCESSION:
+			return note+"\n"+lane+"   /   footsteps in %.1fs"%(watch.approach-watch.PROCESSION)
+		return note+"\nWalk inside the brass circle     %.1f / 8s"%state.ritual_hold
+	if watch.marked>=0:
+		note += "    TAG  %d"%(watch.marked+1)
+	if watch.read_left>0.:
+		var steps := PackedStringArray()
+		for id in state.ritual_sequence:
+			steps.append(str(id+1))
+		return note+"\n"+"   ›   ".join(steps)+"    /    %ds"%ceili(watch.read_left)
+	for i in 5:
+		var pos := Props.VESSEL_POSITIONS[i]
+		if _within(actor,pos,2.25):
+			return note+"\n"+watch.label(i)+"   /   "+watch.inscription(state.ritual_sequence,i)
+	return note+"\nRead the centre tablet. The brass pairs hold."
 
 func hint(actor: EyesSurvivor) -> String:
 	var third_hint: String = third.hint(actor)
 	if not third_hint.is_empty():
 		return third_hint
 	if state.trial_for_slot("echoes") == "ritual" and state.ritual_index >= 5 and not game.director.seals.echoes and actor.global_position.distance_to(Props.RITUAL_CENTER) < 4.5:
+		if game.director.is_practice() and state.vigil.approach>0. and _within(actor,Props.RITUAL_CENTER,2.4):
+			return "Keep moving   /   [ E ]   Dismiss the west procession"
 		return "RITUAL  /  Keep moving inside the ring  /  %.1f of 8 seconds" % state.ritual_hold
 	var option = nearest(actor)
 	return option.title if not option.is_empty() else ""

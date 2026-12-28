@@ -15,10 +15,10 @@ vault_1,vault,1,"Read the north-west memory desk with E. For eight seconds, it s
 vault_2,vault,2,Find that relic among the six on the southern shelves and pick it up with E.
 vault_3,vault,3,Return to the matching cradle and press E. You can carry only one relic at a time.
 vault_4,vault,4,Use the desk again to review the targets. A wrong deposit keeps the relic in your hands; G returns it to its shelf.
-ritual_1,ritual,1,"At the north-east ritual, read the engraved vessel order and take the ember with E."
-ritual_2,ritual,2,Visit each vessel in that order and press E to light it. Correct pairs bank at two and four vessels.
-ritual_3,ritual,3,A wrong unlit vessel rolls back only unbanked progress and returns the ember. Take it again to continue.
-ritual_4,ritual,4,"Once all five are lit, remain grounded inside the central ring for eight continuous seconds. Leaving resets only this final hold."
+ritual_1,ritual,1,E at the north-east tablet copies five numbers for 10s. The Roman numerals give the order. The names and numbers identify the vessels.
+ritual_2,ritual,2,"Take the ember with E. R marks a vessel. Follow BEGIN HERE and AFTER, using E to light each wick. Two and four are secure."
+ritual_3,ritual,3,"A mistake returns the ember. In live play, bank quickly or aim a lamp at a threatened wick. Walk through the rotating veil."
+ritual_4,ritual,4,"At five, walk inside the ring for eight unbroken seconds. E at the tablet dismisses the west procession in practice."
 clock_1,clock,1,Read the south clock. Hands wrap from 5 to 0. R at the desk previews six turns without applying them.
 clock_2,clock,2,"At a lever, E turns forward and R turns backward. A moves A+B, B moves B+C, and C moves C+A."
 clock_3,clock,3,"Match all three hands to their targets, then press E at the centre to submit."

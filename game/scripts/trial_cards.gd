@@ -8,7 +8,7 @@ const NOTES := {
 	"echoes":["Copy four stamped signs.","E   Watch, then enter in order.","Skip a crossed stamp.","R   Replay before guessing."],
 	"relay":["Charge the southern wheel.","Hold E at the wheel.","E on left locks loose work.","E on right pulls the shade."],
 	"vault":["Fill four numbered cradles.","E   Read the desk, then fetch.","A mismatch keeps your hands full.","G   Return a wrong relic."],
-	"ritual":["Light five vessels in order.","E   Carry the ember and kindle.","A mistake costs unbanked fire.","Bank pairs. Stay in the final ring."],
+	"ritual":["Read the tablet. Kindle five.","E   Read / take / light.  R   Mark.","A dark sector can snuff one wick.","Lamp on wick. Walk in ring 8s."],
 	"clock":["Match all three target hands.","E   Turn or seal at centre.","R   Reverse or test at centre.","X   Pin a match or reset at centre."],
 	"light":["Power three numbered lamps.","Hold E still at a matching lamp.","Cold can give you away.","Refuges refill both lamps."],
 	"strings":["Cut three ropes by their tags.","R marks. Hold E still to cut.","A wrong cut jams it for 3s.","Check both side and shape."],

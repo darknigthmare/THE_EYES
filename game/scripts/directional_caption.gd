@@ -3,6 +3,8 @@ extends RefCounted
 ## Only an acoustic event can supply the point. No name, range, hidden trial
 ## answer or entity handle can be learned by toggling captions.
 const LABELS := {
+	"flint":"A wick catches", "snuff":"A flame dies", "potsherd":"Pottery knocks",
+	"drape":"Rings slide over iron", "shuffle":"Shuffling feet",
 	"tension":"Metal winding tight", "trap":"Needles strike", "inhale":"A sharp intake of breath",
 	"rattle":"Wire rattling", "lunge":"A rushing blow", "locate":"A probing click",
 	"shadow":"A low growl", "gimbal":"The socket turns", "iris":"The iris tightens",
@@ -27,7 +29,7 @@ const LABELS := {
 }
 const DIRECTIONS := ["AHEAD","FRONT RIGHT","RIGHT","BEHIND RIGHT","BEHIND","BEHIND LEFT","LEFT","FRONT LEFT"]
 const URGENT := ["tension","shadow","rattle","inhale","switchgear","hoist"]
-const CLOSE := ["winder","dog","buckle","crown_felt","spire_felt","halo_felt","vessel_felt","chalk","shears","shiver","uncouple","pane","float","pawl","treadle","paper","clamp","stamp","cut","witness","locate","lunge"]
+const CLOSE := ["potsherd","winder","dog","buckle","crown_felt","spire_felt","halo_felt","vessel_felt","chalk","shears","shiver","uncouple","pane","float","pawl","treadle","paper","clamp","stamp","cut","witness","locate","lunge"]
 var enabled := true
 var remaining := 0.0
 var key := ""

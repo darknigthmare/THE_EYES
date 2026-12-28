@@ -42,10 +42,10 @@ static func snapshot(game, records: Dictionary) -> Dictionary:
 		"ritual":
 			if state.ritual_index >= 5:
 				heading = "STAY INSIDE THE RING"
-				text_value = "All vessels are lit. Remain inside the northeast ring for eight continuous seconds. You may move within it; leaving resets this final hold.\nHeld: %.1f / 8 seconds." % state.ritual_hold
+				text_value = "Walk inside the ring for eight seconds. E at the tablet dismisses the west procession. Leaving resets only the hold.\nHeld: %.1f / 8 seconds." % state.ritual_hold
 			else:
 				heading = "CARRY THE EMBER" if state.ember_owner == actor_id else "READ THE VESSEL ORDER"
-				text_value = "Read the northeast station, pick up the shared ember with E and visit the vessels in the engraved order. Correct pairs become permanent banks; G returns the ember.\nVessels: %d / 5; banked: %d." % [state.ritual_index,state.ritual_bank]
+				text_value = "E at the tablet copies the order. Take the ember with E. Follow BEGIN HERE and AFTER. R marks, E lights, G returns it.\nVessels: %d / 5; banked: %d." % [state.ritual_index,state.ritual_bank]
 		"clock":
 			heading = "ALIGN THE HANDS"
 			text_value = "R at centre previews. At a lever E turns, R reverses, X pins a matching hand. Both teeth then move its partner. X at centre restores the bank or start. Match all three and press E at centre.\nLever moves: %d." % state.clock_moves
