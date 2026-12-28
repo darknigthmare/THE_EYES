@@ -152,7 +152,7 @@ const CAPS := [0,30,60,90,120,144]
 var settings: Dictionary = {
 	"audio":true,"captions":true,"reduced_motion":false,"invert_y":false,"sensitivity":1.0,"fov":79.0,
 	"mix":0,"effects":100.0,"ambience":100.0,"quality":2,"scale_3d":100.0,
-	"dynamic_lights":true,"cap":0,"stats":false
+	"dynamic_lights":true,"motion_blur":false,"cap":0,"stats":false
 }
 var notification_left: float = 0.0
 var setting_controls: Dictionary = {}
@@ -955,7 +955,9 @@ func _build_pause() -> void:
 	_menu_option(p,"quality",562,151,["Low","Balanced","High","Ultra"])
 	_slider(p,"scale_3d","3D RESOLUTION",562,217,60,100,1)
 	label(p,"Only the scene is scaled. Text stays sharp.",Vector2(562,278),Vector2(456,27),13,MUTED)
-	_toggle(p,"dynamic_lights","Reactive lighting",559,318)
+	_toggle(p,"dynamic_lights","Reactive lighting",559,318,212)
+	_toggle(p,"motion_blur","Motion blur",772,318,249)
+	setting_controls.motion_blur.tooltip_text = "Camera movement only. Reduce motion overrides this setting."
 	_toggle(p,"stats","Frame stats",559,363,212)
 	_toggle(p,"captions","Sound captions",772,363,249)
 	label(p,"FRAME LIMIT",Vector2(562,422),Vector2(455,24),11,GOLD,mono_font)
@@ -1030,6 +1032,8 @@ func _setting_choice(value: int, key: String) -> void:
 
 func _setting_bool(value: bool, key: String) -> void:
 	settings[key] = value
+	if key=="reduced_motion":
+		setting_controls.motion_blur.disabled = value
 	settings_changed.emit(settings)
 
 func _setting_number(value: float, key: String) -> void:
@@ -1038,6 +1042,7 @@ func _setting_number(value: float, key: String) -> void:
 	settings_changed.emit(settings)
 
 func sync_settings_controls() -> void:
+	setting_controls.motion_blur.disabled = settings.reduced_motion
 	for key in setting_controls:
 		if setting_controls[key] is OptionButton:
 			setting_controls[key].select(settings[key])

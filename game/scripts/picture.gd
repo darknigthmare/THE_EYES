@@ -18,6 +18,7 @@ var healthy_energy := 0.0
 var last_cycle := -1
 var enabled := true
 var launch_limit := Engine.max_fps
+var shutter := preload("res://scripts/camera_shutter.gd").new()
 var silver := preload("res://scripts/plate_view.gd").new()
 var bounce := preload("res://scripts/diffuse_return.gd").new()
 
@@ -28,6 +29,7 @@ func apply(game, settings: Dictionary) -> void:
 	Engine.max_fps = launch_limit if settings.cap == 0 else EyesInterface.CAPS[settings.cap]
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	view.scaling_3d_scale = settings.scale_3d * 0.01
+	shutter.configure(settings.motion_blur,settings.reduced_motion,level)
 	silver.configure(level,settings.reduced_motion)
 	view.msaa_3d = SAMPLES[level]
 	game.arena.emissions.tier = level
@@ -105,6 +107,7 @@ func rescan(game) -> void:
 func reset() -> void:
 	_repair()
 	bounce.reset()
+	shutter.reset()
 	silver.reset()
 	_choose(null)
 	shades.clear()

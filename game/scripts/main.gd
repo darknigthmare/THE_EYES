@@ -632,6 +632,7 @@ func _resume() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if mode == "menu" or echo_open else Input.MOUSE_MODE_CAPTURED
 
 func _pause() -> void:
+	picture.shutter.cut()
 	_release_gameplay_input()
 	# Preserve the sequence but keep the always-processing Echo buttons behind
 	# a real modal boundary until the player explicitly resumes.
@@ -927,6 +928,7 @@ func _process(delta: float) -> void:
 		_frame_title()
 	elif director != null:
 		var view := get_viewport().get_camera_3d()
+		picture.shutter.sample(view,delta,ui.pause_panel.visible or echo_open or punishment or director.phase=="ended")
 		if view!=null:
 			picture.update_view(view,player,delta)
 			if hall!=null and hall.passage!=null:

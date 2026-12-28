@@ -25,6 +25,8 @@ func _run() -> void:
 	_check(ui.controls_label.get_combined_minimum_size().x <= ui.controls_label.size.x,"Eye controls fit in one line")
 	_check(ui.controls_label.get_rect().end.y <= EyesInterface.DESIGN_SIZE.y and not ui.hunt_panel.get_rect().intersects(ui.controls_label.get_rect()),"controls stay clear of danger timer and window edge")
 	_check(controls.size() == ui.settings.size(),"every setting has a control")
+	_check(not controls.motion_blur.button_pressed and not game.picture.shutter.enabled,"camera blur is opt-in")
+	_check(not controls.motion_blur.get_rect().intersects(controls.dynamic_lights.get_rect()),"both lighting choices fit")
 	_check(ui.settings.quality == 2 and view.msaa_3d == Viewport.MSAA_2X,"high is default")
 	_check(not beams.is_empty() and lamps.size() == 1 and lamps[0].shadow_enabled,"room has shafts and a shadow caster")
 	_check(game.picture.fixtures.size() > 5 and game.picture.lights.size() == 3,"practicals and bounded spill lights")
@@ -49,6 +51,8 @@ func _run() -> void:
 	controls.effects.value = 82.0
 	controls.ambience.value = 47.0
 	controls.stats.button_pressed = true
+	controls.motion_blur.button_pressed = true
+	_check(game.picture.shutter.enabled,"blur toggled")
 	controls.fov.value = 73.0
 	controls.cap.item_selected.emit(2)
 	_check(Engine.max_fps == 60 and is_equal_approx(view.scaling_3d_scale,0.76),"custom cap and resolution")
@@ -58,6 +62,7 @@ func _run() -> void:
 	ui.settings.scale_3d = 100.0
 	ui.settings.mix = 2
 	ui.settings.stats = false
+	ui.settings.motion_blur = false
 	game._load_settings()
 	_check(ui.settings == saved and controls.mix.selected == 1 and controls.stats.button_pressed,"local settings round-trip")
 	controls.cap.item_selected.emit(0)
@@ -74,10 +79,13 @@ func _run() -> void:
 	_check(not first.visible and game.traps[0].state == "warning","disabling the light keeps the warning")
 	controls.dynamic_lights.button_pressed = true
 	controls.reduced_motion.button_pressed = true
+	_check(controls.motion_blur.disabled and not game.picture.shutter.enabled,"reduced motion takes precedence")
 	game.elapsed = 9.7
 	game.picture.step(game)
 	_check(first.visible and game.picture.failed_lamp == null,"reduced motion keeps cues steady")
 	controls.reduced_motion.button_pressed = false
+	_check(not controls.motion_blur.disabled and game.picture.shutter.enabled,"restore requested exposure")
+	controls.motion_blur.button_pressed = false
 	var lamp: OmniLight3D = game.picture.fixtures[0]
 	var normal := lamp.light_energy
 	game.eye_camera.global_position = lamp.global_position+Vector3.BACK*4.5
