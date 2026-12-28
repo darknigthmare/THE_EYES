@@ -5,6 +5,7 @@ extends RefCounted
 # Emit once at each transition. The HUD and admission still use simulation time.
 signal cue(kind: String, origin: Vector3)
 
+const Wave = preload("res://scripts/acoustic_wave.gd")
 const Span = preload("res://scripts/span_record.gd")
 const Glass = preload("res://scripts/glass_record.gd")
 const Line = preload("res://scripts/tow_line.gd")
@@ -30,6 +31,7 @@ var faces: Faces
 var cycle: Cycle
 var _pattern: Array[int] = []
 var _feet := SPAWN
+var wave: Wave
 var span: Span
 var tow: Line
 var burned := false
@@ -66,6 +68,7 @@ func configure(id: String, seed_value: int) -> bool:
 	rng.seed = seed_value
 	for i in range(12):
 		_pattern.append(rng.randi_range(0, 99999))
+	wave = Wave.new(_pattern) if id=="glass" else null
 	span = Span.new(_pattern) if id=="illusions" else null
 	gallery = Glass.new(_pattern) if id=="mirrors" else null
 	_reset_section()
@@ -96,6 +99,8 @@ func hand_over() -> void:
 	# A replacement cannot inherit a carried object or another actor's stance.
 	if not completed:
 		_reset_section()
+		if wave!=null:
+			wave.reassign(self)
 		if span!=null:
 			span.warning = -1
 			span.rejoin()
@@ -286,15 +291,14 @@ func stations() -> Array[Dictionary]:
 				var code: String = RUNES[span.marks[key]] if not tested else ("SOLID" if span.correct(key) else "HOLLOW")
 				result.append(_station(Span.centre(key),code,"plate",tested and span.correct(key),span.warning==key or (tested and not span.correct(key))))
 		"glass":
-			if stage == 3:
-				return [_station(Vector3(0, 0, -13), "EMITTER", "lever", true)]
-			for i in range(3):
-				var panel := "low" if stage == 1 else "full"
-				if i != _pick():
-					panel = "glass" if i == (_pick() + 1) % 3 else "open"
-				var label: String = {"low":"LOW SHIELD","full":"SHIELD","glass":"GLASS","open":"OPEN FRAME"}[panel]
-				var fixture := _station(_lane(i, z), label, "shield", _active and i == _pick(), _active and i != _pick())
-				fixture.panel = panel
+			if stage==3:
+				return [_station(Vector3(0,0,-13),"EMITTER","lever",true)]
+			for i in 3:
+				var type := wave.panel(i)
+				var lit := _active and i==wave.home[stage]
+				var danger := (_active and not lit) or type==Wave.Masking.ARMED or (type==Wave.Masking.SHATTERED and wave.debris>0.)
+				var fixture := _station(Wave.station(stage,i),Wave.LABEL[type],"shield",lit,danger)
+				fixture.panel = type
 				result.append(fixture)
 		"babel":
 			for i in range(3):
@@ -376,9 +380,9 @@ func segments() -> Array[Dictionary]:
 			if _active and tow.point.distance_to(_feet) > 0.01:
 				result.append(_line(tow.point,_feet,tow.reach>=Line.TAUT))
 		"glass":
-			if stage < 3:
-				var wave := z - (_remaining if _active else 4.0 - fmod(_elapsed, 4.0)) * 1.5
-				result.append(_line(Vector3(-9, 0, wave), Vector3(9, 0, wave), _active))
+			if stage<3:
+				var edge := z-Wave.SPREAD*(1.-(wave.play/wave.duration() if wave.active else wave.phase/Wave.PERIOD))
+				result.append(_line(Vector3(-9,0,edge),Vector3(9,0,edge),wave.active))
 		"abyss":
 			result.append(_line(_anchor(), _anchor(1), _active and _gust()))
 		"chains":
@@ -512,12 +516,7 @@ func interact(index: int) -> void:
 				feedback = "Hollow return! Step away."
 				cue.emit("void_knock",Span.centre(key))
 		"glass":
-			if stage == 3:
-				_bank()
-			elif not _active:
-				_active = true
-				_remaining = 4.0
-				feedback = "Wave inbound. Find solid cover."
+			wave.begin(self,index)
 		"babel":
 			if index == 3:
 				if _supports.size() == 2 and _supports[0] + _supports[1] + 2 == _load():
@@ -746,14 +745,7 @@ func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: b
 				span.warning = -1
 				_hold = 0.
 		"glass":
-			if _active and before > 1.0 and _remaining <= 1.0:
-				cue.emit("wave", Vector3(0, 0, _z()))
-			if _active and _remaining == 0.0:
-				if grounded and _feet.distance_to(_lane(_pick(), _z())) <= 1.9 and (stage != 1 or crouching):
-					_bank()
-				else:
-					_active = false
-					_error("Wave hit. Stay at a solid shield and duck if it is low.")
+			wave.step(self,delta,feet,crouching)
 		"mirrors":
 			age_glass(delta)
 			if gallery.cross(_feet,grounded):
@@ -881,11 +873,7 @@ func hint() -> String:
 				return "Stand still on SOLID · %d%%" % int(_hold * 100)
 			return "Support mark: %s   /   Bell %d s\nE probe   ·   Stand on SOLID for 1 s"%[goal,ceili(span.left)]
 		"glass":
-			if stage == 3:
-				return "Use E at the emitter to stop the waves."
-			if not _active:
-				return "Watch the practice wave.\nPress E by a panel to start a real wave."
-			return "Wave in %s · %s" % [wait, "Crouch at LOW SHIELD" if stage == 1 else "Stay at SHIELD"]
+			return wave.instructions()
 		"babel":
 			var load_total := 0
 			for i in _supports:
@@ -975,10 +963,10 @@ static func catalogue() -> Array[Dictionary]:
 			"Hold still on SOLID for one second. A fall leads to a winch. R to match the symbol and E to rise.",
 		], "E probe / raise · R mark / turn", "Locked spans stay solid."),
 		_entry("glass", "Glass Symphony", "Shelter from three sound waves and silence the emitter.", [
-			"Inspect a panel with E to start a wave. Only a solid shield stops sound.",
-			"Stay close to the solid panel until the wave arrives. Crouch at a low shield.",
-			"Missed waves can be retried. Shut off the far emitter with E.",
-		], "E start wave / shut down · Ctrl crouch", "Each sheltered wave locks a shutter."),
+			"Watch the harmless pulse. E launches a paired wave. Ignore a single reflected edge.",
+			"Stand between the sides of SHIELD. Crouch at LOW or use R to raise the shutter.",
+			"Keep clear of marked glass. Retry missed waves and use E on the far switch.",
+		], "E start / stop · Ctrl crouch · R shutter", "Each sheltered wave locks a shutter."),
 		_entry("babel", "The Tower of Babel", "Balance pairs of supports to raise three tower platforms.", [
 			"Read the load shown at the tower press.",
 			"Choose two different supports whose ratings add up to that load. Press E again to remove a choice.",

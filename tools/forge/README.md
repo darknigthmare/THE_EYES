@@ -316,3 +316,7 @@ two-faced sign make the current pass distinguishable from the next. Run
 ## Bridge of Illusions
 
 `plummet.py` bakes eight castings. The hoists share a batch. Bed tops meet a 3.88 × 3.16 m cut-out. The lead and its delayed image use separate camera layers. The three reliefs and the vertical detent survive the lowest quality preset. Inspect a strike, the recovery dial and the untinted marks with `capture_span.gd`.
+
+## Acoustic gallery
+
+`organ.py` casts a steel test frame, two sealable felt assemblies, the safety wire, a projector and its stop desk. The two paired lips share one floor shader. A second draw carries the hostile reflection when ordered. Prism instances mark resting glass. Only the timed region may cut. Compare the approach, three panel states, moving lips, break and stop with `capture_wave.gd`.

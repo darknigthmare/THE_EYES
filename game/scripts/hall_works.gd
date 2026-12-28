@@ -133,3 +133,18 @@ func partner(near: Vector3) -> EyesSurvivor:
 
 func assist(_data: Dictionary, _delta: float) -> bool:
 	return false
+
+
+
+# Optional effects of a paid Witness or Blackout. Then an independent clock
+# for one room whenever guard duty or a rescue suspends operator control.
+func target(_power: String, _local: Vector3) -> String:
+	return ""
+
+
+func order(_choice: String, _local: Vector3) -> void:
+	pass
+
+
+func unattended(_delta: float) -> void:
+	pass

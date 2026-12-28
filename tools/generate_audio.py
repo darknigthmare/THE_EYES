@@ -1080,6 +1080,62 @@ def generate_weighbridge():
         return .81*rim(tap)+.77*bar(tap)+.54*blow(tap)
     write("span_call",1.15,gong)
 
+def generate_gallery():
+    '''Pressure, moving felt, wired glass and two different acoustic edges.'''
+    cone, edge, air = band(73.,16.), band(367.,48.), band(911.,456.)
+    def pressure(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        blast = x*(pulse(t,.0,.235)+.88*pulse(t,.297,.222))
+        swell = x*pulse(t,.213,.746)*(.67-.36*math.cos(47.*t*t))
+        return cone(.93*blast+.42*swell)+.38*edge(blast)+.19*air(swell)
+    write("pressure",1.073,pressure)
+
+    body, wire = band(134.,23.), band(647.,97.)
+    def wake(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        pull = x*pulse(t,.0,d-.06)*(.59+.34*math.sin(129.*t))
+        return .7*body(pull)+.32*wire(pull)
+    write("resonator",.713,wake)
+
+    double, mist = band(211.,24.), band(1459.,308.)
+    def hollow(t,d,rng):
+        x = rng.uniform(-1.,1.)*pulse(t,.0,.738)
+        return double(.76*x)+.13*mist(x*(.74+.23*math.cos(261.*t)))
+    write("undertow",.87,hollow)
+
+    slide, wind, catch = band(151.,51.), band(629.,159.), band(1166.,74.)
+    def cloth(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        pull = x*pulse(t,.006,.48)
+        stop = x*(pulse(t,.01,.063)+pulse(t,.418,.058))
+        return .65*slide(pull)+.17*wind(pull)+.39*catch(stop)
+    write("baffle",.587,cloth)
+
+    tick, moan, edge = band(3141.,256.), band(769.,29.), band(1246.,36.)
+    def rack(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        crack = x*(pulse(t,.0,.049)+pulse(t,.214,.026)+.64*pulse(t,.256,.031)+.58*pulse(t,.649,.054))
+        hum = x*pulse(t,.09,.897)*(.81+.19*math.cos(168.*t))
+        return .41*tick(crack)+.38*moan(hum)+.41*edge(crack+.21*hum)
+    write("strain_glass",1.094,rack)
+
+    pop, bits, litter, chink = band(258.,58.), band(2321.,756.), band(4187.,1160.), band(3351.,36.)
+    def scatter(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        hit = x*pulse(t,.0,.097)
+        shower = x*(pulse(t,.019,.296)+.4*pulse(t,.262,.567))
+        spray = x*(pulse(t,.146,.043)+pulse(t,.49,.032)+pulse(t,.753,.061))
+        return .96*pop(hit)+.43*bits(shower+.74*hit)+.29*litter(shower)+.36*chink(spray)
+    write("scatter_glass",.95,scatter)
+
+    pin, rail, motor = band(621.,59.), band(121.,29.), band(382.,86.)
+    def stop(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        thud = x*(pulse(t,.0,.054)+pulse(t,.133,.079))
+        coast = x*pulse(t,.041,.938)*(.71+.23*math.sin(260.*t-112.*t*t))
+        return .47*pin(thud)+.9*rail(thud+.3*coast)+.24*motor(coast)
+    write("silencer",1.076,stop)
+
 def main():
     WRITTEN.clear()
     DEST.mkdir(parents=True, exist_ok=True)
@@ -1115,6 +1171,7 @@ def main():
     generate_silvering()
     generate_precipitation()
     generate_weighbridge()
+    generate_gallery()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

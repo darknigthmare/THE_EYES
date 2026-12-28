@@ -57,6 +57,7 @@ func _initialize() -> void:
 	_masks()
 	_tow()
 	_span()
+	_wave()
 	_reflections()
 	_powers()
 	_equipment()
@@ -220,6 +221,20 @@ func _reflections() -> void:
 			var at := G.frame(row,lane)
 			_add("MirrorGallery",["frame_%d%d"%[row+1,lane+1],row,lane,-at.z*100.,at.x*100.,G.RECESS*100.,
 				G.HALF*200.,G.LIFT*100.,G.CLEARANCE*100.,G.PASS*100.,G.TRAVEL,G.WINDOW,G.CALL,G.DECOY,G.WARNING,G.RELEASE,G.LINGER])
+
+
+func _wave() -> void:
+	const W = preload("res://scripts/acoustic_wave.gd")
+	_table("SoundGallery","AcousticScreen","Bank:i Lane:i ForwardCm:f RightCm:f RearCm:f CheekCm:f HalfCm:f DepthCm:f HeightCm:f LatchSeconds:f WestSeconds:f EastSeconds:f NeutralSeconds:f WarningSeconds:f ShardSeconds:f RadiusCm:f WaveDamage:f ShardDamage:f WindowSeconds:f")
+	for row in 3:
+		for lane in 3:
+			var at := W.station(row,lane)
+			_add("SoundGallery",["pocket_%d%d"%[row+1,lane+1],row,lane,-at.z*100.,at.x*100.,-W.BACK*100.,W.CHEEK*100.,W.HALF*100.,W.DEPTH*100.,(W.LOW if row==1 else W.HIGH)*100.,
+				W.GRACE,W.PERIOD-W.TRIM,W.PERIOD+W.TRIM,W.PERIOD,W.ALARM,W.SPLINTERS,W.REACH*100.,W.PULSE_HIT,W.CHIP_HIT,W.WINDOW])
+	_table("WaveSources","WaveEmitter","ForwardCm:f RightCm:f Side:i ReachCm:f")
+	for side: int in [-1,1]:
+		var aim := W.horn(side)
+		_add("WaveSources",["west" if side<0 else "east",-aim.z*100.,aim.x*100.,side,W.SPREAD*100.])
 
 
 func _span() -> void:

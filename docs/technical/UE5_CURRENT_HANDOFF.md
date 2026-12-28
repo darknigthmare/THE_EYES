@@ -200,6 +200,10 @@ Use `DT_MirrorGallery` for the apertures in `BP_Trial_MirrorsOfDeceit`. Replicat
 
 Import `DT_Weighbridge` as `SpanBed`. Assign each bank a target and a permutation of the three inserts. Replicate marks, tested bits, locked route, occupied beds, pending pair, switch deadline, winch state and server interval. Occupancy includes downed survivors. Refuse an exchange under any survivor or in the active bank. Keep the two collision beds stationary while the inserts trade places. The echo weight is reflection-only and trails the probe on hollow lifts. Never infer an answer from a render target. Use independent clocks for the three-second call, the mechanical slide and the 120-second bell. Sweep real occupants up with the cage before restoring the pit on handover. Cue `plumb`, `void_knock`, `buckling`, `span_fall`, `detent`, `reel` and `span_call` at the emitting mechanism.
 
+### T09 — Glass Symphony
+
+Import `DT_SoundGallery` and `DT_WaveSources`. Keep a server clock per active bank and replicate the horn selection, paired arrival, shutter expiry, fractured bitset and short-lived radius. Test the traveller's feet against the inside faces of the padded U with crouch required behind the 118 cm screen. Give the return wings the same height and collision state. The closure must leave the approach open. Replicate breakage once and track already clipped actors until the radius expires. The single reflected lip, the celadon shards, and their particle collision are cosmetic. Stop every emitter on the final press. Map `pressure` to the real edge, `undertow` to the false one, and `baffle`, `resonator`, `strain_glass`, `scatter_glass` and `silencer` to the corresponding station events.
+
 ## Enhanced Input
 
 Create `IMC_Common`, `IMC_Survivor`, `IMC_Eye`, `IMC_Watch` and `IMC_Echo`. The binding table uses context bits 1 for a survivor, 2 for the Eye, 4 for spectating and 8 for Echo answers. `QuickMenu` is a route through the command list. Leave that device mapping empty.

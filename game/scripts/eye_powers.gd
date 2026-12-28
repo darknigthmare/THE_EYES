@@ -65,10 +65,16 @@ func status(power: String, at: Vector3) -> String:
 	return "ready"
 
 
+const Orders = preload("res://scripts/hall_orders.gd")
+
+
 func preview(power: String, at: Vector3) -> String:
 	var state := status(power,at)
 	if state!="ready":
 		return state
+	var local := Orders.target(game,power,at)
+	if not local.is_empty():
+		return local
 	if power=="blackout" and tile_at(at)>=0:
 		return "switch"
 	if power=="blackout" and frame_at(at)>=0:
@@ -110,8 +116,11 @@ func preview(power: String, at: Vector3) -> String:
 func issue(power: String, at: Vector3) -> bool:
 	if not is_inside_tree() or get_tree().paused or game.punishment or status(power,at)!="ready":
 		return false
+	var local := Orders.target(game,power,at)
 	if not game.director.try_use(power,true):
 		return false
+	if not local.is_empty():
+		game.hall.works.order(local,game.hall.to_local(at))
 	if power=="witness":
 		attention.clear()
 		witness = Witness.new()
@@ -374,6 +383,9 @@ func input(power: String) -> void:
 	var hit: Dictionary = game._aimed_floor()
 	var reason := "floor" if hit.is_empty() else preview(power,hit.position)
 	if not hit.is_empty() and issue(power,hit.position):
+		if Orders.EFFECTS.has(reason):
+			game.ui.toast(Orders.EFFECTS[reason][1],2.65)
+			return
 		if reason in ["rail","invert","snuff","veil"]:
 			return # The station identifies the affected mechanism for both roles.
 		elif reason=="switch":

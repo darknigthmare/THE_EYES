@@ -171,46 +171,6 @@ func _build_layout(m: Dictionary) -> void:
 			arena.cylinder(Vector3(0,0.42,0),0.66,0.84,m.iron,layout)
 
 
-# Glass Symphony. The open and glazed frames pass sight. A real screen
-# stops sight, bodies and attacks. Its two cheeks extend during the wave,
-# leaving a wide south-facing mouth and an exposed back.
-func _shield(root: Node3D, point: Dictionary) -> float:
-	var m := arena.mats
-	var height := 1.18 if point.panel == "low" else 2.16
-	var solid: bool = point.panel in ["full","low"]
-	var centre := Vector3(0,height*0.5,-1.12)
-	var rims := Fittings.new()
-	var bolts := Fittings.new()
-	for side in [-1,1]:
-		rims.block(centre+Vector3.RIGHT*side*1.35,Vector3(0.096,height,0.18))
-		rims.block(centre+Vector3.UP*side*(height-0.08)*0.5,Vector3(2.7,0.08,0.18))
-	if solid:
-		arena.box(centre,Vector3(2.62,height,0.11),m.iron,true,root)
-		for edge in [-1,1]:
-			for i in 3:
-				bolts.block(Vector3(edge*1.17,height*(0.16+0.34*i),-1.05),Vector3.ONE)
-			rims.block(centre+Vector3.BACK*0.079,Vector3(2.07,0.05,0.034),Basis(Vector3.BACK,edge*height*0.29))
-			if point.lit:
-				var ear := Vector3(edge*1.36,height*0.5,-0.17)
-				arena.box(ear,Vector3(0.1,height,1.9),m.iron,true,root)
-				rims.block(ear+Vector3.BACK*0.95,Vector3(0.125,height,0.06))
-		var stud := SphereMesh.new()
-		stud.radius = 0.042
-		stud.height = 0.084
-		stud.radial_segments = 12
-		stud.rings = 6
-		bolts.mount(arena,root,"Bolts",m.brass,false,stud)
-	elif point.panel == "glass":
-		var pane := arena.material(Color(0.42,0.67,0.65,0.31),0.1,0.18)
-		pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		arena.box(centre,Vector3(2.62,height-0.08,0.05),pane,false,root)
-		for i in 3:
-			var glint := arena.box(centre+Vector3(0.54+i*0.09,0.39,0.029),Vector3(0.017,0.44+i*0.13,0.008),m.bone,false,root)
-			glint.rotation.z = -0.46
-	rims.mount(arena,root,"Binding",m.brass)
-	return height+0.32
-
-
 func _build_fixture(point: Dictionary) -> Dictionary:
 	var kind: String = point.kind
 	var root := Node3D.new()
@@ -225,8 +185,6 @@ func _build_fixture(point: Dictionary) -> Dictionary:
 				arena.box(Vector3(x,2.4,0),Vector3(0.3,0.22,0.45),m.brass,false,root)
 			arena.box(Vector3(0,3.2,0),Vector3(3.34,0.36,0.38),m.iron,false,root)
 			height = 2.85
-		"shield":
-			height = _shield(root,point)
 		"brake":
 			# The moving mechanism sweeps through the walking lane. Keep it
 			# flush to the rail rather than driving a chest-high post through
@@ -275,7 +233,11 @@ func _build_fixture(point: Dictionary) -> Dictionary:
 func _cue(kind: String, origin: Vector3) -> void:
 	var source := to_global(origin+Vector3.UP)
 	match kind:
-		"wave": game.soundscape.play_at("warning",source,0.78,-12)
+		"wave": game.soundscape.play_at("pressure",source,1.,-11)
+		"resonator","baffle","strain_glass","undertow","silencer","scatter_glass":
+			game.soundscape.play_at(kind,source,1.,-11)
+			if kind=="scatter_glass":
+				arena.spray(source+Vector3.FORWARD*.88,Color("abc6c5"),.812,true)
 		"beat": game.soundscape.play("tension",1.24,-12)
 		"bell": game.soundscape.play_at("echo",source,0.72,-9)
 		"gust": game.soundscape.play_at("duct",source,1.38,-9)
@@ -318,7 +280,7 @@ func _refresh(elapsed := 0.) -> void:
 				drawn.append(point)
 	var kinds: Array[String] = []
 	for point in drawn:
-		kinds.append(str(point.panel)+str(point.lit) if point.kind == "shield" else point.kind)
+		kinds.append(point.kind)
 	if kinds != last_kinds:
 		for fixture in fixtures:
 			remove_child(fixture.root)
@@ -350,7 +312,7 @@ func _refresh(elapsed := 0.) -> void:
 			var line: Dictionary = lines[i]
 			var delta: Vector3 = line.b-line.a
 			var height := 0.14
-			if rules.trial_id in ["time","threads","chains","glass"]:
+			if rules.trial_id in ["time","threads","chains"]:
 				height = 0.64
 			elif rules.trial_id == "gauntlet" and rules.stage == 2:
 				height = 1.38
@@ -469,7 +431,7 @@ func _present(used: bool, delta := 0.) -> void:
 		game.soundscape.play("fail")
 	elif rules.stage > previous_stage:
 		game.soundscape.play("checkpoint")
-	elif used and rules.faces==null and rules.tow==null and rules.gallery==null and rules.span==null:
+	elif used and rules.faces==null and rules.tow==null and rules.gallery==null and rules.span==null and rules.wave==null:
 		game.soundscape.play("pickup",0.76,-15)
 	if not rules.feedback.is_empty() and (rules.feedback != previous_feedback or rules.errors != previous_errors):
 		game.ui.toast(rules.feedback,2.0)

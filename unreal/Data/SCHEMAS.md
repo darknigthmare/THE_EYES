@@ -527,6 +527,43 @@ Create **ST_SpanBedRow** for 9 rows.
 | AimCm | Float |
 | LagSeconds | Float |
 
+## [DT_SoundGallery](DT_SoundGallery.csv)
+
+Create **ST_AcousticScreenRow** for 9 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| Bank | Integer |
+| Lane | Integer |
+| ForwardCm | Float |
+| RightCm | Float |
+| RearCm | Float |
+| CheekCm | Float |
+| HalfCm | Float |
+| DepthCm | Float |
+| HeightCm | Float |
+| LatchSeconds | Float |
+| WestSeconds | Float |
+| EastSeconds | Float |
+| NeutralSeconds | Float |
+| WarningSeconds | Float |
+| ShardSeconds | Float |
+| RadiusCm | Float |
+| WaveDamage | Float |
+| ShardDamage | Float |
+| WindowSeconds | Float |
+
+## [DT_WaveSources](DT_WaveSources.csv)
+
+Create **ST_WaveEmitterRow** for 2 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| ForwardCm | Float |
+| RightCm | Float |
+| Side | Integer |
+| ReachCm | Float |
+
 ## [DT_MirrorGallery](DT_MirrorGallery.csv)
 
 Create **ST_MirrorFrameRow** for 9 rows.
@@ -651,7 +688,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 136 rows.
+Create **ST_SoundCueRow** for 143 rows.
 
 | Member | Blueprint type |
 | --- | --- |

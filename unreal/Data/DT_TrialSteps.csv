@@ -45,9 +45,9 @@ threads_3,threads,3,E at SECURE locks both ends. Sustained overload costs health
 illusions_1,illusions,1,Match the bank engraving to a tile's symbol and test its support with E.
 illusions_2,illusions,2,A late reflection suggests a hollow tile. Trust the probe. Step away if it cracks.
 illusions_3,illusions,3,Hold still on SOLID for one second. A fall leads to a winch. R to match the symbol and E to rise.
-glass_1,glass,1,Inspect a panel with E to start a wave. Only a solid shield stops sound.
-glass_2,glass,2,Stay close to the solid panel until the wave arrives. Crouch at a low shield.
-glass_3,glass,3,Missed waves can be retried. Shut off the far emitter with E.
+glass_1,glass,1,Watch the harmless pulse. E launches a paired wave. Ignore a single reflected edge.
+glass_2,glass,2,Stand between the sides of SHIELD. Crouch at LOW or use R to raise the shutter.
+glass_3,glass,3,Keep clear of marked glass. Retry missed waves and use E on the far switch.
 babel_1,babel,1,Read the load shown at the tower press.
 babel_2,babel,2,Choose two different supports whose ratings add up to that load. Press E again to remove a choice.
 babel_3,babel,3,Operate the press to test the pair. Replace any unsupported combination.

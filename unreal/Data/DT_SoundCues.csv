@@ -134,4 +134,11 @@ span_fall,span_fall.wav,1,0,3600,True,Support sheared
 detent,detent.wav,1,105,1900,False,Winch detent
 reel,reel.wav,1,0,2700,False,Chain drive
 span_call,span_call.wav,1,0,4200,True,Span warning
+pressure,pressure.wav,1,0,4600,True,Paired pressure front
+resonator,resonator.wav,1,0,3800,False,Horn tuning
+undertow,undertow.wav,1,0,2900,False,Single reflected wave
+baffle,baffle.wav,1,0,2900,False,Shutter lifted
+strain_glass,strain_glass.wav,1,0,3800,True,Glass under stress
+scatter_glass,scatter_glass.wav,1,0,3700,True,Glass breaks
+silencer,silencer.wav,1,0,3400,False,Emitter shut down
 ambience,ambience.wav,1,0,0,False,

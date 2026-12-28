@@ -191,6 +191,10 @@ The Eye can select one of two emitters, arm a brittle panel, or create a mislead
 
 A failed cover choice causes bounded damage and pushes the survivor toward a safe pocket, rather than through another active hazard. Broken panels remain broken, making the route easier to understand over time. Team mode lets one survivor operate shutters while others advance. Solo uses timed latches that remain open long enough for one person.
 
+**Playable controls.** Watch a harmless demonstration pulse. E launches a paired wave with four seconds of travel. Shelter between the two padded returns of the solid screen. The second bank has a lower screen. Crouch there, or raise the service shutter for seven seconds with R. A free partner can walk to the catch. Press R again to take over manually. Each successful bank retracts and stays open. Use the far red stop switch after the third bank. A missed wave costs at most eight health in a match and cannot be lethal. At ninety seconds the bell records a mistake and a new interval begins.
+
+**Interference.** Blackout aimed at the west or east horn selects a 3.4 or 4.6 second wave for that bank. Aiming it at intact wired glass warns for 2.4 seconds then scatters fragments. During the next 2.85 seconds each traveller in the marked radius risks at most one cut of six health. The broken screen stays broken. False Witness can cast a single early reflection. Only the paired edge and its matching pressure sound count. A change of operator does not cancel the true wave.
+
 **Unreal hookup:** wave actors evaluate shield occlusion using gameplay geometry; glass components expose explicit acoustic states. Cosmetic shards are non-damaging unless a marked fragment zone is active.
 
 **Acceptance:** low graphics quality preserves wave fronts and panel types; standing behind a valid shield reliably works; physical debris cannot block the only route; the final emitter shutdown is authoritative and permanent.
