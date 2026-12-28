@@ -16,6 +16,11 @@ const COLD_SHIVER := 18.
 const WARM_RATE := 3.
 const STRINGS_HOLD_SECONDS: float = 2.0
 const STRINGS_CATCH_SECONDS: float = 3.0
+const DESCENT_CLOCK := 90.
+const EXTRA_TIME := 20.
+const SHUTTER_TIME := 6.
+const SHAKE_NOTICE := 2.4
+const SHAKE_TIME := .75
 const CHIMES_COMMAND_SECONDS: float = 0.45
 const DAMPER_COMMAND_SECONDS: float = 0.5
 const SHAPE_NAMES: Array[String] = ["Circle", "Crescent", "Triangle", "Diamond"]
@@ -34,6 +39,14 @@ var exposure := {}
 var warmth := {}
 var shivered := {}
 var strings_stage: int = 0
+var timed_descent := false
+var descent_left := 0.
+var bonus_used := false
+var chalk := -1
+var chalk_actor := 0
+var clue_cover := 0.
+var shake_warning := 0.
+var swing := 0.
 var strings_layout: Array[int] = []
 var strings_half: int = 0
 var strings_curved: bool = true
@@ -62,6 +75,14 @@ func configure(seed_value: int, mapping: Dictionary) -> void:
 	shivered.clear()
 	light_holds.clear()
 	strings_stage = 0
+	timed_descent = false
+	descent_left = 0.
+	bonus_used = false
+	chalk = -1
+	chalk_actor = 0
+	clue_cover = 0.
+	shake_warning = 0.
+	swing = 0.
 	strings_cooldown = 0.0
 	strings_holds.clear()
 	_strings_release_required.clear()
@@ -117,6 +138,8 @@ func step(delta: float) -> void:
 	if not live or not _valid_delta(delta):
 		return
 	strings_cooldown = maxf(0.0, strings_cooldown - delta)
+	if _can_act("echoes","strings"):
+		_step_rigging(delta)
 	chimes_cooldown = maxf(0.0, chimes_cooldown - delta)
 	damper_cooldown = maxf(0.0, damper_cooldown - delta)
 
@@ -236,6 +259,61 @@ func strings_clue() -> String:
 	return "In the %s pair, cut the %s shape." % ["LEFT" if strings_half == 0 else "RIGHT", "CURVED" if strings_curved else "ANGULAR"]
 
 
+func start_descent() -> void:
+	if _can_act("echoes","strings") and timed_descent and descent_left<=0.:
+		descent_left = DESCENT_CLOCK
+
+
+func mark_rope(actor_id: int, rope: int) -> bool:
+	if not _can_act("echoes","strings") or actor_id<=0 or rope<0 or rope>=4 or strings_cooldown>0.:
+		return false
+	start_descent()
+	chalk = -1 if chalk==rope else rope
+	chalk_actor = actor_id if chalk>=0 else 0
+	event_raised.emit("strings_mark",{"actor_id":actor_id,"rope":rope,"marked":chalk>=0})
+	return true
+
+
+func rattle() -> bool:
+	if not _can_act("echoes","strings") or shake_warning>0. or strings_cooldown>0.:
+		return false
+	shake_warning = SHAKE_NOTICE
+	event_raised.emit("strings_warn",{"stage":strings_stage})
+	return true
+
+
+func must_release(actor_id: int) -> bool:
+	return _strings_release_required.has(actor_id)
+
+
+func _latch() -> void:
+	for id: int in strings_holds:
+		_strings_release_required[id] = true
+	strings_holds.clear()
+
+
+func _step_rigging(delta: float) -> void:
+	clue_cover = maxf(0.,clue_cover-delta)
+	swing = maxf(0.,swing-delta)
+	if shake_warning>0.:
+		var rest := shake_warning-delta
+		shake_warning = maxf(rest,0.)
+		if rest<=0.:
+			_latch()
+			swing = maxf(0.,SHAKE_TIME+rest)
+			strings_cooldown = maxf(swing,strings_cooldown)
+			event_raised.emit("strings_shake",{"stage":strings_stage})
+	if descent_left<=0.:
+		return
+	descent_left -= delta
+	if descent_left<=0.:
+		_latch()
+		var overtime := fposmod(-descent_left,DESCENT_CLOCK)
+		descent_left = DESCENT_CLOCK-overtime
+		strings_cooldown = maxf(strings_cooldown,STRINGS_CATCH_SECONDS-overtime)
+		event_raised.emit("strings_timeout",{"stage":strings_stage})
+
+
 func update_strings_hold(actor_id: int, rope: int, delta: float, valid: bool) -> bool:
 	if not _can_act("echoes", "strings") or actor_id <= 0 or not _valid_delta(delta):
 		return false
@@ -246,6 +324,7 @@ func update_strings_hold(actor_id: int, rope: int, delta: float, valid: bool) ->
 	if rope < 0 or rope >= 4 or strings_cooldown > EPSILON or _strings_release_required.has(actor_id):
 		strings_holds.erase(actor_id)
 		return false
+	start_descent()
 	var hold: Dictionary = strings_holds.get(actor_id, {"index": rope, "stage": strings_stage, "progress": 0.0})
 	if int(hold.index) != rope or int(hold.stage) != strings_stage:
 		hold = {"index": rope, "stage": strings_stage, "progress": 0.0}
@@ -255,16 +334,24 @@ func update_strings_hold(actor_id: int, rope: int, delta: float, valid: bool) ->
 		return false
 	# Cut resolution retires every accumulated hold before replacing the clue.
 	# Held input must be released; two helpers cannot reuse the previous round.
-	for id: int in strings_holds:
-		_strings_release_required[id] = true
-	strings_holds.clear()
+	_latch()
 	if rope != strings_answer():
 		strings_cooldown = STRINGS_CATCH_SECONDS
 		event_raised.emit("strings_error", {"actor_id": actor_id, "rope": rope, "stage": strings_stage, "cooldown": STRINGS_CATCH_SECONDS, "noise": 10.0})
 		return false
 	strings_stage += 1
+	var bonus := timed_descent and not bonus_used and strings_stage<3 and chalk==rope and chalk_actor!=actor_id
+	if bonus:
+		descent_left += EXTRA_TIME
+		bonus_used = true
+	chalk = -1
+	chalk_actor = 0
+	shake_warning = 0.
+	if strings_stage==3:
+		descent_left = 0.
+		clue_cover = 0.
 	_load_strings_round()
-	event_raised.emit("strings_cut", {"actor_id": actor_id, "rope": rope, "stage": strings_stage, "required": 3})
+	event_raised.emit("strings_cut", {"actor_id": actor_id, "rope": rope, "stage": strings_stage, "required": 3, "extension":bonus})
 	if strings_stage >= 3:
 		_complete("echoes", "strings")
 	return true
@@ -315,6 +402,9 @@ func release_actor(actor_id: int) -> Dictionary:
 	var cell: int = carried_cell(actor_id)
 	light_cells.erase(actor_id)
 	_clear_chill(actor_id)
+	if actor_id==chalk_actor:
+		chalk = -1
+		chalk_actor = 0
 	interrupt_actor(actor_id)
 	if cell >= 0:
 		event_raised.emit("light_released", {"actor_id": actor_id, "cell": cell})

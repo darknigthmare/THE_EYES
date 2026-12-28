@@ -245,6 +245,22 @@ Create **ST_RefugeDefaultsRow** for 1 rows.
 | FieldLampSeconds | Float |
 | FieldRefillPerSecond | Float |
 
+## [DT_RiggingDefaults](DT_RiggingDefaults.csv)
+
+Create **ST_RiggingDefaultsRow** for 1 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| CycleSeconds | Float |
+| MarkAssistSeconds | Float |
+| ShutterSeconds | Float |
+| JoltWarningSeconds | Float |
+| JoltLockSeconds | Float |
+| CastRadiusCm | Float |
+| HighCm | Float |
+| LowCm | Float |
+| TravelSeconds | Float |
+
 ## [DT_SquadDefaults](DT_SquadDefaults.csv)
 
 Create **ST_SquadDefaultsRow** for 1 rows.
@@ -400,7 +416,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 86 rows.
+Create **ST_SoundCueRow** for 90 rows.
 
 | Member | Blueprint type |
 | --- | --- |

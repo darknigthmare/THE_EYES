@@ -239,3 +239,13 @@ either personal charge or alignment. The boundary has room for twelve
 brass mounting pads with luminous inserts at 2.861 m. Its
 outer edge follows the three-metre rule. Rebuild all five with the
 opening recipe. Inspect using `capture_refuge.gd`.
+
+## Section II
+
+The reusable meshes in `rigging.py` are `gantry`, `transfer`, `evidence`,
+`obscurer`, `cutter`, `jaw` and `badge0` to `badge3`. Each support enters
+a 6.154 m high pilot. The blade centre is at 1.132 m. The carriages travel
+from 3.64 to 2.49 m. Do not put an angled brace over the front or rear
+enamel. The occupied part of the desk is below both travel stops. The
+rope material filters both thread frequencies at distance. Compare
+`capture_rigging.gd` at rest, mid-travel and with the shutter closed.

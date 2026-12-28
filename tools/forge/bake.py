@@ -10,8 +10,9 @@ import whispers
 import oculus
 import relay
 import lamps
+import rigging
 
-items = {**instruments.PARTS, **masonry.PARTS, **ward.PARTS, **whispers.PARTS, **oculus.PARTS, **relay.PARTS, **lamps.PARTS}
+items = {**instruments.PARTS, **masonry.PARTS, **ward.PARTS, **whispers.PARTS, **oculus.PARTS, **relay.PARTS, **lamps.PARTS, **rigging.PARTS}
 directory, *keys = sys.argv[sys.argv.index("--")+1:]
 for key in keys or items:
     items[key]().save(Path(directory)/(key+".bin"))

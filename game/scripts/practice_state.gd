@@ -146,12 +146,12 @@ static func catalogue() -> Array[Dictionary]:
 			"summary": "Read the clue and cut the matching tagged rope through three stages.",
 			"instructions": [
 				"Read the current clue in the north-east bay: it names the left or right pair and a shape family.",
-				"Inspect the four tags. Circle and Crescent are curved; Triangle and Diamond are angular.",
+				"Circle and Crescent are curved. Triangle and Diamond are angular. R marks a rope or clears your mark.",
 				"Stand still within reach of the matching rope and hold E for two continuous seconds to cut it.",
 				"Release E before each new cut. A wrong rope causes a three-second catch; correctly completed stages stay banked.",
 			],
 			"checkpoints": "Three stages are banked separately. The clue and tags change after each correct pull.",
-			"controls": "Read clue / tags · Hold E cut while still · Release between cuts",
+			"controls": "E read · R mark · Hold E cut while still · Release between cuts",
 		},
 		{
 			"trial_id": "chimes", "slot_id": "relay", "title": "Chimes of Doom",

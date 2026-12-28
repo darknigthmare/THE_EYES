@@ -28,7 +28,7 @@ light_2,light,2,The fuel line falls while carrying. Stand within 3 m of a visibl
 light_3,light,3,"With charge remaining, stand still in reach of the matching lamp and hold E for two continuous seconds."
 light_4,light,4,"Movement, lost reach or empty charge interrupts alignment. Recharge and start a fresh hold; G returns the cell to its source."
 strings_1,strings,1,Read the current clue in the north-east bay: it names the left or right pair and a shape family.
-strings_2,strings,2,Inspect the four tags. Circle and Crescent are curved; Triangle and Diamond are angular.
+strings_2,strings,2,Circle and Crescent are curved. Triangle and Diamond are angular. R marks a rope or clears your mark.
 strings_3,strings,3,Stand still within reach of the matching rope and hold E for two continuous seconds to cut it.
 strings_4,strings,4,Release E before each new cut. A wrong rope causes a three-second catch; correctly completed stages stay banked.
 chimes_1,chimes,1,Visit the southern score and read the current four-note phrase. Its numbers match the four bells.

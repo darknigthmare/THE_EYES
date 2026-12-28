@@ -356,6 +356,10 @@ func _legacy() -> void:
 	_table("RefugeDefaults","RefugeDefaults","WarningAtSeconds:f FrostAtSeconds:f SoundAtSeconds:f WarmRate:f SharedRadiusCm:f TeamHalfAngle:f SoloHalfAngle:f FieldLampSeconds:f FieldRefillPerSecond:f")
 	_add("RefugeDefaults",["observatory",ThirdTrials.COLD_WARNING,ThirdTrials.COLD_START,ThirdTrials.COLD_SHIVER,
 		ThirdTrials.WARM_RATE,100*EyesThirdWorld.SHARED_RADIUS,Kit.LIGHT_CONE,Kit.SOLO_CONE,Kit.LIGHT_TIME,Kit.REFILL_PER_SECOND])
+	var rig = preload("res://scripts/rigging.gd")
+	_table("RiggingDefaults","RiggingDefaults","CycleSeconds:f MarkAssistSeconds:f ShutterSeconds:f JoltWarningSeconds:f JoltLockSeconds:f CastRadiusCm:f HighCm:f LowCm:f TravelSeconds:f")
+	_add("RiggingDefaults",["observatory",ThirdTrials.DESCENT_CLOCK,ThirdTrials.EXTRA_TIME,ThirdTrials.SHUTTER_TIME,
+		ThirdTrials.SHAKE_NOTICE,ThirdTrials.SHAKE_TIME,100*preload("res://scripts/eye_powers.gd").RIGGING_REACH,100*rig.HIGH,100*rig.LOW,rig.FALL])
 	_table("SquadDefaults","SquadDefaults","HumanSurvivors:i BotSurvivors:i BleedoutSeconds:f RescueSeconds:f RescueHealth:f ProtectionSeconds:f RescueRangeCm:f KeeperRangeCm:f KeeperHealAmount:f KeeperCooldownSeconds:f KeeperIncludesSelf:b KeeperSelfWinsEqualHealth:b RelayCombinedRateMaximum:f RecoveriesPerMember:i")
 	_add("SquadDefaults",["prototype_0_3",1,4,EyesSquadState.BLEED_SECONDS,EyesSquadState.REVIVE_SECONDS,
 		EyesSquadState.REVIVE_HEALTH,EyesSquadState.REVIVE_PROTECTION,100*EyesSquadWorld.RESCUE_RADIUS,100*EyesSquadWorld.HEAL_RADIUS,

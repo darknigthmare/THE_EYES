@@ -5,6 +5,7 @@ extends Node3D
 const Witness = preload("res://scripts/false_witness.gd")
 const RADIUS := 7.5
 const WARNING := 2.4
+const RIGGING_REACH := 6.
 const OUTAGE := 7.0
 const LIFE := 10.0
 var game
@@ -66,7 +67,14 @@ func status(power: String, at: Vector3) -> String:
 
 func preview(power: String, at: Vector3) -> String:
 	var state := status(power,at)
-	if state=="ready" and power=="witness" and near_register(at):
+	if state!="ready":
+		return state
+	if near_rigging(at):
+		if power=="blackout":
+			return "shutter"
+		if game.director.trial_set.third.strings_cooldown<=0.:
+			return "shake"
+	if power=="witness" and near_register(at):
 		return "register"
 	return state
 
@@ -84,12 +92,20 @@ func issue(power: String, at: Vector3) -> bool:
 		var role: String = EyesSurvivor.ARCHETYPES.keys()[index%4]
 		witness.appear(at,role,index>=4,LIFE,0.93+count*1.41)
 		count += 1
-		if near_register(at):
+		if near_rigging(at):
+			game.director.trial_set.third.rattle()
+		elif near_register(at):
 			game.recital.plant(game.elapsed,LIFE,posmod(game.seed_value+count*3,4))
 		game.soundscape.play_at("witness",at,0.92,-13)
 	else:
 		warn(at)
 	return true
+
+
+func near_rigging(at: Vector3) -> bool:
+	var anchor := EyesThirdApparatus.STRINGS_DESK
+	return game.hall==null and not game.director.seals.echoes and game.director.trial_for_slot("echoes")=="strings" and (
+		at.distance_to(anchor)<=RIGGING_REACH and game.has_sight(at+Vector3.UP,anchor+Vector3.UP*2.03))
 
 
 func near_register(at: Vector3) -> bool:
@@ -151,7 +167,11 @@ func input(power: String) -> void:
 	var hit: Dictionary = game._aimed_floor()
 	var reason := "floor" if hit.is_empty() else status(power,hit.position)
 	if reason=="ready" and issue(power,hit.position):
-		if power=="witness" and near_register(hit.position):
+		if power=="witness" and near_rigging(hit.position) and game.director.trial_set.third.shake_warning>0.:
+			game.ui.toast("False Witness    /    Cage jolt in 2.4s.",2.2)
+		elif power=="blackout" and near_rigging(hit.position):
+			game.ui.toast("Blackout    /    The desk shutter will fall.",2.2)
+		elif power=="witness" and near_register(hit.position):
 			game.ui.toast("False Witness    /    A crossed sign at the register.",2.2)
 		else:
 			game.ui.toast("False Witness    /    A shadowless double, 10s." if power=="witness" else "Blackout    /    Sector warned for 2.4s.",2.2)
@@ -187,6 +207,8 @@ func _lower() -> void:
 				nearest = distance
 		if candidate!=null:
 			fixtures[candidate] = candidate.light_energy
+	if near_rigging(zone):
+		game.director.trial_set.third.clue_cover = ThirdTrials.SHUTTER_TIME
 	dark_left = OUTAGE
 	rim.material_override = game.arena.mats.brass
 	game.soundscape.play_at("switchgear",zone,0.97,-9)

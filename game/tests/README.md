@@ -367,3 +367,11 @@ the actual sector and noise memory. `capture_refuge.gd` compares the
 numbered dock and pilot, the hands at 100, 32 and 0 percent, an active
 warning, the map, the inspection beam and a charged post. These are staged
 views, separate from the two live `test_third_survivor_route.gd` sessions.
+
+### Strings of Despair
+
+`test_rigging.gd` covers the 90-second Register cycle, extension, expiry,
+cut edge, visible mark, paired desk, ally approach, paid Witness and
+Blackout commands, inactive and Workshop rules. `capture_rigging.gd`
+stages both desk faces, a closed front shutter, the four silhouette tags,
+a marked candidate, a partial cut and the three released cages.

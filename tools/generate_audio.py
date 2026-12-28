@@ -655,6 +655,56 @@ def generate_lamps():
     write("shiver", 1.273, shiver)
 
 
+def generate_rigging():
+    """Short chalk drag, hemp giving way and a heavy load in two guides."""
+    nip, drag, powder = band(1876, 212), band(872, 466), band(4940, 1520)
+    def chalk(t, d, rng):
+        contact = pulse(t, 0, .043)+.43*pulse(t, .14, .033)
+        strokes = pulse(t, .029, .116)+.85*pulse(t, .157, .212)
+        n = rng.uniform(-1., 1.)
+        rasp = n*strokes*(.71+.28*math.sin(161*t+778*t*t))
+        return .21*nip(n*contact+.2*rasp)+.29*drag(rasp)+.24*powder(rasp)
+    write("chalk", .412, chalk)
+
+    blade, pivot, fibres = band(2123, 73), band(331, 41), band(3224, 1026)
+    arm, hemp = band(692, 38), band(913, 490)
+    def shears(t, d, rng):
+        n = rng.uniform(-1., 1.)
+        bunch = pulse(t, .012, .064)+.63*pulse(t, .069, .05)
+        snap = pulse(t, .078, .019)+.44*pulse(t, .129, .028)
+        stroking = pulse(t, .095, .235)*(.77+.21*math.sin(583*t*t))
+        rattle = .38*pivot(n*snap)+.27*arm(n*(snap+.49*bunch))
+        return (.36*hemp(n*bunch)+.26*fibres(n*stroking)+.24*blade(n*(snap+.29*stroking))
+                +rattle)*min(1., (d-t)*24)
+    write("shears", .547, shears)
+
+    # The trip runs from 4 to 94 percent of the 710 ms travel. Ring down
+    # after contact. A slack loop taps the rail twice after the hard stop.
+    rail, shoe, floor = band(642, 22), band(148, 14), band(76, 8)
+    pulley, strain, bell = band(1388, 217), band(433, 148), band(948, 37)
+    teeth = [.71*(.04+.9*(.5-math.sin(math.asin(1-2*(i+.5)/12)/3))) for i in range(12)]
+    def carriage(t, d, rng):
+        n = rng.uniform(-1., 1.)
+        chain = sum(pulse(t, event, .022) for event in teeth)
+        tension = pulse(t, .022, .65)
+        land = pulse(t, .637, .064)+.39*pulse(t, .696, .047)
+        play = .44*pulse(t, .784, .031)+.27*pulse(t, .928, .025)
+        wheel = .18*rail(n*chain)+.26*strain(n*tension)+.11*pulley(n*(chain+tension))
+        bang = .56*floor(n*land)+.36*shoe(n*(play+land))+.18*bell(n*(play+land))
+        return .87*math.tanh(wheel+bang)*min(1., (d-t)*16.)
+    write("carriage", 1.27, carriage)
+
+    tube, brass, latch = band(286, 6), band(1938, 83), band(548, 41)
+    spring, seat = band(3611, 362), band(126, 53)
+    def jolt(t, d, rng):
+        n = rng.uniform(-1., 1.)
+        strike = pulse(t, .007, .063)+.87*pulse(t, .138, .076)+.54*pulse(t, .289, .049)
+        rebound = pulse(t, .049, .086)+.76*pulse(t, .189, .051)+.45*pulse(t, .397, .082)
+        ring = .42*tube(n*strike)+.22*brass(n*rebound)+.33*latch(n*strike)
+        return (.33*seat(n*strike)+.135*spring(n*rebound)+ring)*min(1., (d-t)*11.)
+    write("jolt", .914, jolt)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -678,6 +728,7 @@ def main():
     generate_register()
     generate_relay()
     generate_lamps()
+    generate_rigging()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

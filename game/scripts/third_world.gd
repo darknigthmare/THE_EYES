@@ -19,6 +19,7 @@ var selection
 var state
 var apparatus: Props
 var strings_operator: int = 0
+var evidence_stage := -1
 var chimes_operator: int = 0
 var bot_holds: Dictionary = {}
 
@@ -28,6 +29,7 @@ func configure(p_host, p_apparatus: Props) -> void:
 	game = host.game
 	selection = host.state
 	state = selection.third
+	state.timed_descent = game.director.extended
 	apparatus = p_apparatus
 
 
@@ -97,12 +99,20 @@ func options(actor: EyesSurvivor) -> Array[Dictionary]:
 				if state.cell_available(index):
 					result.append(host._command("light_pickup", index, Props.CELL_POSITIONS[index], INTERACTION_RADIUS, "[ E ]  Carry cell %d to refuge %d / G returns it" % [index + 1, index + 1]))
 	if _active("echoes", "strings"):
-		result.append(host._command("strings_read", 0, Props.STRINGS_DESK, 2.7, "[ E ]  Inspect the evidence / choose one of four tagged ropes"))
+		var read := "[ E ]  Inspect the evidence / choose one of four tagged ropes"
+		if not readable(actor):
+			read = "SHUTTER   /   Read the back of the desk   /   %d s"%ceili(state.clue_cover)
+		result.append(host._command("strings_read",0,Props.STRINGS_DESK,2.7,read))
 		for index: int in range(4):
 			var shape: int = state.strings_layout[index]
-			var message: String = "[ HOLD E ]  Cut rope %d / %s / two still seconds" % [index + 1, state.SHAPE_NAMES[shape]]
-			if state.strings_cooldown > 0.0:
+			var mark := "Unmark" if state.chalk==index else "Mark"
+			var message := "[ HOLD E ]  Cut %d  /  %s     [ R ]  %s" % [index+1,state.SHAPE_NAMES[shape],mark]
+			if state.shake_warning>0.:
+				message = "CAGE JOLT IN %.1f s   /   Release and wait"%state.shake_warning
+			elif state.strings_cooldown > 0.0:
 				message = "SAFETY CATCH / %.1f seconds / previous stages remain locked" % state.strings_cooldown
+			elif state.must_release(id):
+				message = "Release E before the next cut."
 			result.append(host._command("strings_cut", index, Props.ROPE_POSITIONS[index], INTERACTION_RADIUS, message))
 	if _active("relay", "chimes"):
 		result.append(host._command("chimes_read", 0, Props.CHIMES_DESK, 2.7, "[ E ]  Read the score / two banked phrases / physical bells 1–4"))
@@ -110,6 +120,30 @@ func options(actor: EyesSurvivor) -> Array[Dictionary]:
 			var damping: String = "DAMPED" if state.damper == index else "LOUD"
 			result.append(host._command("chimes_strike", index, Props.BELL_POSITIONS[index], INTERACTION_RADIUS, "[ E ]  Strike bell %d  /  [ R ]  Toggle damper  /  %s" % [index + 1, damping]))
 	return result
+
+
+func readable(actor: EyesSurvivor) -> bool:
+	return state.clue_cover<=0. or actor.global_position.z<Props.STRINGS_DESK.z-.32
+
+
+func evidence(actor: EyesSurvivor) -> String:
+	if not _active("echoes","strings") or not _valid(actor) or actor.global_position.distance_squared_to(Props.STRINGS_DESK)>8.*8.:
+		return ""
+	var header := "CAGE %d / 3"%(state.strings_stage+1)
+	if state.descent_left>0.:
+		header += "    %d s"%ceili(state.descent_left)
+	if state.chalk>=0:
+		header += "    MARK %d"%(state.chalk+1)
+	if state.shake_warning>0.:
+		return header+"\nCage jolts in %.1f s. Release and wait."%state.shake_warning
+	if state.strings_cooldown>0.:
+		return header+"\nCatch locked for %.1f s. Release E."%state.strings_cooldown
+	if evidence_stage==state.strings_stage:
+		var pair := "1 or 2" if state.strings_half==0 else "3 or 4"
+		return header+"\n%s    /    %s"%[pair,"Circle or Crescent" if state.strings_curved else "Triangle or Diamond"]
+	if state.clue_cover>0.:
+		return header+"\nRead the back of the desk."
+	return header+"\nRead the side and shape at the desk."
 
 
 func perform(actor: EyesSurvivor, kind: String, index: int = 0) -> bool:
@@ -127,9 +161,15 @@ func perform(actor: EyesSurvivor, kind: String, index: int = 0) -> bool:
 		"strings_read":
 			if not _active("echoes", "strings") or not _within(actor, Props.STRINGS_DESK, 2.7):
 				return false
+			if not readable(actor):
+				return false
+			state.start_descent()
 			if actor == game.player:
+				evidence_stage = state.strings_stage
 				game.ui.toast(state.strings_clue(), 6.0)
 			return true
+		"strings_mark":
+			return _active("echoes","strings") and index>=0 and index<4 and _within(actor,Props.ROPE_POSITIONS[index]) and state.mark_rope(id,index)
 		"strings_cut":
 			return _active("echoes", "strings") and index >= 0 and index < 4 and _within(actor, Props.ROPE_POSITIONS[index])
 		"chimes_read":
@@ -212,7 +252,7 @@ func meter(actor: EyesSurvivor) -> Dictionary:
 func _bot_hold(actor: EyesSurvivor) -> Dictionary:
 	for data: Dictionary in game.bots:
 		if data.actor == actor and data.task in ["light_align", "strings_cut"]:
-			if data.task == "strings_cut" and int(data.get("strings_seen_stage", -1)) != state.strings_stage:
+			if data.task=="strings_cut" and (state.must_release(actor.get_instance_id()) or int(data.get("strings_seen_stage",-1))!=state.strings_stage):
 				data.think = 0.0
 				return {}
 			# Reaching a route waypoint is not enough: the actual object must be in
@@ -276,6 +316,8 @@ func hint(actor: EyesSurvivor) -> String:
 	var kind: String = str(option.get("kind", ""))
 	if kind == "light_align" and state.light_holds.has(id):
 		return "ALIGNING REFUGE %d / %.1f of 2 seconds / lantern %.0f%%" % [int(option.index) + 1, float(state.light_holds[id].get("progress", 0.0)), state.charge_for(id)]
+	if kind=="strings_cut" and state.shake_warning>0.:
+		return "JOLT   /   %.1f s   Release and wait."%state.shake_warning
 	if kind == "strings_cut" and state.strings_holds.has(id):
 		return "CUTTING ROPE %d / %.1f of 2 seconds / moving or damage interrupts" % [int(option.index) + 1, float(state.strings_holds[id].get("progress", 0.0))]
 	if _active("silent", "light") and state.carried_cell(id) >= 0 and option.is_empty():
@@ -342,7 +384,7 @@ func assign_slot(data: Dictionary, slot: String) -> bool:
 				return false
 			strings_operator = id
 			if int(data.get("strings_seen_stage", -1)) != state.strings_stage:
-				return host._assign(data, "strings_observe", Props.STRINGS_DESK + Vector3(0, 0, 2.2))
+				return host._assign(data, "strings_observe", Props.STRINGS_DESK + Vector3(0,0,-2.16 if state.clue_cover>0. else 2.2))
 			var answer: int = state.strings_answer()
 			if answer >= 0:
 				return host._assign(data, "strings_cut", Props.ROPE_POSITIONS[answer] + Vector3(0, 0, 0.85), answer)
@@ -368,6 +410,9 @@ func bot_arrived(data: Dictionary, _delta: float) -> void:
 			data.action_time = 0.0
 		if not perform(actor, "strings_read"):
 			data.action_time = 0.0
+			if not readable(actor):
+				data.think = 0.
+				data.repath = 0.
 		elif data.action_time >= OBSERVATION_SECONDS:
 			data.strings_seen_stage = state.strings_stage
 			data.think = 0.0

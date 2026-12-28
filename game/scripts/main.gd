@@ -2091,7 +2091,7 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 			if actor.get_instance_id() == int(payload.get("actor_id",0)):
 				last_noise = actor.global_position
 				noise_memory = 6.0
-	elif kind in ["light_pickup","light_deposit","light_depleted","light_released","light_shiver","strings_cut","strings_error","chime_strike","chime_error","damper"]:
+	elif kind in ["light_pickup","light_deposit","light_depleted","light_released","light_shiver","strings_cut","strings_error","strings_mark","strings_warn","strings_shake","strings_timeout","chime_strike","chime_error","damper"]:
 		_third_trial_feedback(kind,payload)
 	elif kind == "result":
 		_end_match(payload)
@@ -2125,11 +2125,27 @@ func _third_trial_feedback(kind: String, payload: Dictionary) -> void:
 		"light_depleted":
 			if int(payload.get("actor_id",0)) == player.get_instance_id():
 				ui.toast("LANTERN EMPTY / Return to the starting refuge or a lit lamp. You can still move.",4)
+		"strings_mark":
+			var at := EyesThirdApparatus.ROPE_POSITIONS[payload.rope]+Vector3.UP*2.15
+			soundscape.play_at("chalk",at,.84,-12)
+			if mode=="survivor":
+				ui.toast("Rope %d marked."%(payload.rope+1) if payload.marked else "Mark removed.",1.8)
+		"strings_warn":
+			soundscape.play_at("tension",EyesThirdApparatus.STRINGS_DESK+Vector3.UP*3.1,.81,-12)
+		"strings_timeout","strings_shake":
+			soundscape.play_at("jolt",EyesThirdApparatus.STRINGS_DESK+Vector3.UP*3.1,1.,-10)
 		"strings_cut":
-			soundscape.play("cut",1.0,-12)
-			ui.toast("Safety stage %d of 3 locked. Read the next two clues." % int(payload.stage),3.5)
+			apparatus.third.rigging.strike(payload.rope)
+			var blade := EyesThirdApparatus.ROPE_POSITIONS[payload.rope]+Vector3.UP*1.13
+			soundscape.play_at("shears",blade,1.,-10)
+			var box: MeshInstance3D = apparatus.third.rigging.boxes[payload.stage-1]
+			soundscape.play_at("carriage",box.global_position,1.,-9)
+			arena.spray(blade,Color("d4ae7c"),.16,true)
+			if payload.stage<3:
+				ui.toast("Two operators   /   +20 s on the cage clock." if payload.extension else "Stage %d of 3 locked. Read the next clue."%payload.stage,3.5)
 		"strings_error":
-			soundscape.play("warning",0.8,-14)
+			apparatus.third.rigging.strike(payload.rope)
+			soundscape.play_at("jolt",EyesThirdApparatus.ROPE_POSITIONS[payload.rope]+Vector3.UP,0.86,-9)
 			ui.toast("SAFETY CATCH / Three seconds. Earlier stages remain locked; read both clues.",4)
 		"chime_strike", "chime_error":
 			var bell: int = int(payload.bell)
@@ -2250,6 +2266,10 @@ func _update_hud() -> void:
 	var cell: int = director.trial_set.third.carried_cell(player.get_instance_id())
 	if cell >= 0:
 		objective = "CELL %d / LANTERN %d%%\nHold E at refuge %d. Lit refuges recharge; G returns cargo." % [cell+1,ceili(director.trial_set.third.charge_for(player.get_instance_id())),cell+1]
+	if not eye_mode and director.trial_for_slot("echoes")=="strings" and player.carrying<0 and not trial_world.has_cargo(player):
+		var evidence: String = trial_world.third.evidence(player)
+		if not evidence.is_empty():
+			objective = evidence
 	if not eye_mode and hud_actor.archetype == "Tinker" and player.ability_left > 0 and director.trial_for_slot("relay") == "clock" and not director.seals.relay:
 		objective += "\nOVERCLOCK / " + trial_world.clock_hint()
 	if director.phase == "escape":
@@ -2303,7 +2323,7 @@ func _update_hud() -> void:
 			"phase":director.phase, "cooldowns":director.cooldowns, "species":Hunter.KINDS[summon_kind],
 			"recovery":maxf(socket_warning_left,director.command_left),
 			"witness":powers.preview("witness",floor_hit.position) if powers!=null and not floor_hit.is_empty() else "floor",
-			"blackout":powers.status("blackout",floor_hit.position) if powers!=null and not floor_hit.is_empty() else "floor",
+			"blackout":powers.preview("blackout",floor_hit.position) if powers!=null and not floor_hit.is_empty() else "floor",
 			"kind":hazards.types[trap] if trap>=0 else "",
 			"rewind":director.can_rewind(),
 			"trap":traps[trap].state if trap >= 0 else "none", "mark":target != null,

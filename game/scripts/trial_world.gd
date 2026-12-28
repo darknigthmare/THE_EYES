@@ -119,6 +119,9 @@ func interact(actor: EyesSurvivor, direction: int = 1, reset: bool = false) -> b
 			perform(actor,"clock_reset",0)
 			return true
 		return false
+	if direction < 0 and option.kind == "strings_cut":
+		perform(actor,"strings_mark",option.index)
+		return true
 	if direction < 0 and option.kind == "chimes_strike":
 		perform(actor,"chimes_damp",option.index)
 		return true

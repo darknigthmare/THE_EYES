@@ -118,11 +118,17 @@ Teams assign scouts, probe carriers, and route recorders. Solo practice offers t
 
 ## T07 — Strings of Despair
 
-**Implementation boundary:** the local Godot v0.4 observatory subset is implemented; see [The Third Observance](14_THIRD_OBSERVANCE.md) and its [verification report](../qa/V0_4_VERIFICATION.md). The complete realm-specific design below remains broader than that subset.
+**Status / realm:** playable observatory contract. The Labyrinth's occupied platforms remain a production goal. **Skill:** symbolic logic and communication. **Goal:** release three suspended cages by cutting the correct support sequence.
 
-**Status / realm:** prototype subset implemented; production realm Labyrinth of Shadows remains planned. **Skill:** symbolic logic and communication. **Goal:** release three suspended cages by cutting the correct support sequence.
+The north-east desk has two faces. The right pair always means ropes three and four, including from the back. A curved tag shows a circle or crescent. An angular tag shows a triangle or diamond. Every pair contains exactly one of each family. Reading the desk retains both clues on the local panel while nearby. Stage changes clear the note. Allies must spend two seconds observing a visible face before using evidence.
 
-Survivors stand on secure platforms inside hanging frames. Each frame displays four ropes with shape tags, not color alone. A nearby panel describes relations such as “the knot beside the open eye supports the empty counterweight.” The solution is generated from a small validated logic template, and the panel contains all required evidence.
+Press the secondary control beside a rope to mark it or remove a mark. A mark records a suggestion and does not test the answer. Hold use for two still seconds to close the two blades. A correct cut lowers one carriage by 1.15 m. A wrong cut locks the catch for three seconds and makes noise. A resolved hold requires a fresh press. Progress, reach, injury and recovery follow [the original subset](14_THIRD_OBSERVANCE.md).
+
+In Register matches, the first reading, mark or cut attempt starts a 90-second safety timer. A different survivor cutting a correctly marked rope at either of the first two stages adds twenty seconds once. Expiry engages the three-second catch and restarts the timer. A departing marker clears the mark. Solo and team play use the same unique solution and nobody must stand inside a cage.
+
+On clear ground within six metres and in sight of the desk, False Witness warns of a jolt 2.4 seconds in advance. It interrupts remaining cuts for 0.75 seconds. A completed stage cancels an outstanding warning. Blackout can cover the front clue for six seconds after its sector warning. The rear copy and a survivor's existing notes remain readable. Neither action changes the answer or removes a banked stage.
+
+**Full realm direction.** Survivors stand on secure platforms inside hanging frames. Each frame displays four ropes with shape tags, not color alone. A nearby panel describes relations such as “the knot beside the open eye supports the empty counterweight.” The solution is generated from a small validated logic template, and the panel contains all required evidence.
 
 Players inspect, mark, and cut ropes through deliberate interactions. A correct cut lowers the frame one stage and banks progress. An incorrect cut engages a safety catch, costs time, and exposes the frame to a telegraphed hazard. The first mistake never drops a player into unavoidable death. The baseline puzzle lasts ninety seconds with a twenty-second emergency extension available through teamwork.
 

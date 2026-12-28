@@ -1,0 +1,2 @@
+Name,CycleSeconds,MarkAssistSeconds,ShutterSeconds,JoltWarningSeconds,JoltLockSeconds,CastRadiusCm,HighCm,LowCm,TravelSeconds
+observatory,90,20,6,2.4,0.75,600,364,249,0.71

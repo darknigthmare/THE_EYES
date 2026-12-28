@@ -84,4 +84,8 @@ blind,blind.wav,1,0,2400,False,Steel slats roll
 uncouple,uncouple.wav,1,0,1200,False,A lamp leaves its socket
 kindle,kindle.wav,1,0,2800,False,Refuge pilot ignites
 shiver,shiver.wav,1,0,1500,False,Teeth chattering
+chalk,chalk.wav,1,0,1200,False,Chalk scratches
+shears,shears.wav,1,0,1600,False,Rope parts
+carriage,carriage.wav,1,0,3100,False,Cage descends
+jolt,jolt.wav,1,0,3500,False,The carriage jolts
 ambience,ambience.wav,1,0,0,False,

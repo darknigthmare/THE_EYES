@@ -61,6 +61,25 @@ sound snapped to 600 cm on the floor plane without an actor reference.
 Test a wall, an oblique beam, power failure during pickup, two carriers,
 an empty battery, a late arrival and both graphics extremes in PIE.
 
+### Three transport cages
+
+Use `DT_RiggingDefaults.observatory` for the carriage heights, separate
+safety clock and Eye timings. Number the physical controls from left to
+right when facing north. Build a reverse index on the rear legend. Each
+pair contains one round and one angular tag. Replicate the current four
+tag IDs, clue pair, family, stage, clock, active shutter and mark. Keep
+the solution check on authority. A read stores the current epoch for that
+operator. Reject a front read when the shutter is closed. Test both sides
+with a third observer during a Blackout.
+
+The secondary action marks or erases. Recheck role, sight, current epoch,
+reach and the active control throughout the two-second primary hold.
+Release every contributor on a resolution, jolt or local timeout. The
+extension requires two different actor IDs, the correct marked handle and
+an unused assist. Award once before the final stage. Use a Timeline for
+the 0.71-second travel and a final snap on reduced motion and
+late join. Clear the previous warning before publishing a new epoch.
+
 ## Enhanced Input
 
 Create `IMC_Common`, `IMC_Survivor`, `IMC_Eye`, `IMC_Watch` and `IMC_Echo`. The binding table uses context bits 1 for a survivor, 2 for the Eye, 4 for spectating and 8 for Echo answers. `QuickMenu` is a route through the command list. Leave that device mapping empty.
