@@ -97,6 +97,19 @@ func _test_instancing(game) -> void:
 			for i in 5:
 				var pos := Vector3(cos(i*TAU/5)*0.75,0.8,sin(i*TAU/5)*0.75)
 				_check(needles.multimesh.get_instance_transform(i).origin.is_equal_approx(pos),"five needles keep their reach")
+	_check(arena.ward.cards.size()==3,"each seal controls one card batch")
+	for index in 3:
+		var flags: MultiMeshInstance3D = arena.ward.cards[EyesArena.STATIONS.keys()[index]]
+		_check(batches.has(flags) and flags.multimesh.instance_count==4 and flags.multimesh.mesh==preload("res://assets/works/shutter_card.res"),"four faces of seal "+str(index))
+		batches.erase(flags)
+		if DisplayServer.get_name()!="headless":
+			for face in 4:
+				var turn := Basis(Vector3.UP,face*PI/2.0)
+				var at := flags.multimesh.get_instance_transform(face)
+				var expected := turn*Vector3((index-1)*1.043,2.524,2.528)
+				_check(at.origin.is_equal_approx(expected) and at.basis.is_equal_approx(turn),"ledger aperture %d, face %d"%[index,face])
+	if DisplayServer.get_name()!="headless":
+		print("Ledger readback: 12 native transforms")
 	_check(batches.size() - trap_ticks.size() == 21, "220 decorations use 21 local batches")
 	if DisplayServer.get_name() != "headless":
 		arena.reduced_motion = false

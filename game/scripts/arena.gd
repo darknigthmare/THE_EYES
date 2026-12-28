@@ -392,16 +392,6 @@ func _architecture() -> void:
 	for i in range(3):
 		var r = ring(Vector3(0,12+i*1.8,0),11.9+i*2,12.12+i*2,mats.brass)
 		r.rotation_degrees.z = 9*i
-	# Central monument provides a tall, reliable line-of-sight break.
-	box(Vector3(0,3.3,0),Vector3(5.3,6.6,5.3),mats.stone,true)
-	box(Vector3(0,6.8,0),Vector3(6.2,0.5,6.2),mats.brass)
-	for x in [-2.7,2.7]:
-		box(Vector3(x,3.3,0),Vector3(0.07,4.8,3.4),mats.brass)
-	for z in [-2.7,2.7]:
-		box(Vector3(0,3.3,z),Vector3(3.4,4.8,0.07),mats.brass)
-	observance_mark = inscription("THE FIRST\nOBSERVANCE",Vector3(0,4.5,2.78),Color("dfd0ae"),38)
-	observance_mark.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	observance_mark.pixel_size = 0.01
 	ward.build(self)
 	# Ground inlays are directional and never mistaken for lethal hazards.
 	for x in [-24,24]:
@@ -547,7 +537,7 @@ func configure_trials(mapping: Dictionary, names: Dictionary) -> void:
 	relay_wheel.rotation.z = 0.0
 	# The distant monument inscription otherwise sits inside the Clock's face.
 	observance_mark.visible = mapping.relay not in ["clock","chimes"]
-	observance_mark.text = "THE FIRST\nOBSERVANCE" if mapping.silent == "silent" and mapping.echoes == "echoes" else "THE\nOBSERVANCE"
+	observance_mark.text = "THE FIRST\nOBSERVANCE" if mapping=={"silent":"silent","echoes":"echoes","relay":"relay"} else "THE\nOBSERVANCE"
 	for mote in motes:
 		mote.get_parent().visible = mapping.silent == "silent"
 	for receiver in receivers:
@@ -568,10 +558,11 @@ func open_exit(opened: bool, instant := false) -> void:
 		strip.material_override = mats.cyan if opened else mats.brass
 	lift.set_open(opened,instant or reduced_motion)
 
-func set_seal(key: String, completed: bool) -> void:
+func set_seal(key: String, completed: bool, instant := false) -> void:
 	if beacon_lights.has(key):
 		door_seals[key].material_override = mats.cyan if completed else mats.amber
 		lift.dogs[key].visible = not completed
+		ward.set_seal(key,completed,instant or reduced_motion)
 		beacon_lights[key].material_override = mats.cyan if completed else {"silent":mats.cyan,"echoes":mats.violet,"relay":mats.amber}[key]
 		beacon_lights[key].scale = Vector3(1,1,0.51)*(1.18 if completed else 1.0)
 
@@ -651,6 +642,7 @@ func _process(delta: float) -> void:
 	if visible:
 		workshop.step(self,delta)
 		lift.step(delta,reduced_motion)
+		ward.step(delta,reduced_motion)
 	for eye in eyes:
 		if eye.visible:
 			eye.animate(delta,reduced_motion)

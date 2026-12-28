@@ -130,3 +130,17 @@ settings and muted priority rules separately. The `pane` effect is one
 positional source controlled by the same envelope as the sighting. The other
 four original transients (`float`, `pawl`, `treadle`, `tumbler`) stay at the
 relevant fitting. The cue for an Echo key never leaves its local puzzle view.
+
+## Central ledger
+
+`ledger.res` uses 22,610 triangles. Its three seal slots on each elevation
+hold copies of `shutter_card.res`, 908 triangles each at the nearest level.
+One MultiMesh carries the four faces of each slot. Both assets have two
+coarser index sets. The solid cover remains 5.3 × 6.6 × 5.3 m. Its inset
+occluder stays behind the recessed enamel plates.
+
+The three batches expose I, II and III in the order the team earns them.
+Reduced motion and restored snapshots skip the 0.76 second travel. The lamp
+and HUD state take effect immediately in all modes. Inspect `tower`,
+`register`, `released` and `name` in the ward fixture. Native
+`test_presentation.gd` reads back all twelve card transforms.

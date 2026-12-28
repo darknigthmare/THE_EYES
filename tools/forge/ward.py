@@ -153,3 +153,104 @@ def screen():
 
 
 PARTS["screen"] = screen
+
+
+def shutter_card():
+    # A single small panel reused on all four sides of each seal bank.
+    m = Casting()
+    m.box(GUN, V(), (.948, 1.388, .062), .026)
+    m.box(PAINT, (0,0,.033), (.852, 1.29, .029), .012)
+    for k in SIDES:
+        m.box(BLACK, (.379*k,0,.061), (.055,1.27,.039), .008)
+        m.box(IRON, (0,.571*k,.061), (.741,.054,.045), .008, tier=1)
+        for t in SIDES:
+            m.bolt((.321*k,.566*t,.081),.026,tone=BRONZE)
+    m.lathe(BRONZE, V((0,0,.03)), [(.304,.0),(.314,.043),(.28,.071),
+            (.237,.082),(.206,.062),(.206,.023)], steps=24, closed=True)
+    m.lathe(BLACK, V((0,0,.04)), [(.231,.0),(.23,.021)], steps=24, tier=1)
+    m.box(IRON, (0,0,.11), (.591,.125,.063), .022)
+    m.box(DULL, (0,.42,.061), (.439,.048,.021), .01, tier=1)
+    return m
+
+
+def ledger():
+    # Four card hoppers. The masonry core is 4.68 m wide, narrower than the
+    # bearing rails and shallower than the doors. The top sits on cable
+    # anchors already carried by the roof trusses.
+    m = Casting()
+    m.frame((0,-3.3,0))
+    m.box(SLATE, (0,3.23,0), (4.675,6.451,4.675), .065)
+    for y, width, h, tone in [
+        (.145,5.46,.29,GUN),(.332,5.34,.154,IRON),(1.691,5.38,.169,GUN),
+        (3.341,5.425,.149,GUN),(5.117,5.37,.234,GUN),(6.248,5.47,.137,BRONZE),
+        (6.538,5.72,.47,DRESSED),(6.798,6.123,.172,GUN),(6.915,6.177,.085,DULL)]:
+        m.box(tone,(0,y,0),(width,h,width),min(.051,h*.23))
+    for k in SIDES:
+        for t in SIDES:
+            x, z = k*2.35,t*2.35
+            m.box(GUN, (x,3.32,z), (.622,6.17,.622), .054)
+            m.rod(BRONZE, (x,6.62,z),(x,7.084,z), .181,12)
+            m.rod(IRON, (x,7.0,z),(x,7.148,z), .266,16,1,.022)
+    active = finish("649685", .17, .53, .25)
+    marks = finish("c1eed3", .16, .37, .62)
+    for side in range(4):
+        m.frame((0,-3.3,0),turn(Y,side*pi/2))
+        # Service doors, pull rings, dark grille and protective skirt.
+        m.box(FIR,(0,.985,2.447),(4.235,1.357,.23),.033)
+        m.box(PITCH,(0,.974,2.575),(1.039,1.057,.042),.018)
+        for i in range(-4,5):
+            m.box(IRON,(0,.988+i*.103,2.631),(.949,.048,.081),axes=turn(X,-.39),tier=1)
+        for k in SIDES:
+            frame(m, (1.116*k,.983,2.574),.956,1.074,PAINT,GUN,.061,.071)
+            m.box(BLACK, (1.116*k,1.194,2.608),(.516,.121,.037),.013,tier=1)
+            m.ring(IRON,(1.116*k,.816,2.668),.146,.025,steps=17,sides=5,tier=1)
+            m.bolt((1.116*k,.962,2.667), .056, tone=BRONZE,tier=1)
+            # Hard supply lines flank the three card wells.
+            x = 1.882*k
+            m.rod(GUN,(x,.275,2.45),(x,6.435,2.45), .166,12)
+            m.rod(BRONZE,(x,.312,2.566),(x,6.349,2.566), .113,12)
+            m.rod(DULL,(2.43*k,.29,2.646),(2.43*k,6.278,2.646), .061,8,tier=1)
+            for y in (.644,1.622,3.357,4.574,5.13,6.064):
+                m.rod(IRON,(x,y-.053,2.548),(x,y+.053,2.548),.193,10,1,.018)
+                for dx in (.251, -.256):
+                    m.bolt((x+dx,y,2.663),.033)
+        # Recessed enamel numerals remain readable exposed. Cards can slide
+        # up through the 18 cm gap under the header.
+        for col in range(3):
+            x = (col-1)*1.043
+            m.box(PITCH,(x,2.524,2.361),(1.032,1.504,.04))
+            m.box(active,(x,2.524,2.405),(.893,1.241,.092), .047)
+            m.text(marks,(x,2.528,2.455),("I","II","III")[col],.62,tier=0)
+            for k in SIDES:
+                m.box(BRONZE,(x,2.525+k*.535,2.446),(.756,.036,.035),tier=1)
+                m.box(marks,(x,.493*k+2.51,2.448),(.432,.019,.032),tier=1)
+        for i in range(4):
+            x = (i-1.5)*1.043
+            m.box(GUN, (x,2.52,2.519), (.112,1.523,.318), .012)
+            m.box(ZINC,(x,2.52,2.676),(.049,1.391,.027),tier=1)
+            for y in (1.892,3.161):
+                m.bolt((x,y,2.702),.029,tone=BRONZE)
+        # Film drum conceals the return of the shutters. One brass plaque
+        # takes the actual contract name, the other three bear old stamps.
+        m.box(SLATE,(0,4.215,2.523),(3.376,1.712,.352),.042)
+        frame(m,(0,4.233,2.696),3.124,1.358,BLACK,BRONZE,.074,.073)
+        if side>0:
+            m.text(LABEL,(0,4.242,2.718),("","TESTIMONY","RELEASE","ASSENT")[side],.291,tier=1)
+        for x in (-1.397,1.397):
+            for y in (3.749,4.72):
+                m.bolt((x,y,2.718),.034,tone=DULL)
+        # Hooded porcelain strip under a deep overhang.
+        m.box(SLATE,(0,5.711,2.473),(4.152,.963,.325),.023)
+        m.box(PITCH,(0,5.632,2.627),(3.344,.654,.101),.037)
+        m.box(finish("daa86a",.09,.24,.52),(0,5.578,2.677),(3.048,.251,.069),.033)
+        m.box(GUN,(0,5.828,2.782),(3.443,.101,.413),.024,axes=turn(X,.17))
+        for i in range(-8,9):
+            m.box(IRON,(i*.184,5.572,2.708),(.051,.424,.081),tier=1)
+        # One torn line. Leave most of the inscription visible.
+        if side==3:
+            m.curve(CORD,[(-1.782,5.286,2.753),(-1.381,1.791,3.174),
+                          (1.74,2.876,2.886),(1.74,5.117,2.713)], .022, 17)
+    return m
+
+
+PARTS.update({"ledger": ledger, "shutter_card": shutter_card})

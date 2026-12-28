@@ -124,6 +124,35 @@ func _ward() -> void:
 		unique[frost] = true
 
 
+func _ledger_cards() -> void:
+	cases += 1
+	var ward = arena.ward
+	var start := total
+	_model(ward.tower)
+	_check(total-start<24000 and ward.tower.position==Vector3.UP*3.3,"four elevations of the ledger")
+	for key in arena.STATIONS:
+		arena.set_seal(key,false)
+	_check(ward.moving.is_empty(),"fresh set of shutters")
+	var snapshot: Dictionary = game.director.seals.duplicate()
+	for key in arena.STATIONS:
+		var flag: MultiMeshInstance3D = ward.cards[key]
+		_check(flag.visible and flag.position.is_zero_approx(),"unbroken "+key)
+		arena.set_seal(key,true)
+		ward.step(0.38,false)
+		_check(ward.moving.size()==1 and absf(flag.position.y-0.765)<0.001,"four faces rise together "+key)
+		arena.set_seal(key,true)
+		ward.step(0.41,false)
+		_check(ward.moving.is_empty() and not flag.visible,"ack does not restart flag "+key)
+		arena.set_seal(key,false)
+		arena.set_seal(key,true,true)
+		_check(ward.moving.is_empty() and not flag.visible,"reconnect shows the numeral immediately "+key)
+		arena.set_seal(key,false)
+		arena.set_seal(key,true)
+		ward.step(0.17,true)
+		_check(ward.moving.is_empty() and not flag.visible,"comfort reached during travel "+key)
+	_check(game.director.seals==snapshot,"visible acknowledgements never feed the rules")
+
+
 func _lift() -> void:
 	cases += 1
 	var hoist = arena.lift
@@ -194,6 +223,7 @@ func _run() -> void:
 	_bays()
 	_indicators()
 	_ward()
+	_ledger_cards()
 	_lift()
 	_reset()
 	game.soundscape.stop_all()

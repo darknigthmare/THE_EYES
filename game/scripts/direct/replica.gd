@@ -123,7 +123,7 @@ func apply(data: Dictionary) -> bool:
 		var id: String = Link.Views.SEALS[i]
 		var done := bool(data.seals&(1<<i))
 		if done and not d.seals[id]:
-			game.arena.set_seal(id,true)
+			game.arena.set_seal(id,true,first)
 			if not first:
 				game.soundscape.play("seal",1,-10)
 				game.ui.toast(game.ui.trial_name(id)+" — seal broken.",3)

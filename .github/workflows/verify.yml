@@ -136,6 +136,7 @@ jobs:
           result = native('presentation', 'test_presentation.gd')
           assert 'Instance readback: 220 native transforms' in result
           assert 'Spray readback: 14 native transforms' in result
+          assert 'Ledger readback: 12 native transforms' in result
           assert 'Presentation: ' in result and 'assertions, 0 failures' in result
           chamber = output / 'observatory'
           result = native('observatory', 'capture_observatory.gd', str(chamber))
