@@ -44,6 +44,7 @@ func build(arena) -> void:
 	cage_light = arena.light(FOOT+Vector3(0,2.45,-1.62),Color("b9e2cf"),4.6,9.0)
 	cage_light.hide()
 	var service: OmniLight3D = arena.light(FOOT+Vector3(0,4.52,3.35),Color("edc793"),1.38,7.8)
+	service.name = "LiftLamp"
 	service.add_to_group("Practical")
 
 

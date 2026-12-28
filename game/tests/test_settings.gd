@@ -90,7 +90,9 @@ func _run() -> void:
 	game._return_to_menu()
 	_check(not first.visible and game.picture.fixtures.is_empty(),"no stale light after leaving the room")
 	game.start_match("survivor","Veil","story",1)
-	_check(game.picture.lights[0] == first and game.picture.fixtures.size() == 3 and game.arena.is_ancestor_of(game.picture.fixtures[0]),"reuse lights and rebuild room references")
+	var fixtures: Array = game.picture.fixtures
+	_check(game.picture.lights[0] == first and fixtures.size() == 4 and fixtures.all(game.arena.is_ancestor_of),"reuse lights and rebuild only this room's references")
+	_check(game.arena.get_node("LiftLamp") in fixtures and fixtures.filter(func(lamp): return lamp.is_in_group("BenchKey")).size()==3,"three bench keys plus the lift service lamp")
 	cases += 1
 	var config := ConfigFile.new()
 	config.set_value("accessibility","sensitivity",0.7)
