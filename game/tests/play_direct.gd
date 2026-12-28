@@ -151,6 +151,8 @@ func _host(delta: float) -> void:
 		game.elapsed = 25.0
 		state = "move"
 		transition = now
+	if link.loading:
+		return
 	var d: TrialDirector = game.director
 	if d.phase=="ended":
 		if now-transition>1800:

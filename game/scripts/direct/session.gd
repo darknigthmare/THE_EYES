@@ -24,6 +24,7 @@ func configure(controller) -> void:
 	panel.back_pressed.connect(back)
 	panel.disconnect_pressed.connect(change_room)
 	panel.rejoin_pressed.connect(rejoin)
+	set_process(false)
 	set_physics_process(false)
 
 
@@ -36,10 +37,26 @@ func open() -> void:
 		add_child(link)
 		link.changed.connect(_refresh)
 		link.begin_view.connect(_begin)
+		link.view_started.connect(_started)
 		link.frame_received.connect(_frame)
 		link.response.connect(_reply)
 		link.closed.connect(_lost)
 	panel.open(link)
+	set_process(panel.retry.visible)
+	if panel.retry.visible:
+		_process(0.0)
+
+
+func _process(_delta: float) -> void:
+	if not panel.layer.visible or not panel.retry.visible or link.wire!=null:
+		set_process(false)
+		return
+	var seconds := link.return_seconds()
+	if seconds<=0:
+		change_room()
+		panel.message("The return window has elapsed. Ask the host for another room.",true)
+		return
+	panel.retry.text = "RETURN TO MY SEAT     /     ~%ds"%seconds
 
 
 func _refresh() -> void:
@@ -71,6 +88,7 @@ func rejoin() -> void:
 
 
 func change_room() -> void:
+	set_process(false)
 	link.close()
 	panel.open(link)
 
@@ -126,6 +144,22 @@ func _enter() -> void:
 	game.ui._refresh_mode_controls()
 	game.ui.pause_notice.text = "PRIVATE ROOM    /    TIME CONTINUES"
 	game.ui.pause_exit.text = "END ROOM FOR EVERYONE" if link.host else "LEAVE ROOM    /    RESERVE SEAT"
+	if link.loading:
+		game.player.controls_locked = true
+		game.ui.toast("Waiting for the other seats to load. Preparation has not started.",Link.LOAD_SECONDS)
+	else:
+		_started()
+
+
+func waiting() -> bool:
+	return active and link.loading
+
+
+func _started() -> void:
+	if not active:
+		return
+	game.player.controls_locked = overlay or game.echo_open
+	game.controls.clear()
 	game.ui.toast("First Observance    /    Private room. Time continues in menus.",5.5)
 
 
@@ -151,6 +185,7 @@ func _lost(reason: String) -> void:
 
 
 func stop() -> void:
+	set_process(false)
 	set_physics_process(false)
 	if replica!=null:
 		replica.close()
@@ -166,7 +201,7 @@ func toggle_menu(value: bool) -> void:
 	if not active:
 		return
 	overlay = value
-	game.player.controls_locked = value or game.echo_open
+	game.player.controls_locked = value or game.echo_open or waiting()
 	if not value:
 		return
 	game.escape_hold = 0.0

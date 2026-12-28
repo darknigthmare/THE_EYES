@@ -9,6 +9,8 @@ const Kit = preload("res://scripts/field_kit.gd")
 var game
 var casts := {}
 var signals := {}
+var weights := {}
+var impacts := []
 var since := 0.0
 
 
@@ -17,9 +19,37 @@ func apply(snapshot: Dictionary, bodies: Array) -> void:
 	_hunters(snapshot.hunters)
 	_illusions(snapshot.effects)
 	_hazards(snapshot.traps)
+	var present: Array = snapshot.effects.get("impacts",[])
+	for hit in present:
+		if not hit in impacts:
+			game.soundscape.play_at("probe" if hit[1] else "pebble",hit[0],0.96 if hit[1] else 1.08,-4.0)
+			game.arena.spray(hit[0],Color("d9b677"),0.24)
+	impacts = present
 	if snapshot.has("team"):
+		_supplies(snapshot.team)
 		_motes(snapshot.team.motes)
 		_markers(snapshot.team.signals,bodies)
+
+
+func _supplies(team: Dictionary) -> void:
+	var present := []
+	for row in team.weights:
+		var id: int = row[0]
+		present.append(id)
+		if not weights.has(id):
+			var material: Material = game.arena.mats.iron if row[2] else game.arena.mats.brass
+			weights[id] = game.arena.sphere(row[1],0.067,material,game.kit)
+		weights[id].global_position = row[1]
+	for id in weights.keys():
+		if id not in present:
+			weights[id].queue_free()
+			weights.erase(id)
+	var kit: Kit = game.kit
+	if team.brace>0 and not kit.brace.visible:
+		game.soundscape.play_at("clamp",EyesArena.STATIONS.relay,0.89,-9)
+	game.director.brace_left = team.brace
+	kit.brace.visible = team.brace>0.0
+	kit.tell.text = "BRACED  /  %ds"%ceili(team.brace)
 
 
 func _motes(list: Array) -> void:

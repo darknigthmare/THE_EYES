@@ -56,6 +56,7 @@ var bot_sprint: bool = false
 var bot_jump: bool = false
 # A remote survivor uses the same server-side capsule, stamina and damage
 # paths. The local input map never drives the remote body.
+var lamp: SpotLight3D
 var remote := false
 var remote_move := Vector2.ZERO
 var bot_crouch: bool = false

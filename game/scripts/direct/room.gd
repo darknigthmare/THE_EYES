@@ -2,7 +2,7 @@ extends RefCounted
 ## A listen host occupies survivor seat zero. Only the server allocates
 ## seats, owns the reconnect tickets and decides when the roster is locked.
 const Lobby = preload("res://scripts/observance_rules.gd")
-const VERSION := "eyes-09|first-1|roster-1"
+const VERSION := "eyes-09|first-3|roster-1"
 const HOST := 1
 const EYE := -1
 const ABSENT := -2
@@ -12,7 +12,7 @@ const PORT := 34971
 const MAX_SEQUENCE_GAP := 128
 const RATES := {"ready":2,"move":20,"act":8,"beat":5,"socket":4}
 const ACTIONS := ["use","stop","drop","ability","echo","repeat","leave","jump","signal",
-	"plate","focus","summon","witness","blackout","mechanism","cycle","socket"]
+	"lamp","tool","swap","dress","plate","focus","summon","witness","blackout","mechanism","cycle","socket"]
 var count := 5
 var locked := false
 var finished := false

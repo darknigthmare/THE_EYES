@@ -10,9 +10,10 @@ godot --headless --path game --editor --import
 ## Private room
 
 Run `test_direct_authority.gd` for ownership, limits, privacy and leases
-and `test_direct_replica.gd` for both player views and effect lifetimes.
+with `test_direct_tools.gd` for equipment and `test_direct_replica.gd` for both player views and effect lifetimes.
 Run `python3 tools/check_direct.py` and `python3 tools/check_direct.py --scene`
-for the two real four-process sessions. These require real time and the
+for the two real four-process sessions. Run `python3 tools/check_direct.py --full`
+for eight active scenes. These require real time and the
 loopback interface. [Fixture details](../../docs/technical/PRIVATE_ROOM.md)
 include which movement is staged. `capture_direct.gd` opens no network peer.
 

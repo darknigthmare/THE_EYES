@@ -20,16 +20,18 @@ def local_port():
         return str(peer.getsockname()[1])
 
 
-def verify(role, log, code):
+def verify(role, log, code, full):
     failed = ERROR.search(log)
     if code != 0 or failed:
         context = log[failed.start():failed.start()+500] if failed else log[-500:]
         raise RuntimeError(f"{role} failed ({code})\n{context}")
     markers = [f"PRIVATE_OK role={role} "]
     if role != "decline":
-        markers.append("winner=survivors")
+        markers.append("winner=eye" if full else "winner=survivors")
     if role == "host":
         markers.extend(["DIRECT listening", "DIRECT peer connected", "DIRECT peer disconnected"])
+        if full and log.count("DIRECT peer connected") != 7:
+            raise RuntimeError("The host did not record seven guest connections")
     elif role == "decline":
         markers.append("DIRECT disconnected")
         if "DIRECT connected to host" in log:
@@ -44,13 +46,16 @@ def verify(role, log, code):
     print(next(line for line in log.splitlines() if line.startswith("PRIVATE_OK ")))
 
 
-def check(godot, work, logs, scene):
+def check(godot, work, logs, scene, full):
     logs.mkdir(parents=True, exist_ok=True)
     port = local_port()
     invite = work / "invite"
     peers = {}
-    deadline = time.monotonic() + (130 if scene else 80)
-    script = "play_room" if scene else "play_direct"
+    deadline = time.monotonic() + (180 if full else 130 if scene else 80)
+    script = "play_full" if full else "play_room" if scene else "play_direct"
+    guests = [("decline", 0), ("eye", 100), ("survivor", 200)]
+    if full:
+        guests = [("eye", 0)] + [(f"guest{number}", 0) for number in range(1, 7)]
 
     def start(role, delay=0):
         home = work / role
@@ -74,15 +79,35 @@ def check(godot, work, logs, scene):
             for role in sorted(pending):
                 result = peers[role].poll()
                 if result is not None:
-                    verify(role, transcript(role), result)
+                    verify(role, transcript(role), result, full)
                     pending.remove(role)
             if len(peers) == 1 and invite.exists() and invite.stat().st_size == 16:
-                for role, delay in [("decline", 0), ("eye", 100), ("survivor", 200)]:
+                for role, delay in guests:
                     start(role, delay)
                     pending.add(role)
             time.sleep(0.06)
-        if len(peers) != 4:
+        if len(peers) != 1 + len(guests):
             raise RuntimeError("Not all peers joined the exercise")
+        if full:
+            roster = [line for role in peers for line in transcript(role).splitlines()
+                      if line.startswith("PRIVATE_OK ")]
+            seats = sorted(int(re.search(r"slot=(-?\d+)", line)[1]) for line in roster)
+            owners = sum("grant=1" in line for line in roster)
+            if seats != list(range(-1, 7)) or owners != 1:
+                raise RuntimeError("Full-room seats or contested cargo did not agree")
+    except RuntimeError as error:
+        # Keep the host's phase even if another instance reports the first
+        # nonzero exit. Never put the temporary invitation in job annotations.
+        lines = [str(error)]
+        for role in peers:
+            trail = [line for line in transcript(role).splitlines()
+                     if line.startswith(("SCENE ", "FULL ", "AID ", "INPUT ", "FAIL:", "DIRECT "))]
+            lines.append(role + "  " + " / ".join(trail[-5:]))
+        detail = "\n".join(lines)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            annotation = detail.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D")
+            print(f"::error title={script}::{annotation[:3400]}", flush=True)
+        raise RuntimeError(detail) from error
     finally:
         for peer in peers.values():
             if peer.poll() is None:
@@ -99,10 +124,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default=os.environ.get("GODOT_BIN", "godot"))
     parser.add_argument("--logs", type=Path, help="Keep logs without the invite or return tickets.")
-    parser.add_argument("--scene", action="store_true", help="Exercise menu, live input and results on every peer.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--full", action="store_true", help="Run eight scenes with competing pickups and rescue.")
+    mode.add_argument("--scene", action="store_true", help="Exercise menu, live input and results on every peer.")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="observance-") as work:
-        check(args.godot, Path(work), args.logs or Path(work) / "logs", args.scene)
+        check(args.godot, Path(work), args.logs or Path(work) / "logs", args.scene, args.full)
     print("Private loopback session passed.")
 
 

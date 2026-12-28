@@ -22,9 +22,14 @@ var heard := false
 var ready_left := 0.0
 
 
-func configure(controller) -> void:
+func configure(controller, carrier: EyesSurvivor = null) -> void:
 	game = controller
-	actor = game.player
+	actor = game.player if carrier==null else carrier
+	weight = game.arena.sphere(Vector3.ZERO,0.067,game.arena.mats.brass,self)
+	add_child(dots)
+	if actor!=game.player:
+		reset()
+		return
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.03
 	sphere.height = 0.06
@@ -37,8 +42,6 @@ func configure(controller) -> void:
 	dots.multimesh = path
 	dots.material_override = EyesArena.material(Color("e2d5a5"),0.6,0.0,0.65)
 	dots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(dots)
-	weight = game.arena.sphere(Vector3.ZERO,0.067,game.arena.mats.brass,self)
 	held = game.arena.sphere(Vector3(-0.056,-0.076,0),0.045,game.arena.mats.brass,game.gloves.wrists[1])
 	held.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	reset()
@@ -57,6 +60,8 @@ func aim(as_probe: bool) -> bool:
 		return false
 	aiming = true
 	probe = as_probe
+	if actor!=game.player:
+		return true
 	held.show()
 	game.gloves.gripping = true
 	held.material_override = game.arena.mats.iron if probe else game.arena.mats.brass
@@ -67,6 +72,8 @@ func aim(as_probe: bool) -> bool:
 func _preview() -> void:
 	origin = actor.camera.global_position
 	velocity = -actor.camera.global_basis.z*(8.2 if probe else 12.0)+Vector3.UP*2.7
+	if actor!=game.player:
+		return
 	var previous := origin
 	for i in SEGMENTS:
 		preview = _point((i+1)*STEP)
@@ -93,6 +100,7 @@ func release() -> bool:
 	time = 0.0
 	heard = false
 	flying = true
+	last_impact = Vector3.INF
 	weight.global_position = origin
 	weight.show()
 	return true
@@ -113,7 +121,8 @@ func _land(point: Vector3) -> void:
 			if rules.probe(game.hall.to_local(point)):
 				game.hall._present(true)
 				return
-		game.ui.toast("Solid impact. Test a bridge tile or a cracking plate.",2.2)
+		if actor==game.player:
+			game.ui.toast("Solid impact. Test a bridge tile or a cracking plate.",2.2)
 		return
 	# A loud impact gives the Eye a place to investigate. The location
 	# cannot be marked or targeted without the usual line-of-sight test.
@@ -129,7 +138,7 @@ func _land(point: Vector3) -> void:
 func cancel_aim() -> void:
 	if is_instance_valid(held):
 		held.hide()
-	if is_instance_valid(game.gloves):
+	if actor==game.player and is_instance_valid(game.gloves):
 		game.gloves.gripping = false
 	aiming = false
 	dots.hide()

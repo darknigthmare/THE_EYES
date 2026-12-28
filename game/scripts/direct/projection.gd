@@ -4,6 +4,7 @@ extends RefCounted
 const Room = preload("res://scripts/direct/room.gd")
 const Referee = preload("res://scripts/direct/referee.gd")
 const Hunter = preload("res://scripts/hunter.gd")
+const Kit = preload("res://scripts/field_kit.gd")
 const Hazard = preload("res://scripts/hazard_array.gd")
 const PHASES := ["preparation","hunt","escape","ended"]
 const PLATES := ["idle","warning","active","cooling"]
@@ -52,7 +53,11 @@ func _self(slot: int, now: float) -> Dictionary:
 	var actor: EyesSurvivor = game.actors[slot]
 	var own: Dictionary = game.squad_world.state.member(actor.get_instance_id())
 	var held: Dictionary = referee.leases.get(slot,{})
-	var state := {"seen":game.director.is_live() and actor.respawn_shield<=0.0 and game.socket_warning_left<=0.0 and game.eye_sees(actor.target_point()),
+	var tools: Kit = referee.kits[slot]
+	var gear := {"light":tools.beam.visible,"battery":tools.battery,"supply":tools.bandages,"dressing":tools.dressing,
+		"utility":Kit.TOOLS.keys().find(tools.utility),"ready":tools.thrower.ready_left,"flying":tools.thrower.flying,
+		"mask":actor.mask_left,"recharge":tools.recharge}
+	var state := {"gear":gear,"seen":game.director.is_live() and actor.respawn_shield<=0.0 and game.socket_warning_left<=0.0 and game.eye_sees(actor.target_point()),
 		"hp":actor.health,"stamina":actor.stamina,"gaze":actor.gaze,"cargo":actor.carrying,
 		"ability":actor.ability_cooldown,"power":actor.ability_left,"protected":actor.respawn_shield,
 		"siphon":actor.siphon_left,"thread":actor.thread_left,
@@ -71,6 +76,8 @@ func _poses(eye: bool) -> Array:
 		if eye and (a.eliminated or game.socket_warning_left>0.0 or not game.eye_sees(a.target_point())):
 			continue
 		var bits := int(a.crouching) | int(a.downed)<<1 | int(a.eliminated)<<2 | int(a.guarding)<<3 | int(a.carrying>=0)<<4 | int(a.under_care)<<5
+		if is_instance_valid(a.lamp) and a.lamp.visible:
+			bits |= 64
 		var entry := [i,a.global_position,a.velocity,Vector2(a.rotation.y,a.pitch),bits]
 		if not eye:
 			var member: Dictionary = game.squad_world.state.member(a.get_instance_id())
@@ -113,6 +120,14 @@ func _illusions() -> Dictionary:
 		effects.witness = [puppet.global_position,puppet.rotation.y,puppet.age,puppet.life,puppet.identity]
 	if powers.warned>0.0 or powers.dark_left>0.0:
 		effects.dark = [powers.zone,powers.warned,powers.dark_left]
+	# Impacts are audible world events. They carry no thrower or origin.
+	var impacts := []
+	for gear in [game.kit]+referee.kits.values():
+		var projectile: Kit.Throw = gear.thrower
+		if projectile.last_impact.is_finite() and projectile.ready_left>(2.2 if projectile.probe else 9.2):
+			impacts.append([projectile.last_impact,projectile.probe])
+	if not impacts.is_empty():
+		effects.impacts = impacts
 	return effects
 
 
@@ -128,11 +143,17 @@ func _team() -> Dictionary:
 	for i in 3:
 		if game.motes_state[i]==0:
 			motes.append([i,game._mote_position(i)])
+	var weights := []
+	for id in [0]+referee.kits.keys():
+		var projectile: Kit.Throw = game.kit.thrower if id==0 else referee.kits[id].thrower
+		if projectile.flying:
+			weights.append([id,projectile.weight.global_position,projectile.probe])
 	var humans := 1
 	for slot in referee.room.seats:
 		if slot>0 and referee.room.online(slot):
 			humans |= 1<<slot
-	return {"order":game.squad_world.order,"signals":signals,"motes":motes,"humans":humans}
+	return {"order":game.squad_world.order,"signals":signals,"motes":motes,"humans":humans,
+		"weights":weights,"brace":game.director.brace_left}
 
 
 func for_peer(peer: int) -> Dictionary:
@@ -152,7 +173,7 @@ func for_peer(peer: int) -> Dictionary:
 		progress.append(d.progress_for_slot(SEALS[i]))
 	var result := {"rev":stamp,"epoch":referee.room.seats[slot].epoch,"time":now,"deadline":now+remaining,
 		"phase":d.phase,"winner":d.winner,"reason":d.outcome_reason,"seals":mask,"progress":progress,"alive":d.alive_count,
-		"socket":d.eye_socket,"aim":Vector2(game.eye_yaw,game.eye_pitch),"opening":game.socket_warning_left,
+		"socket":d.eye_socket,"aim":Vector2(game.eye_camera.rotation.y,game.eye_camera.rotation.x),"opening":game.socket_warning_left,
 		"actors":_poses(eye),"traps":_hazards(eye),"hunters":_hunters(),"effects":_illusions()}
 	if eye:
 		result.eye = _eye()

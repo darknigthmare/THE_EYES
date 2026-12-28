@@ -388,8 +388,13 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 			var bot = EyesSurvivor.new()
 			add_child(bot)
 			var partner: bool = i >= 4 or session_mode == "squad" and roles[i] == player.archetype and not alternate
+			var role_name: String = roles[i]
+			if direct.replica!=null:
+				var guest: int = direct.replica.cast_ids[actors.size()]
+				role_name = roles[guest%4]
+				partner = guest>=4
 			var x: float = [-3,-1,1,3,-5,5,-7][i]
-			bot.reset_body(Vector3(x,0.1,19 if session_mode == "squad" else 20),roles[i],true,partner)
+			bot.reset_body(Vector3(x,0.1,19 if session_mode == "squad" else 20),role_name,true,partner)
 			bot.footstep.connect(_ally_step.bind(bot))
 			actors.append(bot)
 			bots.append({"actor":bot,"task":"","target":Vector3.ZERO,"path":PackedVector2Array(),"path_index":0,"repath":0.0,"think":0.0,"action_time":0.0,"hiding":0.0,"mote":-1})
@@ -651,6 +656,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pause()
 		get_viewport().set_input_as_handled()
 		return
+	if direct.waiting():
+		return
 	if event.is_action_pressed("shortcuts") and not echo_open and not punishment:
 		_pause()
 		ui.pause_panel.hide()
@@ -765,6 +772,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if mode == "menu" or director == null or director.phase == "ended" or get_tree().paused:
 		return
+	if direct.waiting():
+		return
 	if not direct.overlay:
 		_pad_look(delta)
 	if direct.replica!=null:
@@ -808,6 +817,8 @@ func _physics_process(delta: float) -> void:
 		powers.step(delta)
 	if kit != null:
 		kit.step(delta)
+		if direct.active:
+			direct.link.referee.step_kits(delta)
 	if guidance != null:
 		guidance.step(delta)
 	if perceptions!=null:
@@ -1946,6 +1957,8 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 	elif kind == "seal":
 		if kit!=null:
 			kit.bank()
+			if direct.active and direct.link.host:
+				direct.link.referee.bank()
 		ledger.seal(director.trial_for_slot(payload.seal),director.annex == null or director.annex.errors == 0)
 		arena.set_seal(payload.seal,true)
 		var title: String = ui.trial_name(director.trial_for_slot(payload.seal))

@@ -190,7 +190,7 @@ func strikes(key: String, local: Vector3, actor: EyesSurvivor, start: float, fin
 		"rewind":
 			return false
 		"siphon":
-			return not (actor==game.player and game.kit!=null and game.kit.beam.visible)
+			return not (is_instance_valid(actor.lamp) and actor.lamp.visible)
 		"thread":
 			return absf(local.z)<Rig.STRAND and absf(local.x)<1.78 and not actor.crouching
 	return key=="needles"

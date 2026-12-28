@@ -87,6 +87,7 @@ jobs:
           export GODOT_BIN="$RUNNER_TEMP/eyes-godot/Godot_v4.7.2-stable_linux.x86_64"
           python3 tools/check_direct.py --logs "$RUNNER_TEMP/eyes-verification-logs/transport"
           python3 tools/check_direct.py --scene --logs "$RUNNER_TEMP/eyes-verification-logs/private-room"
+          python3 tools/check_direct.py --full --logs "$RUNNER_TEMP/eyes-verification-logs/full-room"
       - name: Verify native presentation and render the Workshop and observatory
         shell: bash
         env:

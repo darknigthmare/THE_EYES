@@ -47,7 +47,20 @@ or cross-build support. The UE5 implementation remains a Blueprint handoff.
 | `session.gd`, `room_sheet.gd` | Title entry, launch, local overlays, rejoin and unranked results |
 | `replica.gd`, `stage_view.gd` | Local mouse and pad aim, accepted transforms, HUD, gestures, hazards, effects and directional audio |
 
-Only the host runs physics, trial rules, AI, damage, clocks and the win
+The first launch waits for each guest to build its scene and acknowledge the
+first usable view. Preparation begins together. A 45-second loading limit
+returns an unresponsive seat to AI. A rejoin during play leaves the other
+participants' clocks running. The client shows an approximate return
+countdown. Only the server can accept the ticket.
+
+The entrance station is shared. Each invited survivor has their own lamp,
+battery, bandages and utility choice. Guest tools use the same local game
+objects and rules. The server validates the chosen item, its cooldown, rack
+access and the release of a thrown weight. A dressing needs a three-second
+stationary lease. Other survivors see the thrown weight. The Eye can hear
+the public impact without receiving a hidden thrower's coordinates.
+
+Only the host runs gameplay physics, trial rules, AI, damage, clocks and the win
 condition. Guests send a bounded directional stick, aim and held buttons at
 up to 18 Hz. The host stops stale movement after 0.29 s. Interaction and
 Eye requests are reliable. The host checks a separate 4/s socket budget and
@@ -72,19 +85,26 @@ From the checkout, with Godot 4.7.2 on PATH, run the following commands.
 godot --headless --path game --editor --import
 godot --headless --path game --script res://tests/test_direct_authority.gd
 godot --headless --path game --script res://tests/test_direct_replica.gd
+godot --headless --path game --script res://tests/test_direct_tools.gd
 python3 tools/check_direct.py
 python3 tools/check_direct.py --scene
+python3 tools/check_direct.py --full
 ```
 
-Both Python invocations choose a temporary loopback UDP port and use four
-separate Godot processes with isolated user data. The first exercise delays
+The Python commands choose a temporary loopback UDP port and use separate
+Godot processes with isolated user data. The first two use four processes each. The first exercise delays
 received views by 100 ms for the Eye and 200 ms for the survivor and discards
 every twentieth periodic view. The reliable result must still arrive. The
 second exercises the actual lobby UI, a seven-seat game, input mappings,
 a live host overlay, a remote signal and movement, an Eye power, AI takeover,
-return and the shared result. Both reject an incorrect invitation.
+return, a dressing and the shared result. Both reject an incorrect invitation.
 
-Both fixtures stage characters at trial entrances. The clients must still
+The third test fills the room with eight live scenes. Two guests compete for
+a single whisper while two others try to revive the same downed survivor.
+It checks unique seats and ownership, exclusive rescue timing, a shared
+Eye victory on timeout, and the absence of transport errors during shutdown.
+
+The two escape fixtures stage characters at trial entrances. The clients must still
 pick up and deliver the three whispers, observe and submit each glyph, hold
 the Relay and escape. These are repeatable integration checks. They do not
 measure human play balance, LAN performance on separate machines or loss on

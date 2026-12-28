@@ -14,14 +14,15 @@ var stage := Stage.new()
 var slot := 0
 var eye := false
 var bodies: Array[EyesSurvivor] = []
+var cast_ids := PackedByteArray()
 var last := {}
 var poses := {}
 var idle := 0.0
 var refresh := 0.0
 var pulse := 0.0
 var channeling := false
+var held_action := "interact"
 var cue := []
-var last_repeat := 0
 var local_order := 0
 
 
@@ -43,6 +44,12 @@ func configure(controller, transport: Link, ids: PackedByteArray) -> bool:
 	if eye:
 		data.eye = "human"
 		data.recovery = "final"
+	# Build each rig just once. The scene keeps the local camera first
+	# while the server's participant order remains stable across rejoin.
+	cast_ids = ids.duplicate()
+	if not eye:
+		cast_ids[0] = ids[slot]
+		cast_ids[slot] = ids[0]
 	var identity := 0 if eye else ids[slot]
 	var roles := EyesSurvivor.ARCHETYPES.keys()
 	if not game.start_observance(data,roles[identity%4],identity>=4).is_empty():
@@ -52,13 +59,8 @@ func configure(controller, transport: Link, ids: PackedByteArray) -> bool:
 		bodies[0] = bodies[slot]
 		bodies[slot] = game.player
 		game.guidance = null
-		game.kit.rack.hide()
 	for i in ids.size():
 		var a: EyesSurvivor = bodies[i]
-		var role: String = roles[ids[i]%4]
-		var other: bool = ids[i]>=4
-		if i!=slot and Link.Views.identity(a)!=ids[i]:
-			a.reset_body(a.global_position,role,true,other)
 		a.set_physics_process(false)
 		a.hide()
 		a.eliminated = true
@@ -176,12 +178,16 @@ func _actors(data: Dictionary) -> void:
 		body.guarding = bool(bits&8)
 		body.carrying = 0 if bits&16 else -1
 		body.under_care = bool(bits&32)
+		if bits&64 and not is_instance_valid(body.lamp):
+			Kit.attach_lamp(body,SpotLight3D.new(),false)
+		if is_instance_valid(body.lamp):
+			body.lamp.visible = bool(bits&64)
 		body.visible = not body.eliminated
 		body.active = body.visible
 		body.velocity = entry[2]
 		if not eye:
 			var row: Dictionary = game.squad_world.state.members[body.get_instance_id()]
-			row.state = "eliminated" if body.eliminated else "downed" if body.downed else "alive"
+			row.state = "eliminated" if body.eliminated else "downed" if body.downed else "active"
 			row.bleed_left = entry[5].y
 			row.revive_progress = entry[5].z
 			body.health = entry[5].x
@@ -209,16 +215,40 @@ func _own(own: Dictionary, first: bool) -> void:
 	body.siphon_left = own.siphon
 	body.thread_left = own.thread
 	body.aiding = own.work=="rescue"
-	body.controls_locked = game.direct.overlay or not own.echo.is_empty()
+	body.controls_locked = game.direct.overlay or link.loading or not own.echo.is_empty()
 	game.marked_until[body.get_instance_id()] = game.elapsed+own.marked
 	game.player_seen = own.seen
-	game.kit.next_ping = own.signal
+	var kit: Kit = game.kit
+	kit.next_ping = own.signal
+	var gear: Dictionary = own.gear
+	kit.battery = gear.battery
+	kit.dressing = gear.dressing
+	kit.utility = Kit.TOOLS.keys()[gear.utility]
+	kit.bandages = gear.supply
+	kit.thrower.ready_left = gear.ready
+	kit.recharge = gear.recharge
+	kit.beam.visible = gear.light
+	body.mask_left = gear.mask
+	if kit.thrower.aiming and (body.downed or body.eliminated or body.guarding or body.carrying>=0 or gear.flying or not own.echo.is_empty()):
+		kit.thrower.cancel_aim()
 	if body.downed or body.eliminated:
 		game.kit.beam.hide()
 		channeling = false
 		game.controls.latched.clear()
 	if first:
 		return
+	if gear.utility!=last.own.gear.utility:
+		game.ui.toast(Kit.TOOLS[kit.utility]+"   /   "+Kit.DIRECTIONS[kit.utility],4.0)
+		game.soundscape.play("ratchet",0.82,-15)
+	if gear.light!=last.own.gear.light:
+		game.soundscape.play("shutter",1.04 if gear.light else 0.84,-13)
+	if gear.dressing>0.0 and last.own.gear.dressing<=0.0:
+		game.soundscape.play("gauze",0.86,-13)
+	if gear.supply<last.own.gear.supply and own.hp>last.own.hp:
+		game.soundscape.play("recover")
+		game.ui.toast("Dressing secured.",2.0)
+	if gear.mask>0.0 and last.own.gear.mask<=0.0:
+		game.soundscape.play("porcelain",0.86,-14)
 	if last.own.hp>own.hp:
 		body.impact_left = 0.32
 		game.soundscape.play("hurt")
@@ -230,7 +260,7 @@ func _own(own: Dictionary, first: bool) -> void:
 		game.soundscape.play("pickup")
 	if last.own.lease>0 and own.lease==0:
 		channeling = false
-		game.controls.latched.erase("interact")
+		game.controls.latched.erase(held_action)
 
 
 func _symbol(value: Array) -> void:
@@ -302,15 +332,19 @@ func input(event: InputEvent) -> void:
 	if event.is_action_pressed("next_ping"):
 		game.kit.ping_index = (game.kit.ping_index+1)%Kit.PINGS.size()
 		game.ui.toast("P   /   "+Kit.PINGS[game.kit.ping_index],1.6)
-	elif event.is_action_pressed("interact"):
-		if channeling and not actor.held("interact") and last.own.lease>0:
+	elif event.is_action_pressed("interact") or event.is_action_pressed("dress"):
+		var action := "dress" if event.is_action_pressed("dress") else "interact"
+		if channeling and held_action==action and not actor.held(action) and last.own.lease>0:
 			release()
 			return
-		local_order = link.send_action("use")
+		if channeling and held_action!=action:
+			release()
+		held_action = action
+		local_order = link.send_action("dress" if action=="dress" else "use")
 		channeling = true
 		pulse = 0.0
 		game.gloves.action_left = 0.46
-	elif event.is_action_released("interact") and not actor.held("interact"):
+	elif event.is_action_released(held_action) and not actor.held(held_action):
 		release()
 	elif event.is_action_pressed("jump"):
 		link.send_action("jump")
@@ -319,9 +353,20 @@ func input(event: InputEvent) -> void:
 	elif event.is_action_pressed("drop"):
 		link.send_action("drop")
 	elif event.is_action_pressed("lamp"):
-		game.kit.toggle_lamp()
-	elif event.is_action_pressed("dress") or event.is_action_pressed("tool") or event.is_action_pressed("take_tool"):
-		game.ui.toast("This seat carries a lamp and a guard. The host manages supplies.",2.2)
+		link.send_action("lamp")
+	elif event.is_action_pressed("take_tool"):
+		game.kit.thrower.cancel_aim()
+		link.send_action("swap")
+	elif event.is_action_pressed("tool") and game.director.is_live():
+		if game.kit.utility in ["pebble","probe"]:
+			if not last.own.gear.flying and actor.carrying<0 and not actor.guarding and game.kit.dressing<=0:
+				game.kit.thrower.aim(game.kit.utility=="probe")
+		else:
+			link.send_action("tool",last.own.gear.utility)
+	elif event.is_action_released("tool") and game.kit.thrower.aiming:
+		game.kit.thrower.cancel_aim()
+		link.send_action("tool",last.own.gear.utility)
+		game.gloves.action_left = 0.41
 	elif event.is_action_pressed("squad_work") or event.is_action_pressed("squad_follow") or event.is_action_pressed("squad_hold"):
 		game.ui.toast("The host gives orders. Send a team signal instead.",2.0)
 
@@ -351,7 +396,7 @@ func release() -> void:
 	if channeling:
 		link.send_action("stop")
 	channeling = false
-	game.controls.latched.erase("interact")
+	game.controls.latched.erase(held_action)
 
 
 func echo(action: String, glyph := 0) -> void:
@@ -366,9 +411,9 @@ func ping(id: int) -> void:
 
 
 func reply(action: String, reason: String, id: int) -> void:
-	if action=="use" and id==local_order and reason!=Link.Referee.SUCCESS:
+	if action in ["use","dress"] and id==local_order and reason!=Link.Referee.SUCCESS:
 		channeling = false
-		game.controls.latched.erase("interact")
+		game.controls.latched.erase(held_action)
 	if reason!=Link.Referee.SUCCESS:
 		game.ui.toast(reason,2.1)
 		if action=="echo" and not cue.is_empty():
@@ -392,7 +437,7 @@ func _send(delta: float) -> void:
 	var a: EyesSurvivor = game.player
 	if not eye:
 		game.controls.expire(a.global_position,delta)
-		if channeling and not a.held("interact"):
+		if channeling and not a.held(held_action):
 			release()
 		if channeling and pulse<=0 and last.own.lease>0:
 			pulse = HEARTBEAT
@@ -456,22 +501,19 @@ func tick(delta: float) -> void:
 	game.arena.eyes[last.socket].look_at(game.socket_points[last.socket]+game.eye_forward*15.0)
 	if not eye:
 		var player: EyesSurvivor = game.player
+		game.gloves.show_cargo(game.trial_world.cargo_source(player))
 		game.gloves.step(player,delta,player.carrying>=0,player.aiding,game.echo_open or player.eliminated)
 		game.soundscape.set_exertion(0.0 if player.downed or player.eliminated else 1.0-player.stamina/player.params.stamina)
 		game.soundscape.observe_player(delta,player,game.player_seen,last.phase=="hunt" and not game.echo_open)
-		if game.kit.beam.visible:
-			game.kit.battery = maxf(0.0,game.kit.battery-delta)
-			if game.kit.battery<=0:
-				game.kit.beam.hide()
-		elif game.kit.battery<Kit.LIGHT_TIME and game.kit.at_rack():
-			game.kit.battery = minf(Kit.LIGHT_TIME,game.kit.battery+delta*12.0)
+		if game.kit.thrower.aiming:
+			game.kit.thrower._preview()
+			game.gloves.action_left = 0.17
+		if game.kit.dressing>0:
+			game.gloves.action_left = 0.28
 
 
 func kit_text() -> String:
-	if eye or game.player.eliminated or game.echo_open:
-		return ""
-	var name: String = "Need help" if game.player.downed else Kit.PINGS[game.kit.ping_index]
-	return "P  %s  %s\nL  Lamp %ds     U  Guard"%[name,"%ds"%ceili(last.own.signal) if last.own.signal>0 else "Ready",ceili(game.kit.battery)]
+	return "" if eye else game.kit.hud()
 
 
 func hunter_alert() -> Dictionary:

@@ -20,7 +20,9 @@ const DIRECTIONS := {
 }
 var game
 var actor: EyesSurvivor
-var rack := Node3D.new()
+var rack: Node3D
+var guest := false
+var feedback := ""
 var thrower := Throw.new()
 var beam := SpotLight3D.new()
 var brace: Node3D
@@ -43,9 +45,10 @@ var last_ping := Vector3.ZERO
 var brass: Material
 
 
-func configure(controller) -> void:
+func configure(controller, carrier: EyesSurvivor = null) -> void:
 	game = controller
-	actor = game.player
+	actor = game.player if carrier==null else carrier
+	guest = actor!=game.player
 	var arena: EyesArena = game.arena
 	var lobby: Dictionary = game.session_rules
 	var endless: bool = lobby.get("kind")=="endless"
@@ -58,6 +61,15 @@ func configure(controller) -> void:
 		available.append("probe")
 	if "time" in game.director.trial_set.slot_trials.values():
 		available.append("vessel")
+	add_child(thrower)
+	thrower.configure(game,actor)
+	attach_lamp(actor,beam,not guest)
+	if guest:
+		# One physical supply station and one braced wheel per chamber.
+		rack = game.kit.rack
+		brace = game.kit.brace
+		return
+	rack = Node3D.new()
 	add_child(rack)
 	rack.global_position = (game.hall.to_global(TrialSet.Annex.SPAWN) if game.hall!=null else EyesArena.SPAWN)+Vector3(-1.97,0,1.55)
 	rack.rotation.y = 2.18
@@ -74,17 +86,6 @@ func configure(controller) -> void:
 	var plate := arena.inscription("FIELD KIT   /   J",Vector3(0,1.31,0),Color("c5dbc7"),16,rack)
 	plate.pixel_size = 0.005
 	plate.visibility_range_end = 8.0
-	add_child(thrower)
-	thrower.configure(game)
-	actor.camera.add_child(beam)
-	beam.position = Vector3(0.14,-0.12,0)
-	beam.light_color = Color("e6dcb6")
-	beam.light_energy = 3.1
-	beam.spot_angle = 33.0
-	beam.spot_range = 12.0
-	beam.spot_angle_attenuation = 2.4
-	beam.shadow_enabled = true
-	beam.hide()
 	ping = arena.inscription("",Vector3.ZERO,Color("d8c998"),18,self)
 	ping.no_depth_test = false
 	ping.fixed_size = true
@@ -101,12 +102,39 @@ func configure(controller) -> void:
 		brace.hide()
 
 
+static func attach_lamp(user: EyesSurvivor, light: SpotLight3D, shadows: bool) -> void:
+	user.lamp = light
+	user.camera.add_child(light)
+	light.position = Vector3(0.14,-0.12,0)
+	light.light_color = Color("e6dcb6")
+	light.light_energy = 3.1
+	light.spot_angle = 33.0
+	light.spot_range = 12.0
+	light.spot_angle_attenuation = 2.4
+	light.shadow_enabled = shadows
+	light.hide()
+
+
 func shutdown() -> void:
+	actor.lamp = null
 	beam.hide()
 	beam.queue_free()
 	actor.mask_left = 0.0
 	hide()
 	queue_free()
+
+
+func _sound(event: String, pitch: float, volume: float) -> void:
+	if guest:
+		game.soundscape.play_at(event,actor.target_point(),pitch,volume)
+	else:
+		game.soundscape.play(event,pitch,volume)
+
+
+func _hint(text: String, seconds: float) -> void:
+	feedback = text
+	if not guest:
+		game.ui.toast(text,seconds)
 
 
 func at_rack() -> bool:
@@ -115,27 +143,27 @@ func at_rack() -> bool:
 
 func change_tool() -> bool:
 	if not at_rack() or thrower.flying or dressing>0.0:
-		game.ui.toast("Return to the brass field kit at the entrance.",2.2)
+		_hint("Return to the brass field kit at the entrance.",2.2)
 		return false
 	thrower.cancel_aim()
 	utility = available[(available.find(utility)+1)%available.size()]
 	battery = LIGHT_TIME
-	game.ui.toast(TOOLS[utility]+"   /   "+DIRECTIONS[utility],4.0)
-	game.soundscape.play("ratchet",0.82,-15)
+	_hint(TOOLS[utility]+"   /   "+DIRECTIONS[utility],4.0)
+	_sound("ratchet",0.82,-15)
 	return true
 
 
 func toggle_lamp() -> void:
 	if not beam.visible and battery<=0.0:
-		game.ui.toast("Lamp empty. Return to the entrance field kit.",2.2)
+		_hint("Lamp empty. Return to the entrance field kit.",2.2)
 		return
 	beam.visible = not beam.visible
-	game.soundscape.play("shutter",1.04 if beam.visible else 0.84,-13)
+	_sound("shutter",1.04 if beam.visible else 0.84,-13)
 
 
 func _utility() -> bool:
 	if actor.guarding or dressing>0.0 or actor.carrying>=0 or game.trial_world.has_cargo(actor):
-		game.ui.toast("Free your hands first. G returns a carried item.",2.2)
+		_hint("Free your hands first. G returns a carried item.",2.2)
 		return false
 	if utility in ["pebble","probe"]:
 		return thrower.aim(utility=="probe")
@@ -145,11 +173,11 @@ func _utility() -> bool:
 		"brace":
 			var point: Vector3 = EyesArena.STATIONS.relay
 			if brace==null or actor.global_position.distance_to(point)>3.2 or not game.has_sight(actor.target_point(),point+Vector3.UP*1.65) or not game.director.fit_brace():
-				game.ui.toast("Brace the Relay where unfinished work would decay.",2.2)
+				_hint("Brace the Relay where unfinished work would decay.",2.2)
 				return false
 			brace.show()
 			recharge = 29.0
-			game.soundscape.play("clamp",0.89,-9)
+			_sound("clamp",0.89,-9)
 		"cutter":
 			var cut: bool = game.hazards.disrupt(actor)
 			for shadow in game.shadows:
@@ -159,37 +187,38 @@ func _utility() -> bool:
 					cut = true
 					break
 			if not cut:
-				game.ui.toast("Approach a visible filament anchor within 3m.",2.2)
+				_hint("Approach a visible filament anchor within 3m.",2.2)
 				return false
 			recharge = 5.0
 		"mask":
 			actor.mask_left = 6.0
 			recharge = 26.0
-			game.soundscape.play("porcelain",0.86,-14)
+			_sound("porcelain",0.86,-14)
 		"vessel":
 			if game.inspection==null or game.inspection.operator!=actor or game.inspection.travelling or extra_charge<=0 or not game.hall.rules.feed_vessel():
-				game.ui.toast("The vessel needs a running time field and an unused charge.",2.6)
+				_hint("The vessel needs a running time field and an unused charge.",2.6)
 				return false
 			extra_charge -= 1
-			game.soundscape.play("escapement",0.91,-11)
-			game.ui.toast("Vessel coupled. Four seconds restored.",2.2)
-	game.gloves.action_left = 0.46
+			_sound("escapement",0.91,-11)
+			_hint("Vessel coupled. Four seconds restored.",2.2)
+	if not guest:
+		game.gloves.action_left = 0.46
 	return true
 
 
 func _start_dressing() -> bool:
 	if bandages<=0 or actor.health>=100.0 or actor.invulnerability>0.0:
-		game.ui.toast("Earn dressings at seals. Use one while injured and safe.",2.2)
+		_hint("Earn dressings at seals. Use one while injured and safe.",2.2)
 		return false
 	if actor.carrying>=0 or game.trial_world.has_cargo(actor):
-		game.ui.toast("Put down the cargo before dressing a wound.",2.0)
+		_hint("Put down the cargo before dressing a wound.",2.0)
 		return false
 	if thrower.aiming or dressing>0.0:
 		return false
 	start = actor.global_position
 	start_health = actor.health
 	dressing = 3.0
-	game.soundscape.play("gauze",0.86,-13)
+	_sound("gauze",0.86,-13)
 	return true
 
 
@@ -211,7 +240,7 @@ func mark_world() -> bool:
 	next_ping = 6.0
 	if not game.controls.options.mute_signals:
 		game.soundscape.play_at("echo",point,1.3,-16)
-	game.ui.toast("SIGNAL   /   "+kind,2.1)
+	_hint("SIGNAL   /   "+kind,2.1)
 	if game.squad_world!=null and not actor.downed:
 		if kind == "Follow":
 			game.squad_world.set_order("follow")
@@ -232,7 +261,7 @@ func input(event: InputEvent) -> bool:
 		return false
 	if event.is_action_pressed("next_ping"):
 		ping_index = (ping_index+1)%PINGS.size()
-		game.ui.toast("P   /   "+PINGS[ping_index],1.6)
+		_hint("P   /   "+PINGS[ping_index],1.6)
 	elif event.is_action_pressed("take_tool"):
 		change_tool()
 	elif event.is_action_pressed("lamp"):
@@ -264,20 +293,22 @@ func bank() -> void:
 
 
 func step(delta: float) -> void:
-	actor.guarding = actor.held("shield") and not actor.aiding and game.director.is_live() and actor.carrying<0 and not game.trial_world.has_cargo(actor)
+	if not guest:
+		actor.guarding = actor.held("shield") and not actor.aiding and game.director.is_live() and actor.carrying<0 and not game.trial_world.has_cargo(actor)
 	if actor.guarding:
 		thrower.cancel_aim()
 		dressing = 0.0
 	next_ping = maxf(0.0,next_ping-delta)
 	ping_left = maxf(0.0,ping_left-delta)
-	ping.visible = ping_left>0.0
+	if not guest:
+		ping.visible = ping_left>0.0
 	recharge = maxf(0.0,recharge-delta)
 	disruption = maxf(0.0,disruption-delta)
-	if brace!=null:
+	if not guest and brace!=null:
 		brace.visible = game.director.brace_left>0.0
 		if brace.visible:
 			tell.text = "BRACED  /  %ds" % ceili(game.director.brace_left)
-	if game.echo_open or game.punishment or actor.eliminated or actor.downed:
+	if (game.echo_open and not guest) or game.punishment or actor.eliminated or actor.downed:
 		beam.hide()
 		cancel()
 		if game.punishment or actor.eliminated:
@@ -291,29 +322,38 @@ func step(delta: float) -> void:
 		battery = maxf(0.0,battery-delta)
 		if battery<=0.0:
 			beam.hide()
-			game.soundscape.play("shutter",0.73,-13)
+			_sound("shutter",0.73,-13)
 	if not beam.visible and battery<LIGHT_TIME and at_rack():
 		battery = minf(LIGHT_TIME,battery+delta*12.)
-	if thrower.aiming:
+	if not guest and thrower.aiming:
 		game.gloves.action_left = 0.17
-	if dressing>0.0:
-		var moving := actor.move_input().length()>0.05 or Input.is_action_pressed("jump")
-		if moving or actor.aiding or not actor.held("dress") or start.distance_to(actor.global_position)>0.3 or actor.health<start_health or actor.health>=100 or actor.invulnerability>0.0:
-			dressing = 0.0
-		else:
-			dressing = maxf(0.0,dressing-delta)
-			game.gloves.action_left = 0.28
-			if dressing<=0.0:
-				bandages -= 1
-				actor.health = minf(100.,actor.health+24.)
-				game.soundscape.play("recover")
-				game.ui.toast("Dressing secured.",2.0)
+	if not guest and dressing>0.0:
+		advance_dressing(delta,actor.held("dress"),actor.move_input().length()>0.05 or Input.is_action_pressed("jump"))
 	if dressing<=0.0 and actor.bindings!=null:
 		actor.bindings.latched.erase("dress")
 	var was_flying := thrower.flying
 	thrower.step(delta)
 	if was_flying and not thrower.flying and thrower.heard:
 		disruption = 6.0
+
+
+func advance_dressing(delta: float, held: bool, moving: bool) -> void:
+	if dressing<=0.0:
+		return
+	if moving or actor.aiding or not held or start.distance_to(actor.global_position)>0.3 or actor.health<start_health or actor.health>=100 or actor.invulnerability>0.0:
+		dressing = 0.0
+		return
+	dressing = maxf(0.0,dressing-delta)
+	if not guest:
+		game.gloves.action_left = 0.28
+	if dressing<=0.0:
+		bandages -= 1
+		actor.health = minf(100.,actor.health+24.)
+		if guest:
+			game.soundscape.play_at("recover",actor.target_point(),1.0,-15.0)
+		else:
+			game.soundscape.play("recover")
+		_hint("Dressing secured.",2.0)
 
 
 func hud() -> String:

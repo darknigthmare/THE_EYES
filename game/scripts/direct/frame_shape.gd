@@ -49,6 +49,13 @@ static func _world(data: Dictionary) -> bool:
 		var cut = data.effects.dark
 		if not _row(cut,3) or not _point(cut[0]) or not _num(cut[1]) or not _num(cut[2]):
 			return false
+	if data.effects.has("impacts"):
+		var impacts = data.effects.impacts
+		if not impacts is Array or impacts.size()>7:
+			return false
+		for row in impacts:
+			if not _row(row,2) or not _point(row[0]) or not row[1] is bool:
+				return false
 	if data.effects.has("witness"):
 		var w = data.effects.witness
 		if not _row(w,5) or not _point(w[0]) or not _num(w[1]) or not _num(w[2]) or not _num(w[3]) or not _index(w[4],8):
@@ -75,6 +82,19 @@ static func _survivor(team, own, count: int) -> bool:
 		return false
 	if not team.get("signals") is Array or not team.get("motes") is Array or team.signals.size()>count or team.motes.size()>3:
 		return false
+	if not team.get("weights") is Array or team.weights.size()>count or not _num(team.get("brace")):
+		return false
+	for row in team.weights:
+		if not _row(row,3) or not _index(row[0],count) or not _point(row[1]) or not row[2] is bool:
+			return false
+	var gear = own.get("gear")
+	if not gear is Dictionary or not _index(gear.get("utility"),Kit.TOOLS.size()) or not _index(gear.get("supply"),3):
+		return false
+	if not gear.get("light") is bool or not gear.get("flying") is bool:
+		return false
+	for id in ["battery","dressing","ready","mask","recharge"]:
+		if not _num(gear.get(id)) or gear[id]<0.0:
+			return false
 	for row in team.signals:
 		if not _row(row,4) or not _index(row[0],count) or not _point(row[1]) or not _index(row[2],Kit.PINGS.size()) or not _num(row[3]):
 			return false
@@ -86,7 +106,7 @@ static func _survivor(team, own, count: int) -> bool:
 			return false
 	if not own.get("seen") is bool or not own.get("cargo") is int or own.cargo not in [-1,0,1,2] or not own.get("lease") is int:
 		return false
-	if not own.get("alarm") is Dictionary or not own.get("hunter") is Dictionary or own.get("work") not in ["","exit","rescue","relay"]:
+	if not own.get("alarm") is Dictionary or not own.get("hunter") is Dictionary or own.get("work") not in ["","exit","rescue","relay","dress"]:
 		return false
 	var cue = own.get("echo")
 	if _row(cue,0):
@@ -114,7 +134,7 @@ static func valid(data: Dictionary, slot: int, count: int) -> bool:
 		if not _row(entry,5 if eye else 6) or not _index(entry[0],count) or seen.has(entry[0]):
 			return false
 		seen[entry[0]] = true
-		if not _point(entry[1]) or not _point(entry[2]) or not _angle(entry[3]) or not _index(entry[4],64) or (not eye and not _point(entry[5])):
+		if not _point(entry[1]) or not _point(entry[2]) or not _angle(entry[3]) or not _index(entry[4],128) or (not eye and not _point(entry[5])):
 			return false
 	if not _world(data):
 		return false

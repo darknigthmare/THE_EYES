@@ -56,7 +56,7 @@ func build(view, card: Control) -> void:
 	ui.label(paper,"A place at the vigil",Vector2(42,65),Vector2(708,66),47,ui.PAPER,ui.title_font)
 	ui.label(paper,"5–7 SURVIVORS    /    1 EYE",Vector2(740,88),Vector2(351,32),15,ui.MINT,ui.mono_font).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ui.panel(paper,Vector2(45,148),Vector2(1046,1),Color("405057"))
-	var notice: Label = ui.label(paper,"Use a trusted local network. Traffic is unencrypted. Keep your invite private and do not forward ports.\nThe host leads the squad. AI fills empty seats. Leaving the host ends play. No rewards or records.",Vector2(45,167),Vector2(1046,66),18,ui.PAPER)
+	var notice: Label = ui.label(paper,"Use a trusted local network. Traffic is unencrypted. Keep your invite private and do not forward ports.\nThe host leads the squad. AI fills empty seats. Closing the host ends play. No rewards or records.",Vector2(45,167),Vector2(1046,66),18,ui.PAPER)
 	notice.add_theme_constant_override("line_spacing",5)
 	form = Control.new()
 	form.position = Vector2(45,247)

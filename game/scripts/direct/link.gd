@@ -7,6 +7,7 @@ const Room = preload("res://scripts/direct/room.gd")
 const Referee = preload("res://scripts/direct/referee.gd")
 const Views = preload("res://scripts/direct/projection.gd")
 signal changed
+signal view_started
 signal begin_view(identities: PackedByteArray)
 signal frame_received(state: Dictionary)
 signal response(action: String, result: String, request_id: int)
@@ -19,6 +20,9 @@ var referee: Referee
 var views: Views
 var host := false
 var playing := false
+var loading := false
+var awaiting := {}
+const LOAD_SECONDS := 45.0
 var address := ""
 var port := Room.PORT
 var role := ""
@@ -34,6 +38,7 @@ var snapshots := 0
 var _reject := ""
 var _attempt := 0
 var _resuming := false
+var return_by := 0.0
 var _refresh := 0.0
 
 
@@ -104,6 +109,7 @@ func join(ip: String, code: String, desired: String, endpoint := Room.PORT, retu
 	if result!=OK:
 		return "Connection failed. "+error_string(result)
 	if not returning:
+		return_by = 0.0
 		seat = {}
 	_reject = ""
 	_resuming = returning
@@ -117,6 +123,10 @@ func join(ip: String, code: String, desired: String, endpoint := Room.PORT, retu
 	status = "Rejoining your seat…" if returning else "Contacting the host…"
 	changed.emit()
 	return ""
+
+
+func return_seconds() -> int:
+	return maxi(0,ceili(return_by-_clock()))
 
 
 func rejoin() -> String:
@@ -143,6 +153,8 @@ func close(keep_ticket := false) -> void:
 	views = null
 	host = false
 	playing = false
+	loading = false
+	awaiting.clear()
 	roster = {}
 	sent.clear()
 	last_frame = 0
@@ -151,7 +163,12 @@ func close(keep_ticket := false) -> void:
 	snapshots = 0
 	_refresh = 0.0
 	_resuming = false
-	if not keep_ticket:
+	if keep_ticket and seat.has("ticket"):
+		if return_by<=0.0:
+			return_by = _clock()+Room.RESERVE_SECONDS
+		status = "Return soon. The host checks whether your seat is still reserved."
+	else:
+		return_by = 0.0
 		seat = {}
 		invitation = ""
 		address = ""
@@ -163,7 +180,7 @@ func _waiting(id: int) -> void:
 	# thread on a software renderer. Allow it to finish before giving up.
 	var peer := wire.get_peer(id)
 	if peer!=null:
-		peer.set_timeout(64,15000,30000)
+		peer.set_timeout(64,45000,60000)
 	if not host and id==Room.HOST:
 		var message := "/".join([Room.VERSION,invitation,role,seat.get("ticket","")])
 		api.send_auth(id,message.to_utf8_buffer())
@@ -211,6 +228,7 @@ func _connected(id: int) -> void:
 	_welcome.rpc_id(id,room.welcome(id))
 	if playing:
 		referee.connect_seat(room.slot_of(id))
+		awaiting[id] = _clock()+LOAD_SECONDS
 		_begin.rpc_id(id,views.roster())
 		_persist.rpc_id(id,encode(views.for_peer(id)))
 	_publish()
@@ -223,6 +241,8 @@ func _departed(id: int) -> void:
 	var slot := room.leave(id,_clock())
 	if playing and referee!=null:
 		referee.disconnect_seat(slot)
+		awaiting.erase(id)
+		_unlock()
 	_publish()
 
 
@@ -259,6 +279,10 @@ func _publish() -> void:
 	if room==null:
 		return
 	roster = room.roster()
+	# Live presence already travels in each team projection. By the time
+	# one disconnect signal arrives, other peers may have closed too.
+	if room.locked:
+		return
 	for id in room.owners:
 		if room.online(room.slot_of(id)):
 			_list.rpc_id(id,roster)
@@ -283,7 +307,9 @@ func launch(game) -> bool:
 	views = Views.new()
 	views.configure(referee)
 	playing = true
+	loading = true
 	for id in room.owners:
+		awaiting[id] = _clock()+LOAD_SECONDS
 		_begin.rpc_id(id,views.roster())
 		_persist.rpc_id(id,encode(views.for_peer(id)))
 	_publish()
@@ -291,12 +317,12 @@ func launch(game) -> bool:
 
 
 func send_motion(stick: Vector2, aim: Vector2, buttons: int, socket: int) -> void:
-	if playing and not host:
+	if playing and not loading and not host:
 		_move.rpc_id(1,seat.epoch,_next("move"),stick,aim,buttons,socket)
 
 
 func send_action(action: String, arg := 0, attempt := 0) -> int:
-	if not playing or host:
+	if not playing or loading or host:
 		return 0
 	var seq := _next("socket" if action=="socket" else "act")
 	_act.rpc_id(1,seat.epoch,seq,action,arg,attempt)
@@ -304,7 +330,7 @@ func send_action(action: String, arg := 0, attempt := 0) -> int:
 
 
 func send_heartbeat(id: int) -> void:
-	if playing and not host:
+	if playing and not loading and not host:
 		_beat.rpc_id(1,seat.epoch,_next("beat"),id)
 
 
@@ -328,12 +354,20 @@ static func decode(packet: PackedByteArray) -> Dictionary:
 func publish_frames(delta: float, terminal := false) -> void:
 	if not playing or not host or room.finished:
 		return
+	# The initial scene is built before preparation starts. Resuming a
+	# seat later never pauses guests who are already playing.
+	for id in awaiting.keys():
+		if awaiting[id]>0.0 and _clock()>=awaiting[id]:
+			awaiting[id] = 0.0
+			wire.disconnect_peer(id)
+	if loading:
+		return
 	_refresh -= delta
 	if _refresh>0.0 and not terminal:
 		return
 	_refresh = maxf(0.0,_refresh+1.0/Views.FPS)
 	for id in room.owners:
-		if not room.online(room.slot_of(id)):
+		if not room.online(room.slot_of(id)) or awaiting.has(id) and not terminal:
 			continue
 		var packet := encode(views.for_peer(id))
 		if packet.is_empty():
@@ -390,25 +424,66 @@ func _begin(identities: PackedByteArray) -> void:
 		if id>=8:
 			return
 	playing = true
+	loading = true
 	_resuming = false
+	return_by = 0.0
 	begin_view.emit(identities)
+
+
+func _normal_timeout(id: int) -> void:
+	var peer := wire.get_peer(id)
+	if peer!=null:
+		peer.set_timeout(32,6000,15000)
+
+
+func _unlock() -> void:
+	if not loading or not awaiting.is_empty() or not playing:
+		return
+	loading = false
+	for id in room.owners:
+		if room.online(room.slot_of(id)):
+			_normal_timeout(id)
+			_play.rpc_id(id)
+	view_started.emit()
+
+
+@rpc("any_peer","call_remote","reliable")
+func _loaded(epoch: int) -> void:
+	var id := api.get_remote_sender_id()
+	if not host or not playing or not awaiting.has(id) or room.welcome(id).get("epoch")!=epoch:
+		return
+	awaiting.erase(id)
+	if loading:
+		_unlock()
+	else:
+		_normal_timeout(id)
+		_play.rpc_id(id)
+
+
+@rpc("authority","call_remote","reliable")
+func _play() -> void:
+	if host or not playing or not loading:
+		return
+	loading = false
+	_normal_timeout(Room.HOST)
+	view_started.emit()
 
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func _move(epoch: int, seq: int, stick: Vector2, aim: Vector2, buttons: int, socket: int) -> void:
-	if host and playing:
+	if host and playing and not loading and not awaiting.has(api.get_remote_sender_id()):
 		referee.navigate(api.get_remote_sender_id(),epoch,seq,stick,aim,buttons,socket,referee.game.elapsed)
 
 
 @rpc("any_peer","call_remote","unreliable_ordered",2)
 func _beat(epoch: int, seq: int, lease: int) -> void:
-	if host and playing:
+	if host and playing and not loading and not awaiting.has(api.get_remote_sender_id()):
 		referee.heartbeat(api.get_remote_sender_id(),epoch,seq,lease,referee.game.elapsed)
 
 
 @rpc("any_peer","call_remote","reliable")
 func _act(epoch: int, seq: int, action: String, arg: int, attempt: int) -> void:
-	if not host or not playing or action.length()>12:
+	if not host or not playing or loading or awaiting.has(api.get_remote_sender_id()) or action.length()>12:
 		return
 	var sender := api.get_remote_sender_id()
 	var result := referee.command(sender,epoch,seq,action,arg,attempt,referee.game.elapsed)
@@ -418,7 +493,7 @@ func _act(epoch: int, seq: int, action: String, arg: int, attempt: int) -> void:
 
 @rpc("authority","call_remote","reliable")
 func _result(action: String, result: String, seq: int) -> void:
-	if playing and not host:
+	if playing and not loading and not host:
 		response.emit(action,result,seq)
 
 
@@ -437,7 +512,10 @@ func _receive(frame: Dictionary) -> void:
 		return
 	if frame.get("phase") not in Views.PHASES:
 		return
+	var first := last_frame==0
 	last_frame = frame.rev
 	if frame.phase=="ended":
 		playing = false
 	frame_received.emit(frame)
+	if first and loading and playing and wire!=null:
+		_loaded.rpc_id(Room.HOST,seat.epoch)

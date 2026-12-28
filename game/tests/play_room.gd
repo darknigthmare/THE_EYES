@@ -18,6 +18,8 @@ var launched := false
 var rejoined := false
 var reserved := false
 var moved := false
+var lit := false
+var healed := false
 var tipped := false
 var paid := false
 var done := false
@@ -47,6 +49,7 @@ func _run() -> void:
 	panel = game.ui.direct_sheet
 	panel.entry.pressed.emit()
 	link = game.direct.link
+	link.response.connect(_response)
 	if target=="host":
 		panel.count.select(2)
 		panel.create.pressed.emit()
@@ -90,8 +93,8 @@ func _run() -> void:
 			fail = "survivor did not reclaim a seat"
 		if target=="eye" and not paid:
 			fail = "remote blink was not charged"
-		if target=="host" and (not moved or not tipped or not reserved or not rejoined):
-			fail = "missing movement, signal, AI takeover or return"
+		if target=="host" and (not moved or not tipped or not reserved or not rejoined or not lit or not healed):
+			fail = "missing movement, signal, AI takeover, return, lamp or dressing"
 	if fail.is_empty():
 		print("PRIVATE_OK role=%s winner=%s samples=%d peak_bytes=%d"%[target,winner,seen,biggest])
 	else:
@@ -102,6 +105,11 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	quit(0 if fail.is_empty() else 1)
+
+
+func _response(action: String, result: String, _id: int) -> void:
+	if action in ["dress","use","echo","lamp"] or result!="ok":
+		print("INPUT ",target," ",action," ",result," at ",stamp)
 
 
 func _step(next: String) -> void:
@@ -140,6 +148,13 @@ func _host() -> void:
 			return
 		launched = true
 		game.squad_world.set_order("hold")
+		_step("building")
+		return
+	if state=="building":
+		if link.loading:
+			if game.elapsed!=0.0:
+				fail = "preparation elapsed during scene building"
+			return
 		_act("pause")
 		_step("menu")
 		return
@@ -153,6 +168,7 @@ func _host() -> void:
 			done = true
 		return
 	if state=="menu":
+		moved = moved or game.actors[1].velocity.length()>0.6
 		if stamp-mark>720:
 			if paused or game.elapsed<=0.0:
 				fail = "host menu stopped the match"
@@ -163,6 +179,7 @@ func _host() -> void:
 	var director: TrialDirector = game.director
 	if state=="walk":
 		moved = moved or actor.velocity.length()>0.6
+		lit = lit or actor.lamp.visible
 		tipped = tipped or link.referee.signals.has(1)
 		if moved and tipped and director.phase=="preparation":
 			director.grace_left = minf(0.35,director.grace_left)
@@ -194,6 +211,12 @@ func _host() -> void:
 	if state=="echo" and director.seals.echoes:
 		actor.global_position = EyesArena.STATIONS.relay+Vector3(0,0.08,2)
 		_step("wheel")
+	if state=="wheel" and stamp-idle>1500:
+		idle = stamp
+		var gear = link.referee.kits[1]
+		print("AID hp=%.1f dress=%.2f supply=%d relay=%.2f lease=%s"%[actor.health,gear.dressing,gear.bandages,director.relay_progress,link.referee.leases.get(1,{}).get("kind","")])
+	if state=="wheel" and actor.health>health and link.referee.kits[1].bandages==1:
+		healed = true
 	if state=="wheel" and director.phase=="escape":
 		actor.global_position = EyesArena.EXIT_POSITION+Vector3(0,0.08,1)
 		_step("door")
@@ -220,6 +243,8 @@ func _guest() -> void:
 		elif link.wire==null:
 			fail = "left room in "+state+" / "+panel.status.text
 		return
+	if link.loading:
+		return
 	var client = game.direct.replica
 	if client==null or client.last.is_empty():
 		return
@@ -228,6 +253,7 @@ func _guest() -> void:
 	if state=="ready":
 		if target=="survivor":
 			_act("ping")
+			_act("lamp")
 			Input.action_press("move_forward")
 		_step("walk")
 	if target=="eye":
@@ -265,8 +291,9 @@ func _guest() -> void:
 					_use()
 	elif state=="echo":
 		if frame.seals&2 and point.distance_to(EyesArena.STATIONS.relay)<2.6:
-			_use(true)
-			_step("wheel")
+			Input.action_press("dress")
+			_act("dress")
+			_step("dress")
 			return
 		var cue: Array = frame.own.echo
 		if cue.is_empty():
@@ -279,6 +306,11 @@ func _guest() -> void:
 				return
 			_act("choice_%d"%(symbols[answer]+1))
 			answer += 1
+	elif state=="dress" and frame.own.hp>58.0 and frame.own.gear.supply==1:
+		Input.action_release("dress")
+		_act("dress",false)
+		_use(true)
+		_step("wheel")
 	elif state=="wheel" and frame.phase=="escape" and point.distance_to(EyesArena.EXIT_POSITION)<1.9:
 		_release()
 		_use(true)

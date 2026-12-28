@@ -26,7 +26,7 @@ var attempt := 0
 var serial := 0
 var signals := {}
 var signal_at := {}
-var revision := 0
+var kits := {}
 
 
 func configure(host, seats: Room) -> void:
@@ -43,10 +43,17 @@ func connect_seat(slot: int) -> void:
 	actions[slot] = {"last":-1.0,"stick":Vector2.ZERO,"buttons":0,"aim":Vector2.ZERO}
 	if slot==Room.EYE:
 		game.tracking.clear()
+		game.eye_yaw = game.eye_camera.rotation.y
+		game.eye_pitch = game.eye_camera.rotation.x
 		actions[slot].aim = Vector2(game.eye_yaw,game.eye_pitch)
 		return
 	var actor: EyesSurvivor = game.actors[slot]
 	actor.remote = true
+	if not kits.has(slot):
+		var gear := Kit.new()
+		game.kit.add_child(gear)
+		gear.configure(game,actor)
+		kits[slot] = gear
 	actor.can_crawl = true
 	actor.bot_crouch = false
 	actor.bot_sprint = false
@@ -76,6 +83,8 @@ func disconnect_seat(slot: int) -> void:
 	_cancel(slot)
 	var actor: EyesSurvivor = game.actors[slot]
 	actor.remote = false
+	kits[slot].cancel()
+	kits[slot].beam.hide()
 	actor.remote_move = Vector2.ZERO
 	actor.can_crawl = false
 	actor.guarding = false
@@ -145,7 +154,53 @@ func prepare(now: float) -> void:
 			_end_echo()
 	for id in signals.keys():
 		if signals[id].until<=now:
+			if signals[id].has("label"):
+				signals[id].label.queue_free()
 			signals.erase(id)
+
+
+func step_kits(delta: float) -> void:
+	for slot in kits:
+		var gear: Kit = kits[slot]
+		if slot==echo_slot:
+			gear.cancel()
+			gear.beam.hide()
+		gear.step(delta)
+
+
+func bank() -> void:
+	for gear in kits.values():
+		gear.bank()
+
+
+func _equip(slot: int, action: String, arg: int, now: float) -> String:
+	var gear: Kit = kits[slot]
+	var actor := gear.actor
+	gear.feedback = ""
+	match action:
+		"lamp":
+			var before := gear.beam.visible
+			gear.toggle_lamp()
+			if gear.beam.visible!=before:
+				return SUCCESS
+		"swap":
+			if not leases.has(slot) and gear.change_tool():
+				return SUCCESS
+		"dress":
+			if not game.director.is_live() or actor.guarding or actor.aiding or leases.has(slot):
+				return DENY
+			if gear._start_dressing():
+				return _hold(slot,"dress",now)
+		"tool":
+			# The supplied tool ID guards against a delayed rack request.
+			# Ballistic origin and velocity come from the server's own camera.
+			if not game.director.is_live() or leases.has(slot) or Kit.TOOLS.keys().find(gear.utility)!=arg:
+				return DENY
+			if gear._utility():
+				if gear.thrower.aiming and not gear.thrower.release():
+					return DENY
+				return SUCCESS
+	return gear.feedback if not gear.feedback.is_empty() else DENY
 
 
 func command(peer: int, epoch: int, seq: int, action: String, arg: int, serial_id: int, now: float) -> String:
@@ -170,6 +225,8 @@ func command(peer: int, epoch: int, seq: int, action: String, arg: int, serial_i
 		return DENY
 	if slot==echo_slot:
 		return _answer(actor,action,arg,serial_id,now)
+	if action in ["lamp","swap","dress","tool"]:
+		return _equip(slot,action,arg,now)
 	if action=="jump":
 		actor.bot_jump = true
 		return SUCCESS
@@ -235,7 +292,10 @@ func _ping(slot: int, actor: EyesSurvivor, arg: int, now: float) -> String:
 		var query := PhysicsRayQueryParameters3D.create(at,to,1)
 		var hit := actor.get_world_3d().direct_space_state.intersect_ray(query)
 		at = at.lerp(to,0.28) if hit.is_empty() else hit.position+hit.normal*0.1
-	signals[slot] = {"point":at,"index":Kit.PINGS.find(kind),"until":now+4.0}
+	var flag: Label3D = game.arena.inscription(kind.to_upper(),at+Vector3.UP*0.28,Color("eed4a5"),22,game.kit)
+	flag.fixed_size = true
+	flag.pixel_size = 0.00155
+	signals[slot] = {"point":at,"index":Kit.PINGS.find(kind),"until":now+4.0,"label":flag}
 	signal_at[slot] = now+6.0
 	game.ui.toast(actor.display_name+"   /   "+kind,2.1)
 	if not game.controls.options.mute_signals:
@@ -341,6 +401,8 @@ func heartbeat(peer: int, epoch: int, seq: int, id: int, now: float) -> bool:
 func _cancel(slot: int) -> void:
 	if not leases.has(slot):
 		return
+	if leases[slot].kind=="dress":
+		kits[slot].dressing = 0.0
 	if leases[slot].kind=="rescue":
 		game.squad_world.state.cancel_revive(game.actors[slot].get_instance_id())
 	leases.erase(slot)
@@ -359,6 +421,11 @@ func work(now: float, delta: float) -> float:
 		var elapsed := clampf(minf(now,entry.until)-float(entry.last),0.0,delta)
 		entry.last = now
 		match entry.kind:
+			"dress":
+				var gear: Kit = kits[slot]
+				gear.advance_dressing(elapsed,true,actor.remote_move.length()>0.05 or actor.bot_jump)
+				if gear.dressing<=0.0:
+					_cancel(slot)
 			"relay":
 				if not _near(actor,EyesArena.STATIONS.relay,3.0) or game.director.seals.relay:
 					_cancel(slot)
