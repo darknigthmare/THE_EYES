@@ -54,7 +54,7 @@ func configure(controller) -> void:
 	available.assign(["pebble","cutter","mask"])
 	if game.director.trial_for_slot("relay")=="relay":
 		available.append("brace")
-	if "illusions" in game.director.trial_set.slot_trials.values():
+	if game.director.extended or "illusions" in game.director.trial_set.slot_trials.values():
 		available.append("probe")
 	if "time" in game.director.trial_set.slot_trials.values():
 		available.append("vessel")
@@ -132,7 +132,7 @@ func toggle_lamp() -> void:
 
 
 func _utility() -> bool:
-	if dressing>0.0 or actor.carrying>=0 or game.trial_world.has_cargo(actor):
+	if actor.guarding or dressing>0.0 or actor.carrying>=0 or game.trial_world.has_cargo(actor):
 		game.ui.toast("Free your hands first. G returns a carried item.",2.2)
 		return false
 	if utility in ["pebble","probe"]:
@@ -149,8 +149,10 @@ func _utility() -> bool:
 			recharge = 29.0
 			game.soundscape.play("ratchet",0.77,-9)
 		"cutter":
-			var cut := false
+			var cut: bool = game.hazards.disrupt(actor)
 			for shadow in game.shadows:
+				if cut:
+					break
 				if shadow.node.cut(actor,3.0):
 					cut = true
 					break
@@ -249,6 +251,7 @@ func input(event: InputEvent) -> bool:
 func cancel() -> void:
 	thrower.cancel_aim()
 	dressing = 0.0
+	actor.guarding = false
 
 
 func bank() -> void:
@@ -258,6 +261,10 @@ func bank() -> void:
 
 
 func step(delta: float) -> void:
+	actor.guarding = Input.is_action_pressed("shield") and not actor.aiding and game.director.is_live() and actor.carrying<0 and not game.trial_world.has_cargo(actor)
+	if actor.guarding:
+		thrower.cancel_aim()
+		dressing = 0.0
 	next_ping = maxf(0.0,next_ping-delta)
 	ping_left = maxf(0.0,ping_left-delta)
 	ping.visible = ping_left>0.0
@@ -277,6 +284,7 @@ func step(delta: float) -> void:
 	if actor.mask_left>0.0:
 		actor.mask_left = maxf(0.0,actor.mask_left-delta)
 	if beam.visible:
+		actor.siphon_left = 0.0
 		battery = maxf(0.0,battery-delta)
 		if battery<=0.0:
 			beam.hide()
@@ -308,6 +316,8 @@ func hud() -> String:
 		return ""
 	if actor.downed:
 		return "P   Need help   /   "+("Ready" if next_ping<=0 else "%ds" % ceili(next_ping))
+	if actor.guarding:
+		return "SHIELDED   /   Resonance\nRelease U to lower hands."
 	if dressing>0:
 		return "DRESSING   /   %.1fs\nHold K and stay still." % dressing
 	if thrower.aiming:

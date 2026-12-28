@@ -103,6 +103,12 @@ func _begin_leg() -> void:
 	for shadow in game.shadows:
 		shadow.node.queue_free()
 	game.shadows.clear()
+	if game.hazards!=null:
+		game.hazards.reset()
+	if game.powers!=null:
+		game.powers.reset()
+	if game.perceptions!=null and game.perceptions.visible:
+		game.perceptions.end_episode()
 	for i in game.traps.size():
 		game.traps[i] = {"state":"idle","left":0.0,"hit":[]}
 		game.arena.set_trap(i,"idle")
@@ -221,6 +227,8 @@ func step(delta: float) -> void:
 				holds.erase(bot.get_instance_id())
 				continue
 			game.squad_world.auto_ability(bot)
+		if game.powers!=null and bot!=operator and game.powers.distracted(bot,delta):
+			continue
 		if director.phase == "escape":
 			data.task = "escape"
 			_move(data,exit_point,delta)
@@ -245,7 +253,7 @@ func step(delta: float) -> void:
 			_escort(data,i,delta)
 	if game.squad_world != null:
 		game._update_spectator()
-	var aiding: bool = game.squad_world != null and game.squad_world.player_rescuing
+	var aiding: bool = game.player.guarding or (game.squad_world != null and game.squad_world.player_rescuing)
 	if director.phase == "escape":
 		if _eligible(game.player) and not aiding:
 			_escape(game.player,delta)

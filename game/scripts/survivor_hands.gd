@@ -120,6 +120,9 @@ func step(actor: EyesSurvivor, delta: float, carrying_item: bool, reviving: bool
 	elif not reduced and actor.rescued_left>0.0:
 		display_pose = "rise"
 		aim = Vector2(0.88,0.69)*smoothstep(0.0,1.05,actor.rescued_left)
+	elif actor.guarding:
+		display_pose = "shield"
+		aim = Vector2(1.0,1.0)
 	elif reviving:
 		display_pose = "rescue"
 		aim = Vector2(0.93,0.86)
@@ -156,6 +159,9 @@ func step(actor: EyesSurvivor, delta: float, carrying_item: bool, reviving: bool
 		var arm := elbows[i]
 		arm.position = Vector3(side*(0.226+0.014*sway),-(0.418-0.158*amount),-0.055)
 		arm.rotation = Vector3(1.56+amount*0.32+pump,-side*0.073,-side*(0.12+amount*0.22))
+		if display_pose=="shield":
+			arm.position = Vector3(side*0.252,-0.202,-0.075)
+			arm.rotation = Vector3(1.94,-side*0.12,side*0.05)
 		wrists[i].rotation = Vector3(0.08+0.28*amount,side*0.22,-side*(0.26 if holding else 0.13))
 		fingers[i].rotation.z = -side*(0.64 if holding else (0.78 if display_pose == "run" else 0.17))
 		thumbs[i].rotation.y = -side*0.39*amount

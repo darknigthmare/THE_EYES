@@ -106,12 +106,14 @@ func _land(point: Vector3) -> void:
 	game.soundscape.play_at("slate" if probe else "drop",point,0.86 if probe else 1.13,-6.0)
 	game.arena.spray(point,Color("d9b677"),0.24)
 	if probe:
+		if game.hazards.probe(point):
+			return
 		if game.hall!=null and game.inspection.operator==actor and not game.inspection.travelling:
 			var rules = game.hall.rules
 			if rules.probe(game.hall.to_local(point)):
 				game.hall._present(true)
 				return
-		game.ui.toast("Solid impact. Aim at a Bridge of Illusions test tile.",2.2)
+		game.ui.toast("Solid impact. Test a bridge tile or a cracking plate.",2.2)
 		return
 	# A loud impact gives the Eye a place to investigate. The location
 	# cannot be marked or targeted without the usual line-of-sight test.

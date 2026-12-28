@@ -25,6 +25,9 @@ var controls_locked: bool = false
 var is_bot: bool = false
 var archetype: String = "Veil"
 var mask_left := 0.0
+var guarding := false
+var thread_left := 0.0
+var siphon_left := 0.0
 var health: float = 100.0
 var stamina: float = 100.0
 var gaze: float = 0.0
@@ -156,6 +159,9 @@ func reset_body(at: Vector3, role: String, bot: bool, alternate := false) -> voi
 	aiding = false
 	rescued_left = 0.0
 	mask_left = 0.0
+	guarding = false
+	thread_left = 0.0
+	siphon_left = 0.0
 	health = 100.0
 	stamina = params.stamina
 	gaze = 0.0
@@ -212,6 +218,9 @@ func can_stand(at: Vector3, include_others := false) -> bool:
 func clear_effects() -> void:
 	ability_left = 0.0
 	mask_left = 0.0
+	guarding = false
+	thread_left = 0.0
+	siphon_left = 0.0
 	hush_left = 0.0
 	bot_sprint = false
 	bot_jump = false
@@ -249,6 +258,8 @@ func _physics_process(delta: float) -> void:
 	ability_left = maxf(0.0,ability_left-delta)
 	ability_cooldown = maxf(0.0,ability_cooldown-delta)
 	rescued_left = maxf(0.0,rescued_left-delta)
+	thread_left = maxf(0.0,thread_left-delta)
+	siphon_left = maxf(0.0,siphon_left-delta)
 	if downed:
 		var crawl := Vector3.ZERO
 		if can_crawl and not is_bot and not controls_locked and not under_care:
@@ -295,6 +306,10 @@ func _physics_process(delta: float) -> void:
 		speed *= 1.25
 	if carrying >= 0:
 		speed *= 0.90
+	if thread_left>0:
+		speed *= 0.65
+	if guarding:
+		speed *= 0.72
 	if gaze >= 70:
 		speed *= 0.85
 	if sprinting:

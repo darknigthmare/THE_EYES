@@ -294,6 +294,20 @@ func fit_brace() -> bool:
 	return true
 
 
+func can_rewind() -> bool:
+	return phase=="hunt" and not training and trial_for_slot("relay")=="relay" and not seals.relay and brace_left<=0.0 and relay_progress>_relay_checkpoint+EPSILON
+
+
+func rewind_relay() -> float:
+	if not can_rewind():
+		return 0.0
+	var prior := relay_progress
+	relay_progress = maxf(_relay_checkpoint,prior-2.8/RELAY_SECONDS)
+	var lost := (prior-relay_progress)*RELAY_SECONDS
+	event_raised.emit("rewind",{"seconds":lost,"progress":relay_progress})
+	return lost
+
+
 func charge_relay(delta: float, actively_holding: bool) -> void:
 	if not _is_live() or trial_for_slot("relay") != "relay" or not _valid_delta(delta) or bool(seals["relay"]):
 		return

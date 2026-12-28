@@ -4,6 +4,8 @@ extends Node3D
 
 const Powers = preload("res://scripts/eye_powers.gd")
 var powers: Powers
+const Hazards = preload("res://scripts/hazard_array.gd")
+var hazards: Hazards
 const Perceptions = preload("res://scripts/perceptions.gd")
 var perceptions: Perceptions
 const FieldKit = preload("res://scripts/field_kit.gd")
@@ -196,7 +198,7 @@ func _ready() -> void:
 
 func _register_input() -> void:
 	var keys: Dictionary = {"move_forward":[KEY_W,KEY_UP],"move_back":[KEY_S,KEY_DOWN],"move_left":[KEY_A,KEY_LEFT],"move_right":[KEY_D,KEY_RIGHT],"sprint":[KEY_SHIFT],"crouch":[KEY_CTRL,KEY_C],"jump":[KEY_SPACE],"interact":[KEY_E],"ability":[KEY_Q],"map":[KEY_TAB],"pause":[KEY_ESCAPE],"drop":[KEY_G],"reverse":[KEY_R],"reset_trial":[KEY_X],"squad_work":[KEY_B],"squad_follow":[KEY_F],"squad_hold":[KEY_V],"field_manual":[KEY_F1],"practice_guide":[KEY_H],
-		"witness":[KEY_F],"blackout":[KEY_T],"lamp":[KEY_L],"tool":[KEY_T],"take_tool":[KEY_J],"dress":[KEY_K],"ping":[KEY_P],"next_ping":[KEY_I]}
+		"shield":[KEY_U],"mechanism":[KEY_G],"witness":[KEY_F],"blackout":[KEY_T],"lamp":[KEY_L],"tool":[KEY_T],"take_tool":[KEY_J],"dress":[KEY_K],"ping":[KEY_P],"next_ping":[KEY_I]}
 	for action in keys:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
@@ -383,6 +385,9 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	for eye in arena.eyes:
 		eye.visible = session_mode != "practice"
 	picture.begin(self)
+	hazards = Hazards.new()
+	add_child(hazards)
+	hazards.configure(self)
 	if not director.training and not director.is_practice():
 		powers = Powers.new()
 		add_child(powers)
@@ -463,11 +468,15 @@ func _open_field_manual() -> void:
 func _release_gameplay_input() -> void:
 	if kit != null:
 		kit.cancel()
-	for action in ["move_forward","move_back","move_left","move_right","sprint","crouch","jump","interact","ability","drop","reverse","reset_trial","squad_work","squad_follow","squad_hold","lamp","tool","take_tool","dress","ping","next_ping","witness","blackout"]:
+	for action in ["move_forward","move_back","move_left","move_right","sprint","crouch","jump","interact","ability","drop","reverse","reset_trial","squad_work","squad_follow","squad_hold","lamp","tool","take_tool","dress","ping","next_ping","witness","blackout","shield","mechanism"]:
 		if InputMap.has_action(action):
 			Input.action_release(action)
 
 func _cleanup_match() -> void:
+	if hazards!=null:
+		hazards.hide()
+		hazards.queue_free()
+		hazards = null
 	if perceptions!=null:
 		perceptions.hide()
 		perceptions.queue_free()
@@ -586,6 +595,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		ui.minimap.visible = not ui.minimap.visible
 		get_viewport().set_input_as_handled()
 	if mode == "eye":
+		if powers!=null and event.is_action_pressed("mechanism"):
+			hazards.cycle(_aimed_trap())
+			return
 		if powers!=null and (event.is_action_pressed("witness") or event.is_action_pressed("blackout")):
 			powers.input("witness" if event.is_action_pressed("witness") else "blackout")
 			return
@@ -1012,10 +1024,15 @@ func _ally_step(loudness: float, actor: EyesSurvivor) -> void:
 func _activate_trap(index: int) -> bool:
 	if index < 0 or index >= traps.size() or traps[index].state != "idle":
 		return false
+	if get_tree().paused or hazards==null:
+		return false
+	if hazards.types[index]=="rewind" and not director.can_rewind():
+		return false
 	if not director.try_use("trap",eye_sees(trap_points[index]+Vector3.UP*0.18)):
 		return false
 	traps[index] = {"state":"warning","left":EyesArena.TRAP_WARNING,"hit":[]}
 	arena.set_trap(index,"warning")
+	hazards.arm(index)
 	metrics.traps_triggered += 1
 	soundscape.play_at("tension",trap_points[index],1.0,-13)
 	return true
@@ -1028,8 +1045,14 @@ func _trap_alert(actor: EyesSurvivor) -> Dictionary:
 	if mode == "eye" or director.is_practice() or actor.eliminated or actor.downed or punishment:
 		return {}
 	for i in range(traps.size()):
-		if traps[i].state in ["warning","active"] and _in_trap(actor,i):
-			return {"state":traps[i].state,"left":traps[i].left}
+		if traps[i].state not in ["warning","active"]:
+			continue
+		var clutch: bool = traps[i].get("kind","")=="rewind" and actor.global_position.distance_to(EyesArena.STATIONS.relay)<3.3
+		if clutch or _in_trap(actor,i):
+			var alert := hazards.tell(i)
+			if actor.guarding:
+				alert.guard = true
+			return alert
 	return {}
 
 func _update_traps(delta: float) -> void:
@@ -1039,27 +1062,23 @@ func _update_traps(delta: float) -> void:
 			continue
 		t.left -= delta
 		if t.state == "warning":
-			if t.left > 0:
+			if t.left > TrialDirector.EPSILON:
 				arena.update_trap_warning(i,t.left)
+				hazards.animate(i)
 				continue
 			t.state = "active"
-			t.left = 1.2
+			t.left = Hazards.ACTIVE
 			arena.set_trap(i,"active")
-			soundscape.play_at("trap",trap_points[i])
-			arena.spray(trap_points[i]+Vector3.UP*0.35,Color("f49e58"),0.55)
+			hazards.fire(i)
 		elif t.state == "active":
-			for a in actors:
-				if a.eliminated or a.downed or t.hit.has(a.get_instance_id()):
-					continue
-				if _in_trap(a,i):
-					_hurt(a,35.0,"The floor was marked. Leave the warning ring.",true)
-					t.hit.append(a.get_instance_id())
-			if t.left <= 0:
+			hazards.resolve(i,delta)
+			if t.left <= TrialDirector.EPSILON:
 				t.state = "cooling"
-				t.left = 3.0
+				t.left = Hazards.COOL
+				hazards.clear(i)
 				arena.set_trap(i,"idle")
 				soundscape.play_at("retract",trap_points[i],1.0,-16)
-		elif t.state == "cooling" and t.left <= 0:
+		elif t.state == "cooling" and t.left <= TrialDirector.EPSILON:
 			t.state = "idle"
 
 func _aimed_trap() -> int:
@@ -1089,6 +1108,8 @@ func _eye_trap_input() -> void:
 	var index = _aimed_trap()
 	if index < 0:
 		ui.toast("Aim at a visible brass floor trap.",2.0)
+	elif hazards.types[index]=="rewind" and not director.can_rewind():
+		ui.toast("The Relay needs unbanked, unbraced work.",2.2)
 	elif not _activate_trap(index):
 		ui.toast("Trap unavailable: wait for its cooldown or energy.",2.0)
 
@@ -1177,7 +1198,7 @@ func _hunter_alert(actor: EyesSurvivor) -> Dictionary:
 			best = cue
 	return best
 
-func _hurt(actor: EyesSurvivor, amount: float, reason: String, prediction := false) -> void:
+func _hurt(actor: EyesSurvivor, amount: float, reason: String, prediction := false, source_socket := -1) -> void:
 	if actor not in actors or director.training or director.phase not in ["hunt","escape"] or not actor.damage(amount):
 		return
 	if trial_world != null:
@@ -1185,7 +1206,7 @@ func _hurt(actor: EyesSurvivor, amount: float, reason: String, prediction := fal
 	if squad_world != null:
 		squad_world.interrupt_actor(actor)
 	if mode == "eye":
-		ledger.record_pressure(actor.get_instance_id(),director.eye_socket,prediction)
+		ledger.record_pressure(actor.get_instance_id(),source_socket if source_socket>=0 else director.eye_socket,prediction)
 	metrics.wounds += 1
 	if actor == player or mode == "eye" and eye_sees(actor.target_point()):
 		soundscape.play("hurt")
@@ -1242,7 +1263,7 @@ func _drop_mote(actor: EyesSurvivor) -> void:
 	arena.motes[index].show()
 
 func _interact_player() -> void:
-	if get_tree().paused or director == null or not director.is_live() or player.eliminated or player.downed:
+	if get_tree().paused or director == null or not director.is_live() or player.eliminated or player.downed or player.guarding:
 		return
 	if gloves != null:
 		gloves.action_left = 0.46
@@ -1279,7 +1300,7 @@ func _interact_player() -> void:
 
 func _update_player_objectives(delta: float, integrate_relay: bool = true) -> float:
 	active_hint = ""
-	if player.eliminated or player.downed:
+	if player.eliminated or player.downed or player.guarding:
 		escape_hold = 0.0
 		return 0.0
 	if director.phase == "preparation":
@@ -1934,6 +1955,8 @@ func _update_hud() -> void:
 			"recovery":director.command_left,
 			"witness":powers.status("witness",floor_hit.position) if powers!=null and not floor_hit.is_empty() else "floor",
 			"blackout":powers.status("blackout",floor_hit.position) if powers!=null and not floor_hit.is_empty() else "floor",
+			"kind":hazards.types[trap] if trap>=0 else "",
+			"rewind":director.can_rewind(),
 			"trap":traps[trap].state if trap >= 0 else "none", "mark":target != null,
 			"summon":_summon_status(floor_hit.position,true) if not floor_hit.is_empty() else "floor",
 		}
@@ -1942,6 +1965,10 @@ func _update_hud() -> void:
 			hint = "[ RMB ]  Mark %s" % target.display_name
 		elif trap >= 0:
 			hint = "[ LMB ]  Trigger floor trap" if eye_commands.trap == "idle" else "Floor trap  /  %s" % str(eye_commands.trap).to_upper()
+			if lesson==null:
+				hint = "%s   /   %s\nG   Change mechanism    ·    LMB   Trigger" % [Hazards.NAMES[eye_commands.kind].to_upper(),eye_commands.trap.to_upper()]
+				if eye_commands.kind=="rewind" and not eye_commands.rewind:
+					hint = "REWIND    /    No vulnerable work\nG   Change mechanism"
 		if director.phase == "preparation":
 			hint = "PREPARATION  /  Survivors have %d seconds of grace." % ceili(director.grace_left)
 	var gaze_text = "UNSEEN"
@@ -1984,9 +2011,12 @@ func _update_hud() -> void:
 		hint = lesson.prompt()
 		phase_text = "TRAINING    /    "+("TEST THE PLATE" if lesson.lesson==4 else "TEST THE MARK")
 		eye_commands.lesson = lesson.lesson
+	var anomaly := powers.view(hud_actor,eye_mode) if powers!=null else {}
+	if not anomaly.is_empty() and not eye_mode and not punishment:
+		hazards.feedback(hud_actor,anomaly)
 	ui.update_hud({
 		"recovery":punishment, "stamps":punishment_hits,
-		"anomaly":powers.view(hud_actor,eye_mode) if powers!=null else {},
+		"anomaly":anomaly,
 		"kit":kit.hud() if kit!=null else "",
 		"training":lesson!=null,"guidance":guidance.text() if guidance != null else "",
 		"map_width":hall.passage.width if hall != null and hall.passage != null else 11,

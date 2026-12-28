@@ -545,6 +545,11 @@ func _update_commands(aim: Dictionary, energy: float) -> void:
 		"blink":"SWITCH SOCKET",
 	}
 	var valid = {"trap":aim.trap == "idle","mark":aim.mark,"summon":aim.summon == "ready","blink":true}
+	if aim.get("kind")=="rewind" and not aim.get("rewind",false):
+		targets.trap = "NO LOOSE WORK"
+		valid.trap = false
+	elif aim.get("kind","")!="" and aim.kind!="needles" and aim.trap=="active":
+		targets.trap = "LIVE"
 	for key: String in ["witness","blackout"]:
 		var state: String = aim.get(key,"floor")
 		valid[key] = state=="ready"
@@ -588,6 +593,10 @@ func _update_trap_alert(alert: Dictionary) -> void:
 		var armed: bool = alert.state == "warning"
 		var seconds = ceilf(float(alert.left)*10.0)/10.0
 		trap_alert_label.text = ("!  FLOOR TRAP IN %.1f s  /  LEAVE THE RING" if armed else "!  SPIKES UP  /  %.1f s LEFT  /  MOVE AWAY") % seconds
+		if alert.has("title"):
+			trap_alert_label.text = "%s   /   %s%.1fs\n%s"%[alert.title,"IN " if armed else "LIVE ",seconds,alert.escape]
+			if alert.title=="RESONANCE" and alert.get("guard",false):
+				trap_alert_label.text = "EARS SHIELDED   /   %.1fs\nHOLD THROUGH THE WAVE"%seconds
 		trap_alert_label.add_theme_color_override("font_color",GOLD if armed else ROSE)
 
 func _build_squad() -> void:

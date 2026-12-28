@@ -163,8 +163,17 @@ func _restore() -> void:
 	rim.hide()
 
 
-func shutdown() -> void:
+func reset() -> void:
 	_restore()
+	attention.clear()
+	if witness!=null:
+		witness.hide()
+		witness.queue_free()
+		witness = null
+
+
+func shutdown() -> void:
+	reset()
 	hide()
 	queue_free()
 
