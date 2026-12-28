@@ -87,6 +87,18 @@ func _test_instancing(game) -> void:
 	var tracks: MultiMeshInstance3D = decay.get_node("WetTracks")
 	_check(batches.has(tracks) and tracks.multimesh.instance_count == 20 and not tracks.visible,"one hidden footprint pool")
 	batches.erase(tracks)
+	var blind = arena.workshop.levers
+	var shade: MultiMeshInstance3D = blind.curtain
+	_check(batches.has(shade) and not shade.visible and shade.multimesh.visible_instance_count==0,"folded shade submits no blades")
+	_check(shade.multimesh.instance_count==20 and shade.multimesh.mesh==preload("res://assets/works/slat.res"),"twenty profiled slats reuse one batch")
+	batches.erase(shade)
+	if DisplayServer.get_name()!="headless":
+		blind._set_length(4.5)
+		for index in 20:
+			var slat := shade.multimesh.get_instance_transform(index)
+			var centre := Vector3(0,3.716,4.565-.225*(index+.5))
+			_check(slat.is_equal_approx(Transform3D(Basis.IDENTITY,centre)),"deployed blade %02d at pitch"%index)
+		blind.reset()
 	_check(arena.trap_spikes.size()==8,"eight sets of five needles")
 	for spikes in arena.trap_spikes:
 		var needles: MultiMeshInstance3D = spikes.get_node("Needles")
