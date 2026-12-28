@@ -11,6 +11,7 @@ const STEP := 250
 const PHASES := ["Preparing","Hunting","Door open","Workshop","Complete"]
 const PERCEPTION := ["Out of sight","In sight","Protected","Incapacitated","Eliminated","Second Sight","Transferring","In practice"]
 const ACTIONS := {
+	"clutch":"Wheel locked","blind":"Shade drawn",
 	"begin":"Entered the chamber","practice":"Practice began","hunt":"Hunt began","escape":"North door opened",
 	"first_escape":"A survivor escaped","hunt_timeout":"Hunt expired","escape_timeout":"Door closed",
 	"all_eliminated":"Last survivor fell","practice_completed":"Practice complete",
@@ -87,6 +88,8 @@ func observe(game, kind: String, payload: Dictionary) -> void:
 		mark(game.elapsed,payload.phase)
 	elif kind=="seal":
 		mark(game.elapsed,"seal_%d"%payload.completed)
+	elif kind=="lever":
+		mark(game.elapsed,"clutch" if payload.index==0 else "blind")
 	elif kind=="power" and eye:
 		mark(game.elapsed,payload.power)
 	elif kind in PUBLIC and not eye:

@@ -19,6 +19,9 @@ relay_station_00,relay,station,0,-1400,0,0
 silent_mote_00,silent,mote,0,-900,-2100,0
 silent_mote_01,silent,mote,1,-900,2000,0
 silent_mote_02,silent,mote,2,300,1400,0
+relay_lever_00,relay,lever,0,-1440.59998,-105.49999,169.2
+relay_lever_01,relay,lever,1,-1440.59998,105.49999,169.2
+relay_cassette_00,relay,cassette,0,-1406.5,0,371.60001
 vault_desk_00,vault,desk,0,1300,-1700,0
 vault_relic_00,vault,relic,0,-1000,-2200,0
 vault_relic_01,vault,relic,1,-1400,-1700,0

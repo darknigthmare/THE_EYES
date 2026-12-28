@@ -576,6 +576,44 @@ def generate_register():
     write("counterfeit", .689, counterfeit)
 
 
+def generate_relay():
+    """Friction at a brass dog and the twenty overlapping steel strips."""
+    dog, tooth, chain = band(191, 8), band(634, 31), band(2216, 197)
+    glove, axle = band(1418, 553), band(93, 18)
+    def clutch(t, d, rng):
+        n = rng.uniform(-1., 1.)
+        impact = (pulse(t, .003, .043)+.39*pulse(t, .049, .029)
+                  +.88*pulse(t, .312, .044)+.21*pulse(t, .431, .039))
+        slip = pulse(t, .026, .287)
+        grind = .64 + .36*math.sin(606*t-518*t*t)
+        rattle = .47*dog(n*impact) + .36*tooth(n*impact)
+        friction = .22*glove(n*slip) + .23*chain(n*(impact+.54*slip*grind))
+        return .84*math.tanh(friction+rattle+.36*axle(n*(impact+.34*slip)))*min(1., (d-t)*24)
+    write("clutch", .726, clutch)
+
+    # Blade timings follow the inverse of the controller's smoothstep.
+    # Narrow double strikes drift together at mid-travel and fan out at rest.
+    blades = []
+    for i in range(20):
+        u = (i+.51)/20
+        blades.append(.55*(.5-math.sin(math.asin(1-2*u)/3)))
+    rod, sheet, motor = band(239, 31), band(918, 103), band(112, 16)
+    metal, slide, knock = band(2796, 452), band(550, 185), band(153, 10)
+    def blind(t, d, rng):
+        n = rng.uniform(-1., 1.)
+        touches = 0.
+        for at in blades:
+            if at<t<at+.032:
+                x = t-at
+                touches += pulse(x, 0., .011) + .44*pulse(x, .014, .018)
+        running = pulse(t, .001, .551)**.38
+        halt = .33*pulse(t, .004, .031) + pulse(t,.548,.045)+.21*pulse(t,.607,.029)
+        ribs = .29*sheet(n*touches)+.128*metal(n*touches)+.22*rod(n*touches)
+        roll = .26*motor(n*running)+.14*slide(n*running)
+        return .88*math.tanh(roll+ribs+.61*knock(n*halt))*min(1., (d-t)*21)
+    write("blind", .892, blind)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -597,6 +635,7 @@ def main():
     generate_ward()
     generate_whispers()
     generate_register()
+    generate_relay()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

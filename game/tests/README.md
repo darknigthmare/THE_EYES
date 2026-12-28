@@ -180,6 +180,14 @@ tear line in `corner`, the charge in `focus`, and the two lid margins in
 pitch range. Actual payment, eye closure and reopening are checked in
 `test_director.gd`, `test_eye_lessons.gd` and `test_presentation.gd`.
 
+### Two shoulder levers
+
+Run `test_relay.gd` for the two timed handles, wound and range interrupts,
+the four sight rays through the moving roof, AI support and private commands.
+Use `capture_relay.gd` to inspect the two shoulders close up. Compare
+`south` with `released` at the same camera and check the illuminated gauge
+in `shade`. The real station is also exercised by `test_foundry.gd`.
+
 ### Trial of the Echoes
 
 Run `test_echoes.gd` for the extra beat, paid placement, default timing,

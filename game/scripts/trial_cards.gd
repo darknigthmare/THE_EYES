@@ -6,7 +6,7 @@ const LABELS := ["GOAL","ACTION","RISK","TIP"]
 const NOTES := {
 	"silent":["Bring three motes northwest.","E   Take one, then deliver.","Running draws the Eye.","Crouch with cargo."],
 	"echoes":["Copy four stamped signs.","E   Watch, then enter in order.","Skip a crossed stamp.","R   Replay before guessing."],
-	"relay":["Charge the southern wheel.","Hold E at the wheel.","Loose charge decays.","Rest at each third."],
+	"relay":["Charge the southern wheel.","Hold E at the wheel.","E on left locks loose work.","E on right pulls the shade."],
 	"vault":["Fill four numbered cradles.","E   Read the desk, then fetch.","A mismatch keeps your hands full.","G   Return a wrong relic."],
 	"ritual":["Light five vessels in order.","E   Carry the ember and kindle.","A mistake costs unbanked fire.","Bank pairs. Stay in the final ring."],
 	"clock":["Match all three target hands.","E   Turn or submit at centre.","Each turn moves two hands.","R   Reverse the same lever."],

@@ -137,8 +137,14 @@ func apply(data: Dictionary) -> bool:
 		if not first:
 			game.soundscape.play("deposit",1.0,-12)
 			game.soundscape.machine("float",d.motes_delivered)
+	d.levers = data.levers
+	game.arena.workshop.levers.read(d,game.arena.reduced_motion)
+	game.arena.workshop.pressure(d.relay_progress)
+	if not first:
+		for i in 2:
+			if d.levers[i]>last.levers[i]:
+				game._relay_sound(i)
 	if not first and data.progress[2]>last.progress[2]:
-		game.arena.relay_wheel.rotation.z += (data.progress[2]-last.progress[2])*TrialDirector.RELAY_SECONDS*2.0
 		if floori(data.progress[2]*3)>floori(last.progress[2]*3):
 			game.soundscape.play("checkpoint",1.0,-12)
 			game.soundscape.machine("pawl")
@@ -511,6 +517,10 @@ func tick(delta: float) -> void:
 		return
 	_clock()
 	_send(delta)
+	if last.levers!=Vector2.ZERO:
+		var d: TrialDirector = game.director
+		d.levers = (last.levers-Vector2.ONE*minf(idle,.16)).max(Vector2.ZERO)
+		game.arena.workshop.levers.read(d,game.arena.reduced_motion)
 	game.soundscape.captions.tick(delta)
 	game.picture.step(game,delta)
 	_animate(delta)
@@ -569,7 +579,11 @@ func _prompt() -> String:
 		if game.whispers.reachable(game,actor,row[0]):
 			return "[ E ]    Pick up whisper %02d"%(row[0]+1)
 	if not game.director.seals.relay and at.distance_to(EyesArena.STATIONS.relay)<3:
-		return "[ HOLD E ]    Charge the Relay"
+		var lever: int = game.Relay.side(at)
+		if lever>=0 and game.has_sight(actor.target_point(),game.Relay.centre(lever)+Vector3.UP*1.65):
+			return game.Relay.prompt(game.director,lever)
+		if game.has_sight(actor.target_point(),EyesArena.STATIONS.relay+Vector3.UP*1.65):
+			return game.Relay.wheel(game.director)
 	if not game.director.seals.echoes and at.distance_to(EyesArena.STATIONS.echoes)<3:
 		return "[ E ]    Listen to the Echoes"
 	return ""

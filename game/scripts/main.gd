@@ -83,6 +83,7 @@ var shadows: Array[Dictionary] = []
 var summon_kind := 0
 var motes_state: Array[int] = [0,0,0]
 var whispers := preload("res://scripts/whisper_route.gd").new()
+const Relay = preload("res://scripts/relay_controls.gd")
 const Reel = preload("res://scripts/echo_reel.gd")
 var recital := Reel.new()
 var echo_open: bool = false
@@ -834,6 +835,7 @@ func _physics_process(delta: float) -> void:
 		track.sample(self)
 	var prior_energy: float = director.energy
 	director.step(delta)
+	arena.workshop.levers.read(director,arena.reduced_motion)
 	if mode=="eye" and director.is_live() and prior_energy<TrialDirector.MAX_ENERGY and director.energy>=TrialDirector.MAX_ENERGY:
 		soundscape.play("capacitor",1.0,-14.0)
 	if lesson != null:
@@ -889,8 +891,6 @@ func _physics_process(delta: float) -> void:
 		if director.phase=="ended":
 			return
 		director.charge_relay(delta*minf(1.8,combined_rate) if combined_rate > 0 else delta,combined_rate > 0)
-		if combined_rate > 0:
-			arena.relay_wheel.rotation.z += delta*2.0
 		_update_spectator()
 	elif punishment:
 		_update_punishment(delta)
@@ -1508,6 +1508,12 @@ func _interact_player() -> void:
 			return
 	if _deliver(player):
 		return
+	var lever := Relay.lever_at(self,player)
+	if lever>=0:
+		controls.latched.erase("interact")
+		if not director.pull(lever):
+			ui.toast(Relay.prompt(director,lever),1.6)
+		return
 	if director.trial_for_slot("echoes") == "echoes" and player.global_position.distance_to(EyesArena.STATIONS.echoes) < 3.0 and not director.seals.echoes:
 		if direct.owns_echo():
 			ui.toast("Someone is already listening at the Echoes.",2)
@@ -1521,7 +1527,16 @@ func _interact_player() -> void:
 		_replay_echo()
 
 func _update_player_objectives(delta: float, integrate_relay: bool = true) -> float:
+	var rate := _player_work(delta)
+	if integrate_relay:
+		director.charge_relay(delta*rate if rate>0. else delta,rate>0.)
+	return rate
+
+
+func _player_work(delta: float) -> float:
 	active_hint = ""
+	if not player.held("interact"):
+		player.release_wheel = false
 	if player.eliminated or player.downed or player.guarding or direct.overlay:
 		escape_hold = 0.0
 		return 0.0
@@ -1541,8 +1556,16 @@ func _update_player_objectives(delta: float, integrate_relay: bool = true) -> fl
 		if director.trial_for_slot("echoes") == "echoes" and player.global_position.distance_to(EyesArena.STATIONS.echoes) < 3.0:
 			active_hint = "ECHOES  /  Seal broken" if director.seals.echoes else "[ E ]  Observe and repeat the four symbols"
 		if director.trial_for_slot("relay") == "relay" and player.global_position.distance_to(EyesArena.STATIONS.relay) < 3.0:
-			active_hint = "RELAY  /  Seal broken" if director.seals.relay else "[ HOLD E ]  Charge the wheel  /  %d%%" % int(director.relay_progress*100)
-			holding_relay = player.held("interact") and not director.seals.relay
+			var lever := Relay.lever_at(self,player)
+			if lever>=0:
+				active_hint = Relay.prompt(director,lever)
+			elif director.seals.relay:
+				active_hint = "RELAY  /  Seal broken"
+			elif player.release_wheel:
+				active_hint = "Wheel released. Let go of E before trying again."
+			elif trial_world._within(player,EyesArena.STATIONS.relay,3.0):
+				active_hint = Relay.wheel(director)
+				holding_relay = player.held("interact") and player.wheel_break<=0.
 		if player.global_position.distance_to(EyesArena.EXIT_POSITION) < 3.2:
 			if director.phase == "escape":
 				active_hint = "[ HOLD E ]  Leave the observance  /  %d%%" % int(escape_hold/1.5*100)
@@ -1570,10 +1593,6 @@ func _update_player_objectives(delta: float, integrate_relay: bool = true) -> fl
 	var rate: float = 1.4 if player.archetype == "Tinker" else 1.0
 	if player.archetype == "Tinker" and player.ability_left > 0:
 		rate *= 1.6
-	if integrate_relay:
-		director.charge_relay(delta*(rate if holding_relay else 1.0),holding_relay)
-	if holding_relay and integrate_relay:
-		arena.relay_wheel.rotation.z += delta*2.0
 	return rate if holding_relay else 0.0
 
 func _replay_echo() -> void:
@@ -1732,6 +1751,8 @@ func _choose_bot_goal(data: Dictionary, number: int) -> void:
 				return
 		else:
 			data.mote = -1
+			if slot=="relay" and Relay.support(self,data):
+				return
 			data.task = slot
 			data.target = EyesArena.STATIONS[slot]+Vector3(0,0,2.4)
 			return
@@ -1806,7 +1827,11 @@ func _update_bots(delta: float, integrate_relay: bool = true) -> float:
 					data.think = 0
 			elif data.task == "echoes" and not director.seals.echoes:
 				recital.listen(self,a.get_instance_id())
-			elif data.task == "relay" and not director.seals.relay:
+			elif data.task=="lever":
+				if Relay.lever_at(self,a)==data.lever:
+					director.pull(data.lever)
+				data.think = 0.
+			elif data.task == "relay" and not director.seals.relay and a.wheel_break<=0. and trial_world._within(a,EyesArena.STATIONS.relay,3.):
 				relay_rate += 1.4 if a.archetype == "Tinker" else 1.0
 			elif data.task == "escape" and data.action_time >= 1.5:
 				director.register_escape()
@@ -1820,8 +1845,6 @@ func _update_bots(delta: float, integrate_relay: bool = true) -> float:
 			a.use_ability()
 	if integrate_relay:
 		director.charge_relay(delta*minf(1.8,relay_rate) if relay_rate > 0 else delta,relay_rate > 0)
-	if relay_rate > 0 and integrate_relay:
-		arena.relay_wheel.rotation.z += delta*2.0
 	return relay_rate
 
 func _start_punishment() -> void:
@@ -1995,6 +2018,13 @@ func show_effort(stamp: float, heavy: bool, audible := true) -> void:
 		soundscape.play_at("iris",eye_origin(),0.74,-11.0)
 
 
+func _relay_sound(index: int) -> void:
+	var from := Relay.centre(index)+Vector3.UP*1.72
+	soundscape.play_at("clutch" if index==0 else "clamp",from,1.0 if index==0 else .86,-12)
+	if index==1:
+		soundscape.play_at("blind",EyesArena.STATIONS.relay+Vector3(0,3.71,2.),1.,-11)
+
+
 func _on_event(kind: String, payload: Dictionary) -> void:
 	if track!=null:
 		track.observe(self,kind,payload)
@@ -2022,6 +2052,8 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 				data.think = 0
 				data.hiding = 0
 	elif kind == "seal":
+		if payload.seal=="relay":
+			arena.workshop.levers.reset()
 		if kit!=null:
 			kit.bank()
 			if direct.active and direct.link.host:
@@ -2037,6 +2069,8 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 		arena.workshop.deposit(arena,payload.delivered)
 		soundscape.play("deposit",1.0,-12)
 		soundscape.machine("float",payload.delivered)
+	elif kind=="lever":
+		_relay_sound(payload.index)
 	elif kind == "relay_checkpoint":
 		soundscape.play("checkpoint",1.0,-12)
 		soundscape.machine("pawl")

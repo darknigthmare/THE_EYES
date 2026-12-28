@@ -168,6 +168,9 @@ static func _survivor(team, own, count: int) -> bool:
 static func valid(data: Dictionary, slot: int, count: int) -> bool:
 	if not data.has_all(["time","deadline","phase","winner","reason","seals","progress","alive","socket","aim","opening","actors","traps","hunters","effects"]):
 		return false
+	var levers = data.get("levers")
+	if not levers is Vector2 or not levers.is_finite() or levers!=levers.clamp(Vector2.ZERO,TrialDirector.RETURN):
+		return false
 	if data.phase not in Views.PHASES or data.winner not in ["","eye","survivors"] or not data.reason is String or not _index(data.seals,8):
 		return false
 	if not _index(data.alive,count+1) or not _num(data.time) or not _num(data.deadline) or not _index(data.socket,4) or not _num(data.opening) or data.opening<0 or data.opening>TrialDirector.OPENING+0.001 or not _angle(data.aim):

@@ -188,7 +188,7 @@ func for_peer(peer: int) -> Dictionary:
 			mask |= 1<<i
 		progress.append(d.progress_for_slot(SEALS[i]))
 	var result := {"rev":stamp,"epoch":referee.room.seats[slot].epoch,"time":now,"deadline":now+remaining,
-		"phase":d.phase,"winner":d.winner,"reason":d.outcome_reason,"seals":mask,"progress":progress,"alive":d.alive_count,
+		"phase":d.phase,"winner":d.winner,"reason":d.outcome_reason,"seals":mask,"progress":progress,"levers":d.levers,"alive":d.alive_count,
 		"socket":d.eye_socket,"aim":Vector2(game.eye_camera.rotation.y,game.eye_camera.rotation.x),"opening":game.socket_warning_left,
 		"actors":_poses(eye),"traps":_hazards(eye),"hunters":_hunters(),"effects":_illusions()}
 	if eye:

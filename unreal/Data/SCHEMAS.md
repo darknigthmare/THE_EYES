@@ -126,7 +126,7 @@ Create **ST_RecordRow** for 8 rows.
 
 ## [DT_ObservatoryAnchors](DT_ObservatoryAnchors.csv)
 
-Create **ST_ObservatoryAnchorRow** for 59 rows.
+Create **ST_ObservatoryAnchorRow** for 62 rows.
 
 | Member | Blueprint type |
 | --- | --- |
@@ -136,6 +136,42 @@ Create **ST_ObservatoryAnchorRow** for 59 rows.
 | ForwardCm | Float |
 | RightCm | Float |
 | UpCm | Float |
+
+## [DT_FirstTrialDefaults](DT_FirstTrialDefaults.csv)
+
+Create **ST_FirstTrialDefaultsRow** for 1 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| BasinCycleSeconds | Float |
+| NoiseThreshold | Float |
+| NoiseGraceSeconds | Float |
+| BellSeconds | Float |
+| EchoLeadSeconds | Float |
+| EchoStepSeconds | Float |
+| EchoLitSeconds | Float |
+| ForgeryReachCm | Float |
+| FalseBeatIndex | Integer |
+| DetentCount | Integer |
+| RewindWorkSeconds | Float |
+| BraceSeconds | Float |
+| ShadeBladeCount | Integer |
+| ShadePitchCm | Float |
+| ShadeWidthCm | Float |
+| ShadeTravelSeconds | Float |
+
+## [DT_RelayLevers](DT_RelayLevers.csv)
+
+Create **ST_RelayLeverRow** for 2 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| HandleIndex | Integer |
+| AnchorId | Name |
+| ActivationReachCm | Float |
+| ActiveSeconds | Float |
+| ResetSeconds | Float |
+| SoundCueId | Name |
 
 ## [DT_AlternateTrialDefaults](DT_AlternateTrialDefaults.csv)
 
@@ -348,7 +384,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 81 rows.
+Create **ST_SoundCueRow** for 83 rows.
 
 | Member | Blueprint type |
 | --- | --- |

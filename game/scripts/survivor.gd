@@ -68,6 +68,8 @@ var motion_reduced: bool = false
 const Bindings = preload("res://scripts/controls.gd")
 var bindings: Bindings
 var impact_left := 0.0
+var release_wheel := false
+var wheel_break := 0.
 var head: Node3D
 var camera: Camera3D
 var body_mesh: Node3D
@@ -190,6 +192,8 @@ func reset_body(at: Vector3, role: String, bot: bool, alternate := false) -> voi
 	facing = 0.0
 	rotation = Vector3.ZERO
 	impact_left = 0.0
+	release_wheel = false
+	wheel_break = 0.
 	camera.rotation = Vector3.ZERO
 	head.rotation = Vector3.ZERO
 	head.position.y = EYE_HEIGHT
@@ -303,6 +307,7 @@ func _physics_process(delta: float) -> void:
 			bindings.jump_left = 0.0
 			_camera_motion(delta,0.0)
 	invulnerability = maxf(0.0,invulnerability-delta)
+	wheel_break = maxf(0.,wheel_break-delta)
 	respawn_shield = maxf(0.0,respawn_shield-delta)
 	ability_left = maxf(0.0,ability_left-delta)
 	ability_cooldown = maxf(0.0,ability_cooldown-delta)
@@ -406,6 +411,9 @@ func damage(amount: float) -> bool:
 	if eliminated or downed or not is_finite(amount) or amount <= 0 or invulnerability > 0 or respawn_shield > 0:
 		return false
 	health = maxf(0.0,health-amount)
+	wheel_break = .32
+	if not is_bot and held("interact"):
+		release_wheel = true
 	if bindings!=null:
 		impact_left = 0.32
 		bindings.latched.erase("interact")

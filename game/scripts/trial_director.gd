@@ -58,6 +58,13 @@ var echo_sequence: Array[int] = []
 var echo_index: int = 0
 var echo_errors: int = 0
 var motes_delivered: int = 0
+const REWIND_SECONDS := 2.8
+const BRACE_SECONDS := 8.
+const CLUTCH := 0
+const SHADE := 1
+const RUN := Vector2(6.0,7.5)
+const RETURN := Vector2(18.,22.)
+var levers := Vector2.ZERO
 var brace_left := 0.0
 var relay_progress: float = 0.0
 var eye_socket: int = 0
@@ -130,6 +137,7 @@ func _configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_coun
 	echo_index = 0
 	echo_errors = 0
 	motes_delivered = 0
+	levers = Vector2.ZERO
 	brace_left = 0.0
 	relay_progress = 0.0
 	_relay_checkpoint = 0.0
@@ -180,6 +188,7 @@ func step(delta: float) -> void:
 	if not _valid_delta(delta) or phase == "ended":
 		return
 	if phase == "practice":
+		_relay_timers(delta)
 		practice.step(delta)
 		trial_set.step(delta)
 		return
@@ -210,7 +219,7 @@ func step(delta: float) -> void:
 		cooldowns[power] = maxf(0.0, float(cooldowns[power]) - live_delta)
 	if training:
 		return
-	brace_left = maxf(0.0,brace_left-live_delta)
+	_relay_timers(live_delta)
 	trial_set.step(live_delta)
 	if phase == "hunt":
 		time_left = maxf(0.0, time_left - live_delta)
@@ -298,22 +307,48 @@ func input_echo(symbol: int) -> bool:
 	return true
 
 
-func fit_brace() -> bool:
-	if phase!="hunt" or training or trial_for_slot("relay")!="relay" or seals.relay or brace_left>0.0 or relay_progress<=_relay_checkpoint+EPSILON:
+func _relay_timers(delta: float) -> void:
+	brace_left = maxf(0.,brace_left-delta)
+	if levers!=Vector2.ZERO:
+		levers = (levers-Vector2.ONE*delta).max(Vector2.ZERO)
+
+
+func lever_time(index: int) -> float:
+	if index not in [CLUTCH,SHADE]:
+		return 0.
+	return maxf(0.,levers[index]-(RETURN[index]-RUN[index]))
+
+
+func pull(index: int) -> bool:
+	if not is_live() or phase=="escape" or training or trial_for_slot("relay")!="relay" or seals.relay:
 		return false
-	brace_left = 8.0
+	if index not in [CLUTCH,SHADE] or levers[index]>EPSILON or (index==CLUTCH and brace_left>0.):
+		return false
+	levers[index] = RETURN[index]
+	event_raised.emit("lever",{"index":index,"seconds":RUN[index]})
+	return true
+
+
+func retained() -> bool:
+	return brace_left>0. or lever_time(CLUTCH)>0.
+
+
+func fit_brace() -> bool:
+	if phase!="hunt" or training or trial_for_slot("relay")!="relay" or seals.relay or retained() or relay_progress<=_relay_checkpoint+EPSILON:
+		return false
+	brace_left = BRACE_SECONDS
 	return true
 
 
 func can_rewind() -> bool:
-	return phase=="hunt" and not training and trial_for_slot("relay")=="relay" and not seals.relay and brace_left<=0.0 and relay_progress>_relay_checkpoint+EPSILON
+	return phase=="hunt" and not training and trial_for_slot("relay")=="relay" and not seals.relay and not retained() and relay_progress>_relay_checkpoint+EPSILON
 
 
 func rewind_relay() -> float:
 	if not can_rewind():
 		return 0.0
 	var prior := relay_progress
-	relay_progress = maxf(_relay_checkpoint,prior-2.8/RELAY_SECONDS)
+	relay_progress = maxf(_relay_checkpoint,prior-REWIND_SECONDS/RELAY_SECONDS)
 	var lost := (prior-relay_progress)*RELAY_SECONDS
 	event_raised.emit("rewind",{"seconds":lost,"progress":relay_progress})
 	return lost
@@ -335,9 +370,10 @@ func charge_relay(delta: float, actively_holding: bool) -> void:
 			event_raised.emit("relay_checkpoint", {"progress": _relay_checkpoint})
 		if relay_progress + EPSILON >= 1.0:
 			relay_progress = 1.0
+			levers = Vector2.ZERO
 			brace_left = 0.0
 			_complete_seal("relay")
-	elif brace_left<=0.0:
+	elif not retained():
 		relay_progress = maxf(_relay_checkpoint, relay_progress - delta * RELAY_DECAY_PER_SECOND)
 
 

@@ -6,6 +6,6 @@ arm,TR04,Pendulum arm,Crouch,arm,28,1.5,1.2,3
 burst,TR05,Resonance,Hold U to shield,resonance,18,1.5,1.2,3
 floor,TR06,False floor,Probe or flee,splinter,24,1.5,1.2,3
 chain,TR07,Chain surge,Reach teal anchor,chain,23,1.5,1.2,3
-rewind,TR08,Rewind clutch,Brace or cut,reversal,0,1.5,1.2,3
+rewind,TR08,Rewind clutch,"Clutch, brace or cut",reversal,0,1.5,1.2,3
 siphon,TR09,Light siphon,L  Lamp,siphon,0,1.5,1.2,3
 thread,TR10,Delay thread,Duck or cut,thread,0,1.5,1.2,3

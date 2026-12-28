@@ -32,7 +32,7 @@ static func snapshot(game, records: Dictionary) -> Dictionary:
 			text_value += "\nAccepted inputs: %d / 4." % game.director.echo_index
 		"relay":
 			heading = "CHARGE THE RELAY"
-			text_value = "At the south wheel, hold E within reach. Progress banks at one third and two thirds. Release E or step away to see how unfinished work decays to the latest bank."
+			text_value = "Hold E at the wheel. Work banks at each third. Step left and press E to lock loose work for 6 s. Step right to draw the overhead shade for 7.5 s. Return to the centre to keep turning."
 		"vault":
 			heading = "DELIVER THE RELIC" if state.carried_relic(actor_id) >= 0 else "READ THE FOUR TARGETS"
 			text_value = "Read the northwest desk with E, then retrieve a requested relic from a shelf. Each numbered cradle requires its own target."

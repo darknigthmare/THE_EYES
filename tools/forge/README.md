@@ -207,3 +207,23 @@ The alpha channel is data. Keep alpha border repair and normal detection
 disabled. Both meshes use the same 37 bind poses, a single surface and
 four weights per vertex. The full model uses 49,368 triangles and the
 low detail model uses 13,940. See `capture_gloves.gd` for a comparison.
+
+## Clockwork Relay shoulders
+
+The `auxiliaries` casting holds the two enameled plates, bearings, roller,
+reading lamp and runners. The `lever` mesh mounts on both shafts. The
+`slat` mesh repeats at 225 mm pitch in one twenty-instance MultiMesh.
+Regenerate these three keys from `tools/forge/relay.py` using the rebuild
+commands above. Use a fresh intermediate directory so unrelated binary
+intermediates from an older bake are never repacked.
+
+| Part | Close triangles | Medium | Far |
+| --- | ---: | ---: | ---: |
+| auxiliaries | 7,305 | 5,081 | 2,769 |
+| lever | 1,784 | 972 | 780 |
+| slat | 404 | 228 | 144 |
+
+The player can walk beneath the blind. Its only moving collision volume
+is 40 mm thick and 3.716 m off the floor. The enclosed jaws and glass
+indicators have no independent gameplay collision. `capture_relay.gd`
+shows the reading lamp and the change in visibility from the south socket.

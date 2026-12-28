@@ -14,11 +14,33 @@ The [Blueprint shell](../../unreal/README.md) contains Enhanced Input and Niagar
 
 In `BP_ObservatoryLayout` expose a DataTable and a local root transform. Use the Construction Script to preview marker components, with a deterministic name from the row key. Remove prior preview components on reconstruction. Spawn gameplay actors only on server BeginPlay.
 
-1. For the 59 `DT_ObservatoryAnchors` markers, select `world` or an active trial row. Build `Make Vector(ForwardCm, RightCm, UpCm)` → `Transform Location` using the local root. Origins follow Godot metres `(x, y, z)` → Unreal centimetres `(−100z, 100x, 100y)`. North is +X. The north door is at (2200, 0, 0), the first socket at (2100, 0, 800). The north-west altar is at (1300, −1700, 0).
+1. For the 62 `DT_ObservatoryAnchors` markers, select `world` or an active trial row. Build `Make Vector(ForwardCm, RightCm, UpCm)` → `Transform Location` using the local root. Origins follow Godot metres `(x, y, z)` → Unreal centimetres `(−100z, 100x, 100y)`. North is +X. The north door is at (2200, 0, 0), the first socket at (2100, 0, 800). The north-west altar is at (1300, −1700, 0).
 2. Keep zero-based `Ordinal` within each kind. An entrance marker is floor contact. Apply the character capsule's half-height in the pawn spawn function. A socket marker is the iris pivot. Apply the camera offset in the Eye pawn. Avoid stacking unused alternative devices at a shared bay.
 3. `BP_EyesGameMode` → `ResolveContract` loads `DT_Contracts`. For 0–2 choose the matching fixed variant from each `DT_TrialSlots` row. For −1 select one candidate per slot using the gameplay stream. For −2 filter `DT_TrialPools` by `ContractId`, sort by `PoolOrder` and draw three distinct trials without replacement. Validate the final three IDs and publish the resolved layout. A seed alone cannot guarantee identical random streams across engines.
 4. The sixteen annex trials share one operating station at a time. On accepted completion bank one seal, disable the previous station, clear live holds and move through the return passage when required. Rebuild the next stage on the authority. Cards and meshes consume an explicit stage revision. The two optional record rooms per realm use `DT_Records`. Reading a document never changes the three-seal count.
 5. `DT_MatchPresets` retains quick-play timings. Register games start with `DT_ModeDefaults` and `DT_ExtendedRules`. The Campaign uses `ActNumber`. Endless consumes the next authored contract and applies the capped tier in `observance_rules.gd`. Training has no victory clock. No training or slowed Workshop time enters competitive records.
+
+### First Observance mechanisms
+
+Read `DT_FirstTrialDefaults.observatory` once on authority. The four real
+Echo signs use a 0.65 s lead and 0.90 s beats with 0.67 s of illumination.
+A purchased False Witness in reach of the register can insert an extra
+beat after sign two. Send only the current impression to the operator.
+`FalseBeatIndex` is the signal for a crossed stamp and a stationary key.
+Never index the four real signs with that value. Keep the sequence and
+its next accepted index on authority.
+
+For the Relay add left and right interaction anchors from `DT_RelayLevers`.
+Resolve their floor reach before starting continuous work at the centre.
+Replicate the two remaining reset times. Derive each active time as the
+positive part of the reset timer minus the difference between reset and
+active duration. The blind rolls toward negative Unreal X from
+`relay_cassette_00`. Move the leading edge and the visibility blocker
+together. Use a smooth step at each end of travel. The upper lamp does
+not decide cover. Check the south sight ray in a two-client session,
+then change sockets to verify that the operator remains exposed from
+the side. Rejoin during a reversal and check the pressure pointer against
+the authoritative fraction, including the last locked detent.
 
 ## Enhanced Input
 

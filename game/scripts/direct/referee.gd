@@ -332,7 +332,10 @@ func _interact(slot: int, actor: EyesSurvivor, now: float) -> String:
 		for i in 3:
 			if game._pickup(actor,i):
 				return SUCCESS
-	if not game.director.seals.relay and _near(actor,EyesArena.STATIONS.relay,3.0):
+	var lever: int = game.Relay.lever_at(game,actor)
+	if lever>=0:
+		return SUCCESS if game.director.pull(lever) else game.Relay.prompt(game.director,lever)
+	if not game.director.seals.relay and _near(actor,EyesArena.STATIONS.relay,3.0) and actor.wheel_break<=0.:
 		return _hold(slot,"relay",now)
 	if _echo_legal(actor) and echo_slot==Room.ABSENT:
 		echo_slot = slot
@@ -446,7 +449,7 @@ func work(now: float, delta: float) -> float:
 				if gear.dressing<=0.0:
 					_cancel(slot)
 			"relay":
-				if not _near(actor,EyesArena.STATIONS.relay,3.0) or game.director.seals.relay:
+				if not _near(actor,EyesArena.STATIONS.relay,3.0) or game.director.seals.relay or actor.wheel_break>0. or game.Relay.lever_at(game,actor)>=0:
 					_cancel(slot)
 				elif delta>0.0:
 					var speed := 1.4 if actor.archetype=="Tinker" else 1.0

@@ -8,6 +8,9 @@ const Plans = preload("res://scripts/record_plan.gd")
 const Threat = preload("res://scripts/hazard_array.gd")
 const Hunter = preload("res://scripts/hunter.gd")
 const Kit = preload("res://scripts/field_kit.gd")
+const Whisper = preload("res://scripts/whisper_clock.gd")
+const Reel = preload("res://scripts/echo_reel.gd")
+const Lever = preload("res://scripts/relay_controls.gd")
 const Inputs = preload("res://scripts/controls.gd")
 const Captions = preload("res://scripts/directional_caption.gd")
 const EDITION := "0.9.0"
@@ -47,6 +50,7 @@ func _initialize() -> void:
 	catalogue = doc
 	_observances()
 	_anchors()
+	_first()
 	_legacy()
 	_people()
 	_powers()
@@ -294,6 +298,8 @@ func _anchors() -> void:
 	for id in EyesArena.STATIONS:
 		_places(id,"station",[EyesArena.STATIONS[id]])
 	_places("silent","mote",EyesArena.MOTE_POSITIONS)
+	_places("relay","lever",[Lever.centre(0)+Vector3.UP*Lever.AXLE.y,Lever.centre(1)+Vector3.UP*Lever.AXLE.y])
+	_places("relay","cassette",[EyesArena.STATIONS.relay+Vector3(0,Lever.HEIGHT,Lever.FEED)])
 	_places("vault","desk",[EyesTrialApparatus.VAULT_DESK])
 	_places("vault","relic",EyesTrialApparatus.RELIC_POSITIONS)
 	_places("vault","cradle",EyesTrialApparatus.CRADLE_POSITIONS)
@@ -317,6 +323,19 @@ func _places(owner: String, kind: String, places: Array) -> void:
 		var ue := Vector3(-p.z,p.x,p.y)*100.0
 		_verify(Vector3(ue.y,ue.z,-ue.x).is_equal_approx(p*100.0),"location round trip "+owner)
 		_add("ObservatoryAnchors",[owner+"_"+kind+"_%02d"%i,owner,kind,i,ue.x,ue.y,ue.z])
+
+
+func _first() -> void:
+	_table("FirstTrialDefaults","FirstTrialDefaults","BasinCycleSeconds:f NoiseThreshold:f NoiseGraceSeconds:f BellSeconds:f EchoLeadSeconds:f EchoStepSeconds:f EchoLitSeconds:f ForgeryReachCm:f FalseBeatIndex:i DetentCount:i RewindWorkSeconds:f BraceSeconds:f ShadeBladeCount:i ShadePitchCm:f ShadeWidthCm:f ShadeTravelSeconds:f")
+	_add("FirstTrialDefaults",["observatory",Whisper.CYCLE,Whisper.TRIP,Whisper.GRACE,Whisper.RING,Reel.LEAD,Reel.BEAT,
+		Reel.LIT,100*Reel.REACH,Reel.FALSE_BEAT,3,TrialDirector.REWIND_SECONDS,TrialDirector.BRACE_SECONDS,
+		Lever.SLATS,100*Lever.PITCH,100*Lever.WIDTH,Lever.DEPLOY])
+	_table("RelayLevers","RelayLever","HandleIndex:i AnchorId:n ActivationReachCm:f ActiveSeconds:f ResetSeconds:f SoundCueId:n")
+	for i in 2:
+		var key := "relay_lever_%02d"%i
+		var cue := ["clutch","blind"][i] as String
+		_verify(tables.ObservatoryAnchors.ids.has(key) and cue in EyesSoundscape.CUES,"links for "+key)
+		_add("RelayLevers",[Lever.TITLES[i].to_lower(),i,key,100*Lever.RADIUS,TrialDirector.RUN[i],TrialDirector.RETURN[i],cue])
 
 
 func _legacy() -> void:

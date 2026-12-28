@@ -2,6 +2,8 @@ extends RefCounted
 ## Physical indicators. Readbacks only, never producers of trial state.
 
 var cast := ShaderMaterial.new()
+var levers := preload("res://scripts/relay_controls.gd").new()
+var wheel: MeshInstance3D
 var instruments := {}
 var needle: Node3D
 var reading := -1.0
@@ -59,6 +61,8 @@ func _pump(arena) -> void:
 	instruments.relay = relay
 	arena.relay_wheel = mount(relay,preload("res://assets/works/handwheel.res"),"Wheel",Vector3(0,1.85,0.741))
 	arena.relay_wheel.scale = Vector3(0.85,0.85,0.65)
+	wheel = arena.relay_wheel
+	levers.build(arena,self,relay)
 	needle = Node3D.new()
 	needle.name = "Pressure"
 	var face := Node3D.new()
@@ -120,6 +124,7 @@ func _condenser(arena) -> void:
 
 
 func configure(mapping: Dictionary) -> void:
+	levers.reset()
 	for key in instruments:
 		instruments[key].visible = mapping[key]==key
 	pressure(0.0)
@@ -138,6 +143,7 @@ func configure(mapping: Dictionary) -> void:
 func pressure(progress: float) -> void:
 	if reading!=progress:
 		reading = progress
+		wheel.rotation.z = progress*TrialDirector.RELAY_SECONDS*2.
 		needle.rotation.z = deg_to_rad(126.0-252.0*progress)
 
 

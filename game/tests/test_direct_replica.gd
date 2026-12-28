@@ -39,6 +39,11 @@ func _schema() -> void:
 			_check(encoded.size()<Link.PAYLOAD,"seven-seat test fits MTU")
 			_check(not Shape.valid(frame,1 if slot==-1 else -1,7),"role cannot change midstream")
 			_check(not Shape.valid({"phase":"ended"},slot,7),"reject partial frame")
+			var old: Vector2 = frame.levers
+			for bad in [Vector2(-1,0),Vector2.INF,Vector2(0,NAN),Vector2(18,23),{},1]:
+				frame.levers = bad
+				_check(not Shape.valid(frame,slot,7),"two bounded lever timers required")
+			frame.levers = old
 			frame.aim = Vector2(NAN,0)
 			_check(not Shape.valid(frame,slot,7),"reject nonfinite aim")
 	var unsafe: Dictionary = fixture.states[Fixture.BODY][1].duplicate(true)
@@ -234,6 +239,31 @@ func _seat(peer: int) -> void:
 	await process_frame
 
 
+func _rejoin_at_pump(peer: int) -> void:
+	cases += 1
+	var wire := fixture.connect_view(game,peer)
+	var client = game.direct.replica
+	var data: Dictionary = fixture.states[peer][1].duplicate(true)
+	data.levers = TrialDirector.RETURN-Vector2(.94,.275)
+	data.progress[2] = .52
+	_check(client.apply(Link.decode(Link.encode(data))),"resume using one mid-travel snapshot")
+	var aux = game.arena.workshop.levers
+	_check(absf(aux.length-2.25)<.0001 and aux.lamp.visible,"first frame restores halfway shade")
+	_check(absf(game.arena.relay_wheel.rotation.z-.52*24.)<.0001,"first frame restores wheel")
+	var old := data
+	data = old.duplicate(true)
+	data.rev += 1
+	data.time += .68
+	data.levers -= Vector2.ONE*.68
+	data.progress[2] = 1./3.
+	_check(client.apply(data) and aux.length==4.5 and absf(game.arena.relay_wheel.rotation.z-8.)<.0001,"deployed roof and falling reading")
+	_check(client.apply(old) and aux.length==4.5,"old snapshot cannot retract blind")
+	game._return_to_menu()
+	wire.queue_free()
+	game.direct.link = null
+	await process_frame
+
+
 func _run() -> void:
 	game = MAIN_SCENE.instantiate()
 	root.add_child(game)
@@ -243,6 +273,8 @@ func _run() -> void:
 	_room()
 	await fixture.stage(game)
 	_schema()
+	await _rejoin_at_pump(Fixture.BODY)
+	await _rejoin_at_pump(Fixture.EYE)
 	await _seat(Fixture.BODY)
 	await _seat(Fixture.EYE)
 	game.start_match("survivor","Veil","standard",13)

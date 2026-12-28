@@ -87,11 +87,11 @@ static func catalogue() -> Array[Dictionary]:
 			"instructions": [
 				"Approach the southern relay and hold E while in reach.",
 				"Keep holding until its charge fills. A normal survivor needs twelve seconds of active charge.",
-				"Release E or move away to see unbanked charge decay; the one-third and two-thirds marks stay saved.",
+				"Use E on the left lever to retain work for six seconds or on the right lever for cover.",
 				"Tinker's normal machinery advantage still applies. Notebook best times are kept per survivor archetype.",
 			],
 			"checkpoints": "Charge banks at one third and two thirds.",
-			"controls": "Hold E charge · Release E stop · Q survivor ability",
+			"controls": "Hold E wheel · E at a side lever · Release to stop",
 		},
 		{
 			"trial_id": "vault", "slot_id": "silent", "title": "The Memory Vault",

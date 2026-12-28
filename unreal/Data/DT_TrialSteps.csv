@@ -9,7 +9,7 @@ echoes_3,echoes,3,Enter the same order with keys 1–4 or the symbol buttons.
 echoes_4,echoes,4,A wrong symbol resets the current sequence. E or Escape closes the panel.
 relay_1,relay,1,Approach the southern relay and hold E while in reach.
 relay_2,relay,2,Keep holding until its charge fills. A normal survivor needs twelve seconds of active charge.
-relay_3,relay,3,Release E or move away to see unbanked charge decay; the one-third and two-thirds marks stay saved.
+relay_3,relay,3,Use E on the left lever to retain work for six seconds or on the right lever for cover.
 relay_4,relay,4,Tinker's normal machinery advantage still applies. Notebook best times are kept per survivor archetype.
 vault_1,vault,1,"Read the north-west memory desk with E. For eight seconds, it shows the relic required by each of the four numbered cradles."
 vault_2,vault,2,Find that relic among the six on the southern shelves and pick it up with E.

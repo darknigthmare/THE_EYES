@@ -79,4 +79,6 @@ tumbler,tumbler.wav,1,0,6500,False,The lift opens
 crazing,crazing.wav,1,0,6500,True,Glass under strain
 clapper,clapper.wav,1,0,6500,True,The basin sounds
 counterfeit,counterfeit.wav,1,0,6500,True,A stamp sucks in air
+clutch,clutch.wav,1,0,1600,False,Clutch engages
+blind,blind.wav,1,0,2400,False,Steel slats roll
 ambience,ambience.wav,1,0,0,False,
