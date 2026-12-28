@@ -48,6 +48,11 @@ func _run() -> void:
 	_check(checked_focus and checked_hero and not drifted,"fixed view with held keyboard controls")
 	_check(baseline.size() == 6 and baseline.all(func(row):
 		return row.quality == "balanced" and is_equal_approx(row.scale,0.83) and row.frames == 3 and row.seed == 271126),"two original views and minimum sampling duration")
+	_check(baseline.all(func(row):
+		return (0<=row.p50_ms and row.p50_ms<=row.p95_ms and row.p95_ms<=row.p99_ms
+		and row.visible_objects>=0 and row.primitives>=0
+		and (row.video_bytes==null or row.video_bytes>0) and (row.texture_bytes==null or row.texture_bytes>0))),
+		"ordered percentiles and explicit unavailable memory counters")
 	_check(not game.profiling and root.gui_disable_input == blocked,"restore event handling")
 
 	cases += 1

@@ -66,7 +66,19 @@ static func _measure(game, frames: int, realms: bool, quality: int) -> Array[Dic
 				"display":DisplayServer.get_name(),"adapter":RenderingServer.get_video_adapter_name(),
 				"resolution":str(root.size),"quality":LEVELS[quality],
 				"scale":snappedf(root.scaling_3d_scale,0.01),"renderer":RenderingServer.get_current_rendering_method(),"avg_ms":snappedf(total/frames,0.01),
-				"p95_ms":snappedf(times[ceili(frames*0.95)-1],0.01),"draw_calls":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)}
+				"p50_ms":snappedf(times[ceili(frames*0.50)-1],0.01),
+				"p95_ms":snappedf(times[ceili(frames*0.95)-1],0.01),
+				"p99_ms":snappedf(times[ceili(frames*0.99)-1],0.01),
+				"draw_calls":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				"primitives":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+				"visible_objects":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+				"video_bytes":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED),
+				"texture_bytes":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)}
+			# Unsupported driver counters return zero. Preserve them as unknown
+			# rather than reporting a zero graphics-memory footprint.
+			for key in ["video_bytes","texture_bytes"]:
+				if row[key]<=0:
+					row[key] = null
 			rows.append(row)
 			print("PROFILE ",JSON.stringify(row))
 	return rows
