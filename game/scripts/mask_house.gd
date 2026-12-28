@@ -44,9 +44,18 @@ func configure() -> void:
 		signs.append(stamp(rack,LETTERS[i],Vector3(0,1.658,-.128),.203,Color("968269")))
 		arena.light(Vector3(0,2.045,.466),Color("eac599"),.72,.99,rack)
 		arena.ring(position+Vector3.UP*.021,.615,.643,m.brass,root)
-	var counter := mount(STAND,"Deposit",Vector3(-1.43,0,0))
+	# The north lip of the deposit has a direct diagonal to Still. Keep
+	# both that line and the opposite trip to the effigy clear at speed.
+	var counter := mount(STAND,"Deposit",Vector3(-1.83,0,-.74))
+	counter.scale = Vector3(.82,1.,.72)
 	counter.rotation.y = PI*.5
-	cabinet(counter.position,Vector3(.854,1.99,1.38))
+	# Follow the turned pedestal. A box around the tray would put its
+	# corners in the swept path of a survivor entering from the north.
+	var proxy := cabinet(counter.position,Vector3(.804,1.99,.804))
+	var foot := CylinderShape3D.new()
+	foot.height = 1.99
+	foot.radius = .402
+	(proxy.get_child(0) as CollisionShape3D).shape = foot
 	stamp(counter,"B A N K     /     2 2",Vector3(0,.947,.535),.096)
 	for i in 3:
 		var x := .434*(i-1.)

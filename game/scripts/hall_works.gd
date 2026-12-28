@@ -54,12 +54,13 @@ func solid(parent: Node3D, at: Vector3, size: Vector3) -> StaticBody3D:
 
 # Keep the hand point clear of the cabinet. A compact, upright proxy
 # shares one footprint with the map, the path grid and contact shading.
-func cabinet(centre: Vector3, size: Vector3) -> void:
-	solid(root,centre+Vector3.UP*size.y*.5,size)
+func cabinet(centre: Vector3, size: Vector3) -> StaticBody3D:
+	var proxy := solid(root,centre+Vector3.UP*size.y*.5,size)
 	var span := Vector2(size.x,size.z)
 	var bounds := Rect2(Vector2(centre.x,centre.z)-span*.5,span)
 	planted.append(bounds)
 	hall.cover.append(bounds)
+	return proxy
 
 
 func link_grid(value: AStarGrid2D) -> void:
@@ -77,6 +78,10 @@ func configure() -> void:
 	pass
 
 
+func lay_deck() -> bool:
+	return false
+
+
 func sync(_delta: float) -> void:
 	pass
 
@@ -84,4 +89,26 @@ func sync(_delta: float) -> void:
 # Replace only the named generic fixtures. The authoritative point array
 # remains available for interaction, guidance, maps and operators.
 func replaces(_kind: String) -> bool:
+	return false
+
+
+# Optional room controls. The hall validates role, state, reach and sight
+# before delivering a station index. -1 denotes no reachable station.
+func hint(_index: int) -> String:
+	return ""
+
+
+func alternate(_actor: EyesSurvivor, _index: int) -> bool:
+	return false
+
+
+func sample(_actor: EyesSurvivor, _delta: float) -> void:
+	pass
+
+
+func resolve(_actor: EyesSurvivor) -> void:
+	pass
+
+
+func assist(_data: Dictionary, _delta: float) -> bool:
 	return false

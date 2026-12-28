@@ -67,11 +67,29 @@ func _use(index: int, actor: EyesSurvivor) -> void:
 	game.hall.interact(actor)
 
 
+func _aisles(actor: EyesSurvivor) -> void:
+	var shape := PhysicsShapeQueryParameters3D.new()
+	shape.shape = actor.collider.shape
+	shape.collision_mask = 1
+	var space := actor.get_world_3d().direct_space_state
+	for lane in 3:
+		for lip: float in [0.,1.12,1.43,1.58]:
+			var at := Vector3(0,0,-lip)
+			var to := r._lane(lane,7.-lip)
+			var end := Vector3(0,0,-8.+lip)
+			for leg in [[at,to],[to,end]]:
+				shape.transform = Transform3D(Basis.IDENTITY,game.hall.to_global(leg[0]+actor.collider.position+Vector3.UP*.025))
+				shape.motion = leg[1]-leg[0]
+				var range := space.cast_motion(shape)
+				_check(range.size()==2 and range[0]>=.9999,"clear aisle from %s to %s"%leg)
+
+
 func _protection() -> void:
 	cases += 1
 	await _seat("survivor")
 	var actor: EyesSurvivor = game.player
 	actor.respawn_shield = 0.
+	_aisles(actor)
 	_check(house.masks.size()==3 and house.seals.size()==3,"all racks and seals installed")
 	for i in 3:
 		_use(i,actor)
