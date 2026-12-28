@@ -157,6 +157,7 @@ var manual_menu_button: Button
 var credits_button: Button
 var book := preload("res://scripts/field_manual.gd").new()
 var cards := preload("res://scripts/trial_cards.gd").new()
+var review := preload("res://scripts/review_screen.gd").new()
 var fov_note: Label
 var trial_mapping: Dictionary = {"silent":"silent","echoes":"echoes","relay":"relay"}
 
@@ -188,6 +189,7 @@ func _ready() -> void:
 	_build_result()
 	practice_view = PracticeView.new()
 	practice_view.build(self)
+	review.build(self)
 	book.build(self)
 	binding_sheet.build(self)
 	shortcuts.build(self)
@@ -686,7 +688,7 @@ func _sync_squad_visibility() -> void:
 # The reverse drawing order defines which overlay owns focus. Underlying
 # screens remain visible but cannot receive a click or directional focus.
 func _surfaces() -> Array[Control]:
-	return [binding_sheet.layer,shortcuts.layer,help_panel,practice_view.result_panel,practice_view.catalog_panel,result_panel,echo_panel,pause_panel,direct_sheet.layer,register_view.sheet,menu]
+	return [binding_sheet.layer,shortcuts.layer,help_panel,review.layer,practice_view.result_panel,practice_view.catalog_panel,result_panel,echo_panel,pause_panel,direct_sheet.layer,register_view.sheet,menu]
 
 
 func _modal_focus() -> void:
@@ -708,6 +710,8 @@ func _modal_focus() -> void:
 
 
 func _exit_overlays() -> void:
+	review.layer.hide()
+	review.attach({},false)
 	if binding_sheet.layer.visible:
 		if binding_sheet.shade.visible:
 			binding_sheet._finish_dialog()
@@ -721,6 +725,8 @@ func _input(event: InputEvent) -> void:
 	if binding_sheet.consume(event) or shortcuts.consume(event):
 		get_viewport().set_input_as_handled()
 	elif help_panel.visible and book.consume(event):
+		get_viewport().set_input_as_handled()
+	elif review.consume(event):
 		get_viewport().set_input_as_handled()
 
 
@@ -1009,6 +1015,8 @@ func sync_settings_controls() -> void:
 			_readout(key)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if review.layer.visible:
+		return
 	if direct_sheet.layer.visible:
 		if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 			direct_sheet.back_pressed.emit()
@@ -1301,6 +1309,9 @@ func toast(value: String, duration: float = 4.0) -> void:
 	notification_panel.visible = duration > 0.0 and not value.is_empty()
 
 func _process(delta: float) -> void:
+	if review.layer.visible:
+		review.tick(delta)
+		return
 	if help_panel.visible and bindings.pad:
 		var stick := Input.get_axis("ui_up","ui_down")
 		if absf(stick)>0.5:

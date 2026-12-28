@@ -111,6 +111,8 @@ func _match(role: String, seed_value: int, id: String) -> void:
 		and game.hall.passage.crossings == 2 and not game.punishment_used
 	print("REALM_MATCH ",id," ",role," ",director.trial_set.slot_trials.values()," seals=",seals," results=",results,
 		" elapsed=",snappedf(game.elapsed,0.01)," wounds=",game.metrics.wounds," summons=",game.metrics.shadows_called," win=",director.winner)
+	if ok and (not game.track.valid(game.ui.review.live) or game.track.areas.size()!=3):
+		_reject(role+" invalid field review "+str(game.track.areas.size()))
 	if not ok:
 		_reject(role+" "+failure+" "+director.phase+" "+director.annex.trial_id+" "+director.annex.hint())
 	await process_frame

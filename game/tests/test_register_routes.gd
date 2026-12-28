@@ -129,6 +129,9 @@ func _play_live(rules: Dictionary) -> bool:
 			print("ALLY ",ally.actor.display_name," ",ally.actor.global_position," -> ",ally.actor.move_target," HP ",ally.actor.health)
 		return false
 	_check(terminals==1 and director.escaped_count==1 and game.report.won,title+"one victory")
+	var review: Dictionary = game.ui.review.live
+	_check(game.track.stopped and game.track.valid(review) and review.events[-1][1]=="first_escape",title+"review frozen with terminal result")
+	_check(review.areas.size()==(3 if game.inspection!=null else 1),title+"map follows active layouts")
 	_check(game.report.kind==rules.kind and game.report.stage==rules.stage and game.report.identity==7,title+"correct result")
 	_check(game.report.total>=30 and game.report.sources.get("Shared seals")==18,title+"accounts for all three seals")
 	earned += game.report.total

@@ -127,8 +127,8 @@ func build(ui) -> void:
 	var names: Array[String] = []
 	for entry in Accounts.PEOPLE:
 		names.append(entry.name)
-	person = _choice(sheet,Vector2(64,575),276,names,"WITNESS")
-	seed_field = _number(sheet,Vector2(64,676),276,"BASE SEED",1,999999,1)
+	person = _choice(sheet,Vector2(64,550),276,names,"WITNESS")
+	seed_field = _number(sheet,Vector2(64,644),276,"BASE SEED",1,999999,1)
 	return_button = host.button(sheet,"ESC    /    BACK",Vector2(62,793),Vector2(278,58))
 	return_button.pressed.connect(func(): host.menu_requested.emit())
 	var paper: Panel = host.panel(sheet,Vector2(372,124),Vector2(1004,627),Color("101c1d"),Color("50574b"))

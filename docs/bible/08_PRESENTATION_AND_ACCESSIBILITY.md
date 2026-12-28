@@ -139,4 +139,25 @@ Player identity appears clearly during a rescue or item exchange. The Eye sees o
 
 Results explain the outcome first: who escaped, whether the deadline expired, or which survivors were eliminated. The prototype displays the result reason, elapsed time, seal count, wounds, seed, and difficulty. Production results should add contributions, rescues, recoveries, time under gaze, and useful Eye pressure metrics. Avoid a single score that encourages farming a downed player or refusing to help because rescues are inefficient.
 
-A future match timeline and practice replay can explain visibility situations. The current `last_observance.json` stores a result, seed, counters, and event ledger; it is not a mid-match save or a deterministic full replay. Settings persist separately in `settings.cfg`. Replaying an Echoes demonstration is an implemented puzzle control, not a match-replay system.
+## After a run
+
+**Review Match** opens a sampled map of a finished local match. **Last Match**
+in the Register reopens the most recent readable local review. Use the
+event list, slider, arrow keys or a controller to seek. Play at 1×, 4× or 12×.
+Seal marks, a moving cursor, the selected event and numeric values accompany
+the two traces. A dashed ray appears only while the survivor was exposed.
+The map follows the three active trial layouts across an Inspection. A
+stationary Eye receives a record of its own aim, energy, terror, accepted
+commands and pressure, without an opponent path. Review cannot issue a game
+command, add a reward or change the result.
+
+**Review Drill** uses the same controls. It records wall time during play,
+excluding pauses, so the pace setting is displayed separately. Leaving the
+exercise discards the track. Private rooms and Eye lessons do not write
+a map or change the last completed local review.
+
+The map samples the current participant at up to four frames per second.
+An event can fall between samples. Very long runs retain fewer samples and
+older minor events can be dropped. A diagram of static cover cannot reconstruct
+all moving mechanisms. The track does not supply a video, a simulation replay
+or a resumable save. See [the file contract](../technical/NETWORK_AND_SAVE_CONTRACTS.md#local-review-track).

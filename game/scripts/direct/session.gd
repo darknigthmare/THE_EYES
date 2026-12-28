@@ -136,6 +136,7 @@ func _begin(identities: PackedByteArray) -> void:
 
 
 func _enter() -> void:
+	game.track = null
 	active = true
 	finished = false
 	overlay = false

@@ -123,6 +123,8 @@ func _neutralize(index: int, action: String) -> void:
 	var t: Dictionary = game.traps[index]
 	if game.mode=="eye":
 		game.ledger.disarmed += 1
+	if game.track!=null:
+		game.track.mark(game.elapsed,"cleared")
 	last_counter = action
 	last_id = index
 	t.state = "cooling"

@@ -20,6 +20,9 @@ var lesson: Lesson
 const Lobby = preload("res://scripts/observance_rules.gd")
 const Chronicle = preload("res://scripts/chronicle.gd")
 const MatchLedger = preload("res://scripts/match_ledger.gd")
+const Track = preload("res://scripts/review_track.gd")
+var track: Track
+var match_file := preload("res://scripts/result_file.gd").new()
 var chronicle := Chronicle.new()
 var ledger := MatchLedger.new()
 var report := {}
@@ -255,6 +258,11 @@ func _block_rect(center: Vector2, size_value: Vector2) -> void:
 
 func _open_register(section := "campaign") -> void:
 	ui.register_view.open(chronicle.snapshot(),chronicle.last_error,section)
+	if ui.review.saved.is_empty():
+		ui.review.saved = match_file.review()
+	ui.review.archive.visible = not ui.review.saved.is_empty()
+	if not match_file.last_error.is_empty():
+		ui.register_view.message("Last report   /   "+match_file.last_error,true)
 
 func _choose_finish(index: int) -> void:
 	var saved := chronicle.equip(index,qa_capture.is_empty() and not profiling)
@@ -450,6 +458,9 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 		ui.toast(inspection.briefing(),6.0)
 	else:
 		ui.toast("Eight seconds of grace. Learn the chamber." if session_rules.is_empty() else "25 seconds of grace. Learn the chamber.",6.0)
+	if not director.training and not profiling:
+		track = Track.new()
+		track.begin(self)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if profiling else Input.MOUSE_MODE_CAPTURED
 
 func start_practice(trial_id: String, archetype: String, match_seed: int) -> bool:
@@ -506,6 +517,7 @@ func _release_gameplay_input() -> void:
 	controls.clear()
 
 func _cleanup_match() -> void:
+	track = null
 	strategy = null
 	if hazards!=null:
 		hazards.hide()
@@ -795,6 +807,8 @@ func _physics_process(delta: float) -> void:
 	# Slow the mechanisms, including lantern decay and the Echo demonstration.
 	# Real-time input, character motion, audio and camera keep their own clocks.
 	delta *= practice_pace
+	if track!=null:
+		track.sample(self)
 	var prior_energy: float = director.energy
 	director.step(delta)
 	if mode=="eye" and director.is_live() and prior_energy<TrialDirector.MAX_ENERGY and director.energy>=TrialDirector.MAX_ENERGY:
@@ -1100,6 +1114,8 @@ func _update_gaze(delta: float) -> void:
 	if director.phase == "preparation" or socket_warning_left > 0:
 		if mode=="eye" and director.is_live():
 			ledger.watch(director.eye_socket,delta,false)
+			if track!=null:
+				track.pressure = false
 		player_seen = false
 		return
 	var held_sight := false
@@ -1143,6 +1159,8 @@ func _update_gaze(delta: float) -> void:
 			_hurt(a,{"story":22.0,"standard":30.0,"ruthless":40.0}[director.difficulty],"The gaze found you. Break line of sight.")
 	if mode=="eye":
 		ledger.watch(director.eye_socket,delta,held_sight)
+		if track!=null:
+			track.pressure = held_sight
 	if player_seen != was_seen and not punishment and not player.downed and not player.eliminated:
 		soundscape.play("sight" if player_seen else "hidden",1.0,-17)
 
@@ -1387,6 +1405,11 @@ func _hurt(actor: EyesSurvivor, amount: float, reason: String, prediction := fal
 	if strategy!=null and eye_sees(actor.target_point()):
 		strategy.memory.setback(actor.get_instance_id(),director.difficulty=="story")
 	metrics.wounds += 1
+	if track!=null:
+		if actor==player:
+			track.mark(elapsed,"wound")
+		elif mode=="eye" and eye_sees(actor.target_point()):
+			track.mark(elapsed,"impact")
 	if actor == player or mode == "eye" and eye_sees(actor.target_point()):
 		soundscape.play("hurt")
 	elif squad_world != null:
@@ -1783,6 +1806,8 @@ func _update_bots(delta: float, integrate_relay: bool = true) -> float:
 	return relay_rate
 
 func _start_punishment() -> void:
+	if track!=null:
+		track.mark(elapsed,"lost")
 	if strategy!=null:
 		strategy.clear_contact(self)
 	tracking.clear()
@@ -1857,6 +1882,8 @@ func _return_from_reprieve() -> void:
 	player.head.rotation.x = 0
 	ledger.recovery = true
 	metrics.punishments_survived += 1
+	if track!=null:
+		track.mark(elapsed,"return")
 	soundscape.play("recover")
 	ui.toast("A second chance. Your next fall is final.",4)
 	punishment_room.queue_free()
@@ -1864,6 +1891,8 @@ func _return_from_reprieve() -> void:
 	recovery_room = null
 
 func _on_squad_event(kind: String, payload: Dictionary) -> void:
+	if track!=null:
+		track.observe(self,kind,payload)
 	var details = payload.duplicate(true)
 	var actor: EyesSurvivor = squad_world.roster.get(int(payload.get("actor_id",0)))
 	if actor != null:
@@ -1935,6 +1964,8 @@ func _update_spectator() -> void:
 	active_hint = "SPECTATING %s  /  [ 1–%d / WHEEL ] Switch allies" % [actor.display_name,bots.size()]
 
 func _on_event(kind: String, payload: Dictionary) -> void:
+	if track!=null:
+		track.observe(self,kind,payload)
 	ledger.observe(kind)
 	event_log.append({"time":snappedf(elapsed,0.01),"kind":kind,"data":payload.duplicate(true)})
 	if kind == "phase":
@@ -2028,6 +2059,8 @@ func _third_trial_feedback(kind: String, payload: Dictionary) -> void:
 			soundscape.play("blink",0.8,-20)
 
 func _end_practice(payload: Dictionary) -> void:
+	if track!=null:
+		ui.review.attach(track.finish(self,"practice_completed"),false)
 	soundscape.set_room(null)
 	soundscape.set_exertion(0.0)
 	for actor in actors:
@@ -2083,11 +2116,19 @@ func _end_match(payload: Dictionary) -> void:
 
 	soundscape.play("victory" if won else "defeat")
 	ui.show_result(won,reasons.get(payload.reason,"The observance has ended."),"TIME  %02d:%02d    SEALS  %d/3    WOUNDS  %d\nSEED  %d    DIFFICULTY  %s" % [int(elapsed)/60,int(elapsed)%60,director.seals.values().count(true),metrics.wounds,seed_value,director.difficulty.to_upper()])
-	ui.show_ledger(report)
+	if track!=null:
+		ui.review.attach(track.finish(self,payload.reason),true)
 	if qa_capture.is_empty() and not profiling and not report.is_empty():
-		var file = FileAccess.open("user://last_observance.json",FileAccess.WRITE)
-		if file:
-			file.store_string(JSON.stringify({"schema_version":3,"game_version":ProjectSettings.get_setting("application/config/version"),"mode":session_mode,"session_mode":session_mode,"contract":contract,"trials":director.trial_set.slot_trials,"seed":seed_value,"difficulty":director.difficulty,"result":payload,"elapsed":elapsed,"metrics":metrics,"squad_summary":squad_world.summary() if squad_world != null else {},"events":event_log,"rules":session_rules,"ledger":report},"\t"))
+		var document := {"schema_version":3,"game_version":ProjectSettings.get_setting("application/config/version"),
+			"mode":session_mode,"session_mode":session_mode,"contract":contract,"trials":director.trial_set.slot_trials,
+			"seed":seed_value,"difficulty":director.difficulty,"result":payload,"elapsed":elapsed,"metrics":metrics,
+			"squad_summary":squad_world.summary() if squad_world!=null else {},"events":event_log,
+			"rules":session_rules,"ledger":report.duplicate(true)}
+		if track!=null:
+			document.review = track.data
+		if not match_file.store(document):
+			report.storage_error = (report.storage_error+" "+match_file.last_error).strip_edges()
+	ui.show_ledger(report)
 
 func _update_hud() -> void:
 	var eye_mode = mode == "eye"

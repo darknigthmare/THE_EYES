@@ -348,6 +348,8 @@ func advance_dressing(delta: float, held: bool, moving: bool) -> void:
 		game.gloves.action_left = 0.28
 	if dressing<=0.0:
 		bandages -= 1
+		if game.track!=null:
+			game.track.mark(game.elapsed,"dressed")
 		actor.health = minf(100.,actor.health+24.)
 		if guest:
 			game.soundscape.play_at("recover",actor.target_point(),1.0,-15.0)

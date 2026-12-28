@@ -245,3 +245,39 @@ Run these in a real UE5 build once implemented; this document records **planned 
 | Match end race | Gate overlap at deadline | One deterministic server-recorded result |
 
 Record build hash, engine version, client count, simulated lag/loss, selected seed/config, observed result and logs. A single local editor window cannot establish network correctness. The milestone report should distinguish engine compile, local gameplay, replicated gameplay, packaging and measured performance.
+
+## Local review track
+
+A normal local match retains the schema 3 summary and adds the optional
+`review` object at version 1. Older schema 3 reports without it remain
+readable. The reader accepts a known role, seed and contract that agree with
+the parent. It checks the array lengths, numeric bounds, ordered times, valid
+areas and named event vocabulary before offering playback. Only the map
+is displayed. An unsupported or damaged report or backup prevents replacement.
+Writes are staged beside the destination, with a prior generation in `.bak`.
+The whole report is limited to 2 MiB. A failed save leaves the current map
+available for this running session. Neither the file nor the map can restore
+a process, connect to a room or grant progression.
+
+- A frame stores time in milliseconds, local X and Z in centimetres, health
+  or energy, exposure or terror, socket number, observation state, layout
+  number, heading in degrees and phase. A review has at most 8,192 frames.
+  Sampling begins at 250 ms intervals. Each time the buffer fills, earlier
+  samples are halved and the interval doubles.
+- The 512-entry event list favors outcomes and checkpoints over repeated
+  observations. Playback preserves the order of simultaneous events, such as
+  the last seal and the start of escape. Layouts contain measured map bounds
+  and rectangles, with no executable asset paths or interpolated script.
+- The Eye track records the Eye socket and bearing. A survivor track records
+  the local avatar. A chamber map does not store another player's location.
+  The private playtest disables recording at entry. The Workshop holds its
+  track in memory and preserves the existing match file.
+
+[Review tests](../../game/tests/test_review.gd) exercise real result writes
+to isolated paths, recovery compatibility, invalid data, event seeking,
+controller focus and the long-run bounds. [Live campaign](../../game/tests/test_register_routes.gd)
+and [realm routes](../../game/tests/test_realm_pressure.gd) check completed
+maps. To capture a rendered review of an actual automated route, run
+`record_route.gd` headless with a fixed 60 Hz simulation and then
+`capture_review.gd` on a native renderer, passing the same absolute output
+directory after `--`. The graphics fixture reads only the resulting `route.json`.

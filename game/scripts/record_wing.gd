@@ -258,6 +258,8 @@ func interact(actor: EyesSurvivor, turn := false) -> bool:
 		works.turn_dial(dial)
 		_sound("typewheel",Vector2(Plan.DESK,0),-11)
 	elif dial==plan.answer:
+		if game.track!=null:
+			game.track.mark(game.elapsed,"relic")
 		var saved: bool = game.chronicle.record_finding(plan.number,game.qa_capture.is_empty() and not game.profiling)
 		if not found:
 			game.event_log.append({"time":snappedf(game.elapsed,0.01),"kind":"record","data":{"index":plan.number}})

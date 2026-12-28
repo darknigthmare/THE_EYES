@@ -50,6 +50,8 @@ func answer(accept: bool) -> bool:
 		return false
 	offer_left = 0.0
 	game.ledger.deal = "accepted" if accept else "declined"
+	if game.track!=null:
+		game.track.mark(game.elapsed,"offer" if accept else "refusal")
 	if accept:
 		actor.stamina = actor.params.stamina
 		trail = TRACE_SECONDS

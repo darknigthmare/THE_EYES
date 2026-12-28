@@ -83,12 +83,16 @@ func save_records() -> bool:
 		if directory_error != OK:
 			last_error = "Could not create the local record folder (error %d)." % directory_error
 			return false
+	var bytes := JSON.stringify(_records,_indent()).to_utf8_buffer()
+	if bytes.size()>_capacity():
+		last_error = "The new local record is too large. The previous record was preserved."
+		return false
 	var temporary: String = _path + ".tmp"
 	var file: FileAccess = FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		last_error = "Could not open the temporary local record (error %d)." % FileAccess.get_open_error()
 		return false
-	file.store_string(JSON.stringify(_records, "\t"))
+	file.store_buffer(bytes)
 	file.flush()
 	var write_error: Error = file.get_error()
 	file.close()
@@ -166,7 +170,7 @@ func _read_document(source: String = "") -> Dictionary:
 	if file == null:
 		_block_save("Could not read the existing local record (error %d); it has been preserved." % FileAccess.get_open_error())
 		return {"ok": false}
-	if file.get_length() > MAX_FILE_BYTES:
+	if file.get_length() > _capacity():
 		file.close()
 		_block_save("The local record is too large to load safely; it has been preserved.")
 		return {"ok": false}
@@ -207,3 +211,10 @@ func _new_document() -> Dictionary:
 
 func _normalize(document: Dictionary) -> Dictionary:
 	return document.duplicate(true)
+
+func _capacity() -> int:
+	return MAX_FILE_BYTES
+
+
+func _indent() -> String:
+	return "\t"
