@@ -31,6 +31,7 @@ var active: bool = false
 var controls_locked: bool = false
 var is_bot: bool = false
 var archetype: String = "Veil"
+var worn_face := -1
 var mask_left := 0.0
 var guarding := false
 var thread_left := 0.0
@@ -177,6 +178,7 @@ func reset_body(at: Vector3, role: String, bot: bool, alternate := false) -> voi
 	under_care = false
 	aiding = false
 	rescued_left = 0.0
+	worn_face = -1
 	mask_left = 0.0
 	guarding = false
 	thread_left = 0.0
@@ -240,6 +242,7 @@ func can_stand(at: Vector3, include_others := false) -> bool:
 
 func clear_effects() -> void:
 	ability_left = 0.0
+	worn_face = -1
 	mask_left = 0.0
 	guarding = false
 	thread_left = 0.0
@@ -425,6 +428,8 @@ func _physics_process(delta: float) -> void:
 	noise = (0.12 if crouching else (0.95 if sprinting else 0.42))*params.noise if actual_speed > 0.3 else 0.0
 	if archetype == "Veil" and ability_left > 0:
 		noise *= 0.15
+	if worn_face==0 and not sprinting:
+		noise *= preload("res://scripts/face_cycle.gd").WALK_NOISE
 	step_accumulator += actual_speed*delta
 	if step_accumulator > (2.4 if crouching else 2.0):
 		step_accumulator = 0.0

@@ -114,4 +114,7 @@ dog,dog.wav,1,0,1400,False,Clock clutch clicks
 backset,backset.wav,1,0,2500,False,Gears reverse
 intake,intake.wav,1,0,3300,False,Two warning strokes
 portcullis,portcullis.wav,1,0,3800,False,Iron shutters moving
+strap,strap.wav,1,0,1200,False,Mask fastening
+craquelure,craquelure.wav,1,0,2400,False,Porcelain splitting
+throat,throat.wav,1,0,3200,False,Phantom exhaling
 ambience,ambience.wav,1,0,0,False,

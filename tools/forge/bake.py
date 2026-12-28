@@ -16,8 +16,14 @@ import clock_room
 import vigil
 import mementos
 import indices
+import masques
 
-items = {**instruments.PARTS, **masonry.PARTS, **ward.PARTS, **whispers.PARTS, **oculus.PARTS, **relay.PARTS, **lamps.PARTS, **rigging.PARTS, **belfry.PARTS, **clock_room.PARTS, **vigil.PARTS, **mementos.PARTS, **indices.PARTS}
+items = {}
+for module in (instruments, masonry, ward, whispers, oculus, relay, lamps, rigging, belfry, clock_room, vigil, mementos, indices, masques):
+    overlap = set(items).intersection(module.PARTS)
+    if overlap:
+        raise ValueError(f"{module.__name__} would overwrite {sorted(overlap)}")
+    items.update(module.PARTS)
 directory, *keys = sys.argv[sys.argv.index("--")+1:]
 for key in keys or items:
     items[key]().save(Path(directory)/(key+".bin"))

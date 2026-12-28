@@ -623,8 +623,8 @@ func _update_commands(aim: Dictionary, energy: float) -> void:
 		targets.trap = "LIVE"
 	for key: String in ["witness","blackout"]:
 		var state: String = aim.get(key,"floor")
-		valid[key] = state in ["ready","register","shake","shutter","rail","mute","invert","diagram","snuff","veil","aisle","forgery","early"]
-		targets[key] = {"ready":"AIM OK","register":"FALSE ECHO","shake":"CAGE JOLT","shutter":"SHUT CLUE","rail":"ARM RAIL","mute":"MUTE SCORE","invert":"SHIFT LEVER","diagram":"SHUT RATIO","aisle":"HIDE NAME","forgery":"COPY ITEM","early":"EARLY SHIFT","snuff":"SNUFF FLAME","veil":"TURN VEIL","opening":"REOPENING","protected":"PROTECTED","blocked":"BLOCKED","range":"OUT OF RANGE","busy":"IN EFFECT"}.get(state,"AIM AT FLOOR")
+		valid[key] = state in ["ready","register","shake","shutter","rail","mute","invert","diagram","snuff","veil","aisle","forgery","early","crack"]
+		targets[key] = {"ready":"AIM OK","register":"FALSE ECHO","shake":"CAGE JOLT","shutter":"SHUT CLUE","rail":"ARM RAIL","mute":"MUTE SCORE","invert":"SHIFT LEVER","diagram":"SHUT RATIO","aisle":"HIDE NAME","forgery":"COPY ITEM","early":"EARLY SHIFT","crack":"CRACK MASK","snuff":"SNUFF FLAME","veil":"TURN VEIL","opening":"REOPENING","protected":"PROTECTED","blocked":"BLOCKED","range":"OUT OF RANGE","busy":"IN EFFECT"}.get(state,"AIM AT FLOOR")
 	for power: String in command_rows:
 		var row: Dictionary = command_rows[power]
 		var spec: Dictionary = TrialDirector.POWER_SPECS[power]
@@ -1231,6 +1231,7 @@ func show_menu() -> void:
 	overlay_material.set_shader_parameter("blink",0.0)
 	overlay_material.set_shader_parameter("outage",0.0)
 	overlay_material.set_shader_parameter("frost",0.0)
+	overlay_material.set_shader_parameter("face",0.)
 	is_eye_mode = false
 	_set_practice_enabled(false)
 	practice_view.hide_all()
@@ -1251,6 +1252,7 @@ func show_game(eye_mode: bool) -> void:
 	overlay_material.set_shader_parameter("blink",0.0)
 	overlay_material.set_shader_parameter("outage",0.0)
 	overlay_material.set_shader_parameter("frost",0.0)
+	overlay_material.set_shader_parameter("face",0.)
 	record_view.clear()
 	map_route = PackedVector2Array()
 	_set_practice_enabled(false)
@@ -1478,6 +1480,7 @@ func update_hud(info: Dictionary) -> void:
 		whisper_meter.apply(self,meter,info.get("cargo",-1),info.get("banked",0))
 	else:
 		whisper_meter.charge(self,lantern)
+	overlay_material.set_shader_parameter("face",0. if settings.reduced_motion else float(info.get("worn",-1)+1))
 	overlay_material.set_shader_parameter("frost",0. if settings.reduced_motion else float(lantern.get("cold",0.)))
 	if trial_mapping.get("silent")=="silent":
 		if meter.is_empty():

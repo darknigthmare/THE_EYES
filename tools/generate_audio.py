@@ -896,6 +896,35 @@ def generate_intake():
     write("portcullis",1.45,descend)
 
 
+def generate_masks():
+    """Leather strap, a hairline fracture, and air through a porcelain throat."""
+    pad, cotton, clasp = band(213.,81.), band(1335.,713.), band(1932.,154.)
+    def fit(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        rasp = pulse(t,.02,.319)*(.7+.24*math.sin(11.*t+.46*math.sin(t*56)))
+        tap = pulse(t,.293,.04)+.42*pulse(t,.36,.034)
+        return .43*pad(x*(tap+.54*rasp))+.19*cotton(x*rasp)+.38*clasp(x*tap)
+    write("strap",.62,fit)
+
+    chip, flesh, ring = band(4477.,295.), band(371.,97.), band(1434.,51.)
+    def fracture(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        taps = sum(k*pulse(t,s,w) for s,w,k in
+                   ((.012,.03,.7),(.079,.026,.56),(.236,.028,.79),(.305,.033,1.),(.337,.023,.34),(.51,.016,.3)))
+        creak = pulse(t,.028,.5)*(.5+.34*math.sin(69.*t))
+        return .18*chip(x*taps)+.45*ring(x*taps)+.27*flesh(x*(taps+creak))
+    write("craquelure",.826,fracture)
+
+    low, air, teeth = band(171.,39.), band(798.,173.), band(2125.,389.)
+    def throat(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        pressure = pulse(t,.02,1.076)+.28*pulse(t,.89,.49)
+        flutter = .7+.083*math.sin(119.*t)+.19*math.sin(13.*t+7.*t*t)
+        damp = .6*low(x)+.31*air(x)+.08*teeth(x)
+        return pressure*flutter*damp
+    write("throat",1.446,throat)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -925,6 +954,7 @@ def main():
     generate_vigil()
     generate_property()
     generate_intake()
+    generate_masks()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

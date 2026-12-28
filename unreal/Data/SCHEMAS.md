@@ -462,6 +462,24 @@ Create **ST_IndexPlanRow** for 4 rows.
 | HeightCm | Float |
 | ClearanceCm | Float |
 
+## [DT_FuneralMasks](DT_FuneralMasks.csv)
+
+Create **ST_FuneralMaskRow** for 3 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| Ordinal | Integer |
+| Face | Name |
+| Counter | Name |
+| Limits | String |
+| WalkNoiseScale | Float |
+| GazeGainScale | Float |
+| RevealFootprints | Boolean |
+| ReachCm | Float |
+| CrackNoticeSeconds | Float |
+| CrackedSeconds | Float |
+| BiteHp | Float |
+
 ## [DT_EyePowers](DT_EyePowers.csv)
 
 Create **ST_EyePowerRow** for 6 rows.
@@ -563,7 +581,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 116 rows.
+Create **ST_SoundCueRow** for 119 rows.
 
 | Member | Blueprint type |
 | --- | --- |

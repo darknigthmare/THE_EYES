@@ -300,3 +300,7 @@ detail. The two fixed assemblies are GPU batches across all three rows.
 The shutter is authored at floor height. Its separate underside and the
 two-faced sign make the current pass distinguishable from the next. Run
 `capture_indices.gd` for intake, bays, diagram, shift, open and press.
+
+## Funeral masks
+
+`masques.py` forms a closed double skin, eye openings, leather returns, polished channels, separate spectacles and an adjustable block for each face. Use `still hollow lantern_face mask_cradle mask_stand mask_cowl` together. The origin of each face follows the skull. The same assets are enlarged on a plinth and the suspended demonstrator. `mask_cowl` is independent of the vigil's `shroud`. The baker rejects duplicate part IDs before replacing any outputs. Inspect `capture_masks.gd` for a close-up and a worn view of each shape.

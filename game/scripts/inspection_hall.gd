@@ -2,7 +2,10 @@ extends Node3D
 ## The hall uses local trial coordinates. Actors, navigation and physics rays
 ## use world coordinates in a room separate from the observatory.
 const Assembly = preload("res://scripts/hall_works.gd")
-const ASSEMBLIES := {"labyrinth":preload("res://scripts/index_gates.gd")}
+const ASSEMBLIES := {
+	"labyrinth":preload("res://scripts/index_gates.gd"),
+	"masks":preload("res://scripts/mask_house.gd"),
+}
 var works: Assembly
 const Fittings = preload("res://scripts/fittings.gd")
 const Rules = preload("res://scripts/annex_trials.gd")
@@ -259,9 +262,6 @@ func _build_fixture(point: Dictionary) -> Dictionary:
 			arena.cylinder(Vector3(0,0.41,0),0.28,0.82,m.iron,root)
 			arena.cylinder(Vector3(0,0.84,0),0.38,0.08,m.brass,root)
 			match kind:
-				"mask":
-					_death_mask(root)
-					height = 2.0
 				"bell":
 					var bell := arena.cylinder(Vector3(0,1.22,0),0.45,0.64,m.brass,root)
 					(bell.mesh as CylinderMesh).top_radius = 0.15
@@ -279,31 +279,6 @@ func _build_fixture(point: Dictionary) -> Dictionary:
 	return {"root":root,"title":title,"marker":marker}
 
 
-# Worn funerary plaster, cracked lips and recessed black eye cups.
-func _death_mask(parent: Node3D) -> void:
-	var m := arena.mats
-	var plaster: StandardMaterial3D = m.enamel.duplicate()
-	plaster.uv1_scale = Vector3.ONE*1.52
-	var socket := arena.material(Color("090505"),0.84)
-	arena.cylinder(Vector3(0,1.0,0),0.095,0.32,m.iron,parent)
-	arena.sphere(Vector3(0,1.38,0),0.32,plaster,parent).scale = Vector3(0.96,1.03,0.53)
-	arena.sphere(Vector3(0,1.18,0.04),0.24,plaster,parent).scale = Vector3(0.85,1.04,0.5)
-	arena.sphere(Vector3(0,1.32,0.17),0.067,plaster,parent).scale = Vector3(0.72,1.94,1.1)
-	for side: int in [-1,1]:
-		var brow := arena.sphere(Vector3(side*0.126,1.46,0.147),0.11,plaster,parent)
-		brow.scale = Vector3(1.17,0.37,0.36)
-		brow.rotation.z = -side*0.15
-		var cup := arena.sphere(Vector3(side*0.125,1.38,0.15),0.087,socket,parent)
-		cup.scale = Vector3(1.1,0.68,0.32)
-		cup.rotation.y = side*0.25
-		arena.sphere(Vector3(side*0.032,1.228,0.201),0.018,socket,parent)
-		var rivet := arena.sphere(Vector3(side*0.267,1.4,0.088),0.034,m.brass,parent)
-		rivet.scale.z = 0.61
-	arena.sphere(Vector3(0,1.12,0.152),0.107,socket,parent).scale = Vector3(1,0.3,0.17)
-	for i in range(-2,3):
-		arena.cylinder(Vector3(i*0.036,1.124,0.168),0.008,0.095-absf(i)*0.012,m.iron,parent).rotation.z = i*0.12
-
-
 func _cue(kind: String, origin: Vector3) -> void:
 	var source := to_global(origin+Vector3.UP)
 	match kind:
@@ -313,6 +288,7 @@ func _cue(kind: String, origin: Vector3) -> void:
 		"gust": game.soundscape.play_at("duct",source,1.38,-9)
 		"intake": game.soundscape.play_at("intake",source,1.,-11)
 		"shift": game.soundscape.play_at("portcullis",source,1.,-11)
+		"throat","strap","craquelure": game.soundscape.play_at(kind,source,1.,-11)
 		"cut": game.soundscape.play_at("cut",source,0.91,-8)
 
 
@@ -405,6 +381,12 @@ func prompt() -> String:
 	var index := _nearest(game.player)
 	if index < 0:
 		return "TAB   /   Locate the apparatus"
+	if rules.faces!=null and index<3:
+		if rules._passed:
+			return "Seal held   /   Visit BANK in the centre"
+		if rules.faces.split==index:
+			return "%s   /   %s"%[points[index].label,rules.faces.status()]
+		return "[ E ]  %s   /   %s"%[points[index].label,rules.THREATS[index]]
 	return "[ E ]   " + str(points[index].label)
 
 
@@ -427,7 +409,10 @@ func interact(actor: EyesSurvivor = null) -> void:
 	if index < 0:
 		game.ui.toast("Move closer to a marked station in clear sight.",1.8)
 		return
+	var before := rules.errors
 	rules.interact(index)
+	if rules.faces!=null and index==3 and rules.errors>before and rules.stage>0 and not game.director.is_practice():
+		game._hurt(actor,Rules.Faces.BITE,"The phantom found the wrong face.")
 	_present(true)
 
 
@@ -454,7 +439,7 @@ func _present(used: bool, delta := 0.) -> void:
 		game.soundscape.play("fail")
 	elif rules.stage > previous_stage:
 		game.soundscape.play("checkpoint")
-	elif used:
+	elif used and rules.faces==null:
 		game.soundscape.play("pickup",0.76,-15)
 	if not rules.feedback.is_empty() and (rules.feedback != previous_feedback or rules.errors != previous_errors):
 		game.ui.toast(rules.feedback,2.0)

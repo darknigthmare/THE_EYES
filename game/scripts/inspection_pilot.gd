@@ -145,6 +145,7 @@ func step(game, actor: EyesSurvivor, delta: float) -> void:
 				index = 4
 			elif face >= 0:
 				index = 3 if points[face].lit else face
+				operate = rules.faces.split!=face
 		"bone":
 			if points[5].lit:
 				index = 5

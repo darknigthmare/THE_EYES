@@ -54,6 +54,7 @@ func _initialize() -> void:
 	_legacy()
 	_people()
 	_intake()
+	_masks()
 	_powers()
 	_equipment()
 	_controls()
@@ -204,6 +205,15 @@ func _intake() -> void:
 		_verify(Cycle.PLANS[plan] in [1,2,4,3] and cycle.admits(Cycle.PRIMARY[plan]),"open lane in plan "+str(plan))
 		_add("IndexPlans",["intake_"+str(plan),plan,cycle.next(),Cycle.PLANS[plan],Cycle.LEGENDS[plan],
 			Cycle.PERIOD,Cycle.NOTICE,Cycle.TRAVEL,100*Gates.LIFT,100*Gates.CLEARANCE])
+
+
+func _masks() -> void:
+	const Rules = preload("res://scripts/annex_trials.gd")
+	_table("FuneralMasks","FuneralMask","Ordinal:i Face:n Counter:n Limits:s WalkNoiseScale:f GazeGainScale:f RevealFootprints:b ReachCm:f CrackNoticeSeconds:f CrackedSeconds:f BiteHp:f")
+	for i in 3:
+		_add("FuneralMasks",[Rules.FACES[i].to_lower(),i,Rules.FACES[i],Rules.THREATS[i],Rules.Faces.LIMITS[i],
+			Rules.Faces.WALK_NOISE if i==0 else 1.,Rules.HOLLOW_GAIN if i==1 else 1.,i==2,
+			100*Rules.Faces.REACH,Rules.Faces.NOTICE,Rules.Faces.FRACTURE,Rules.Faces.BITE])
 
 
 func _people() -> void:

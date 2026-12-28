@@ -9,6 +9,7 @@ const Cycle = preload("res://scripts/index_cycle.gd")
 const IDS = ["labyrinth", "threads", "illusions", "glass", "babel", "mirrors", "abyss", "chains", "marionette", "spiral", "time", "gauntlet", "carousel", "masks", "bone", "whispers"]
 const RUNES = ["SUN", "STAR", "MOON"]
 const LANES = ["WEST", "MIDDLE", "EAST"]
+const Faces = preload("res://scripts/face_cycle.gd")
 const HOLLOW_GAIN := .42
 const FACES = ["STILL", "HOLLOW", "LANTERN"]
 const THREATS = ["NOISE", "SIGHT", "DARK"]
@@ -21,6 +22,7 @@ var completed: bool = false
 var feedback: String = ""
 var errors: int = 0
 
+var faces: Faces
 var cycle: Cycle
 var _pattern: Array[int] = []
 var _feet := SPAWN
@@ -50,6 +52,7 @@ func configure(id: String, seed_value: int) -> bool:
 	_sled = SPAWN
 	_angle = 0.0
 	_braked.clear()
+	faces = Faces.new() if id=="masks" else null
 	cycle = Cycle.new() if id=="labyrinth" else null
 	_pattern.clear()
 	var rng := RandomNumberGenerator.new()
@@ -87,6 +90,8 @@ func _count() -> int:
 
 
 func _bank() -> void:
+	if faces!=null:
+		faces = Faces.new()
 	stage += 1
 	completed = stage == _count()
 	_reset_section()
@@ -182,6 +187,13 @@ func wearing(face: int) -> bool:
 	return trial_id=="masks" and not completed and _selected==face
 
 
+func crack_face(index: int) -> bool:
+	if faces==null or completed or _passed or _selected==index or not faces.mark(index):
+		return false
+	cue.emit("craquelure",_lane(index,7.))
+	return true
+
+
 func _threat() -> int:
 	return (_pattern[0] + stage) % 3
 
@@ -262,7 +274,7 @@ func stations() -> Array[Dictionary]:
 				result.append(_station(pos, "LOCKED" if locked else ("OPEN" if open else "WAIT"), "brake", locked or open, not open and not locked))
 		"masks":
 			for i in range(3):
-				result.append(_station(_lane(i, 7), FACES[i], "mask", _selected == i))
+				result.append(_station(_lane(i, 7), FACES[i], "mask", _selected == i, faces.pending()==i))
 			result.append(_station(Vector3(0, 0, -8), THREATS[_threat()], "gate", _passed))
 			result.append(_station(Vector3.ZERO, "BANK", "anchor", _passed))
 		"bone":
@@ -462,11 +474,19 @@ func interact(index: int) -> void:
 				_error("Outside the south arc. Wait for OPEN.")
 		"masks":
 			if index < 3 and not _passed:
+				if faces.split==index:
+					feedback = "Wait for the crack to close, or use another cradle."
+					return
+				if index!=_selected:
+					cue.emit("strap",_lane(index,7.))
+				faces.defend(index)
 				_selected = index
 				feedback = "%s face equipped" % FACES[index]
 			elif index == 3 and not _passed:
+				cue.emit("throat",Vector3(0,0,-8))
 				if _selected == _threat():
 					_passed = true
+					faces.clear()
 					feedback = "Seal recovered. Bring it to the central stand."
 				else:
 					_error("Unprotected. Match your face to the threat.")
@@ -476,6 +496,8 @@ func interact(index: int) -> void:
 					_bank()
 				else:
 					_error("Bring a seal from the phantom pedestal.")
+			else:
+				feedback = "Deposit this seal before changing masks."
 		"bone":
 			if index < 2 and not _active:
 				if _selected == -1:
@@ -507,6 +529,12 @@ func interact(index: int) -> void:
 			else:
 				_active = false
 				_error("Detour. Read the bell again.")
+
+
+func age_face(delta: float) -> void:
+	var cracked := faces.tick(delta)
+	if cracked>=0:
+		cue.emit("craquelure",_lane(cracked,7.))
 
 
 func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: bool) -> void:
@@ -628,6 +656,8 @@ func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: b
 			_contact = crossing
 		"carousel":
 			_angle = fmod(_angle + delta * (0.65 - stage * 0.12), TAU)
+		"masks":
+			age_face(delta)
 		"bone":
 			if _selected >= 0 and _remaining == 0.0:
 				_reset_section()
@@ -724,12 +754,15 @@ func hint() -> String:
 		"carousel":
 			return "Wait on the south arc near the entrance.\nE at a moving brake marked OPEN."
 		"masks":
+			var target: String = THREATS[_threat()]
 			if _passed:
-				return "E at the middle stand to bank your seal."
-			if wearing(1):
-				return "Threat %s · Worn HOLLOW\nSlower recognition. You remain visible."%THREATS[_threat()]
-			var worn: String = FACES[_selected] if _selected >= 0 else "none"
-			return "Threat %s · Worn %s\nStill/noise · Hollow/sight · Lantern/dark" % [THREATS[_threat()], worn]
+				return "%s · Seal held\nE at the central stand to bank it."%FACES[_selected]
+			var risk := faces.pending()
+			if risk>=0:
+				return "Threat %s · Need %s\n%s   /   %s"%[target,FACES[_threat()],FACES[risk],faces.status()]
+			if _selected>=0:
+				return "Threat %s · Worn %s\n%s"%[target,FACES[_selected],Faces.LIMITS[_selected]]
+			return "Threat %s · Need %s\nStill/noise · Hollow/sight · Lantern/dark" % [target,FACES[_threat()]]
 		"bone":
 			if _selected == -1:
 				return "E take SHORT for NEAR + brace\nor HEAVY for FAR without a brace."
@@ -818,8 +851,8 @@ static func catalogue() -> Array[Dictionary]:
 		], "E brake in open arc", "Engaged brakes stay locked."),
 		_entry("masks", "Masks of Fear", "Use three protective faces to recover phantom seals.", [
 			"Choose Still against noise, Hollow against sight or Lantern against darkness.",
-			"Wear the matching mask at the phantom pedestal and collect its seal.",
-			"Return it to the central stand before changing masks.",
+			"Take a cracking mask before it splits, or wait five seconds. The first seal is safe.",
+			"E at the phantom for a seal. Bank it in the middle before changing masks.",
 		], "E wear / retrieve / bank", "Each deposited seal is permanent."),
 		_entry("bone", "The Bone Bridge", "Build three supported spans before the basin overheats.", [
 			"Choose a short beam for the near rack or a reinforced beam for the far rack.",

@@ -1,0 +1,4 @@
+Name,Ordinal,Face,Counter,Limits,WalkNoiseScale,GazeGainScale,RevealFootprints,ReachCm,CrackNoticeSeconds,CrackedSeconds,BiteHp
+still,0,STILL,NOISE,"Soft steps, except when sprinting.",0.2,1,False,218,2.4,5,12
+hollow,1,HOLLOW,SIGHT,Slower recognition. You remain visible.,1,0.42,False,218,2.4,5,12
+lantern,2,LANTERN,DARK,Reveals a path. Offers no cover.,1,1,True,218,2.4,5,12

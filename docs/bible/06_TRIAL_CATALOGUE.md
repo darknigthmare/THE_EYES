@@ -401,6 +401,10 @@ A failed approach costs health and returns the carried seal to its pedestal. Col
 
 **Acceptance:** every threat has an available counter; masks cannot duplicate through exchange; corruption expires reliably; accessibility changes retain identification. The trial tests choosing a tool, not guessing which cosmetic face is secretly safe.
 
+**Current Godot implementation.** Three open-backed castings have distinct eyes, finishes, Roman numerals and engraved threats. At the suspended effigy the matching face protects against exactly one challenge. The first demonstration is safe. Later mistakes cost 12 HP in a live hunt and never touch the middle stand. Still multiplies walking and crouching noise by 0.2 with no benefit while sprinting. Hollow multiplies positive gaze gain by 0.42 without breaking visibility. Lantern picks out lost footprints and carries its own local light. Reduce motion removes the peripheral seal. The HUD, plates and protections remain.
+
+In a squad a change of operator passes an unsealed face at up to 2.18 m with clear sight. Distance, interruption or a carried seal returns the loose objects to their stands. Blackout can target one stocked cradle per round. Pick up its face within the 2.4 s warning or wait out a five-second fracture. The cupboard and its countdown identify the target even when dark. The Workshop uses the match apparatus with free timing. A realm run uses its shared clock.
+
 ## T23 — The Bone Bridge
 
 **Status / realm:** Workshop and Inspection adaptation available. Planned production realm — Void of Despair. **Skill:** construction under rising pressure. **Goal:** build a supported bridge across a heated basin and secure its far anchor.

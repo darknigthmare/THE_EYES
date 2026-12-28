@@ -77,8 +77,9 @@ func _begin_leg() -> void:
 		else:
 			for z in [-9,0,9]:
 				game._block_rect(Vector2(centre)+Vector2(x,z),Vector2(0,4))
-	if director.annex.trial_id == "labyrinth":
+	if hall.works!=null:
 		hall.works.link_grid(grid)
+	if director.annex.trial_id == "labyrinth":
 		for x in [-3,3]:
 			for z in [-7,0,7]:
 				game._block_rect(Vector2(centre)+Vector2(x,z),Vector2(2,4))
@@ -146,9 +147,20 @@ func _select_operator() -> void:
 		operator.bot_hold = false
 		operator.bot_jump = false
 		if not travelling and director.annex == hall.rules:
-			director.annex.hand_over()
-			hall._refresh()
+			var r = director.annex
+			# Pass a loose face hand to hand only. Dropped masks go back
+			# to the case, and an unbanked seal always returns to its post.
+			var exchange: bool = r.faces!=null and r._selected>=0 and not r._passed and _eligible(operator) and _eligible(chosen) and (
+				operator.global_position.distance_to(chosen.global_position)<=r.Faces.REACH and
+				game.has_sight(operator.target_point(),chosen.target_point()))
+			if exchange:
+				r.cue.emit("strap",hall.to_local(chosen.global_position))
+				r.feedback = "%s passed to %s."%[r.FACES[r._selected],chosen.display_name]
+			else:
+				r.hand_over()
 	operator = chosen
+	if hall.rules==director.annex and not travelling:
+		hall._refresh()
 	pilot = Pilot.new() if operator != null and operator.is_bot else null
 
 
@@ -272,6 +284,10 @@ func step(delta: float) -> void:
 				_change_layout()
 		else:
 			hall.advance(delta,operator)
+	elif not travelling and director.annex==hall.rules and hall.rules.faces!=null:
+		# Guarding or a rescue must not prolong a purchased outage.
+		hall.rules.age_face(delta)
+		hall._refresh(delta)
 
 
 func _change_layout() -> void:

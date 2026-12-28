@@ -12,6 +12,7 @@ var game
 var arena: EyesArena
 var root: Node3D
 var rules: Rules
+var planted: Array[Rect2] = []
 
 
 func _init(room) -> void:
@@ -49,6 +50,27 @@ func solid(parent: Node3D, at: Vector3, size: Vector3) -> StaticBody3D:
 	body.add_child(shape)
 	parent.add_child(body)
 	return body
+
+
+# Keep the hand point clear of the cabinet. A compact, upright proxy
+# shares one footprint with the map, the path grid and contact shading.
+func cabinet(centre: Vector3, size: Vector3) -> void:
+	solid(root,centre+Vector3.UP*size.y*.5,size)
+	var span := Vector2(size.x,size.z)
+	var bounds := Rect2(Vector2(centre.x,centre.z)-span*.5,span)
+	planted.append(bounds)
+	hall.cover.append(bounds)
+
+
+func link_grid(value: AStarGrid2D) -> void:
+	var o := root.global_position
+	for box in planted:
+		var padded := box.grow(.36)
+		for x in range(ceili(padded.position.x),floori(padded.end.x)+1):
+			for z in range(ceili(padded.position.y),floori(padded.end.y)+1):
+				var cell := Vector2i(roundi(o.x)+x,roundi(o.z)+z)
+				if value.is_in_boundsv(cell):
+					value.set_point_solid(cell)
 
 
 func configure() -> void:

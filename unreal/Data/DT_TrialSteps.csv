@@ -76,8 +76,8 @@ carousel_1,carousel,1,"Wait near the south side of the rotating ring, towards th
 carousel_2,carousel,2,Press E on a passing brake while its window reads OPEN.
 carousel_3,carousel,3,Each secured brake slows the ring. Wait for another unlocked brake.
 masks_1,masks,1,"Choose Still against noise, Hollow against sight or Lantern against darkness."
-masks_2,masks,2,Wear the matching mask at the phantom pedestal and collect its seal.
-masks_3,masks,3,Return it to the central stand before changing masks.
+masks_2,masks,2,"Take a cracking mask before it splits, or wait five seconds. The first seal is safe."
+masks_3,masks,3,E at the phantom for a seal. Bank it in the middle before changing masks.
 bone_1,bone,1,Choose a short beam for the near rack or a reinforced beam for the far rack.
 bone_2,bone,2,Install the beam in its matching socket. The short route also requires a brace.
 bone_3,bone,3,Use the far anchor before the heat timer expires. Supplies replenish on a failed build.
