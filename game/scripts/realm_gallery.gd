@@ -3,6 +3,7 @@ extends RefCounted
 ## entrance is flat for the turn. Rendered surfaces are also the colliders.
 
 const Plan = preload("res://scripts/realm_plan.gd")
+const Works = preload("res://scripts/record_works.gd")
 
 
 static func build(parent: Node3D, arena: EyesArena, id: String, side: int, flooring: Material) -> void:
@@ -19,6 +20,10 @@ static func build(parent: Node3D, arena: EyesArena, id: String, side: int, floor
 	# A solid return wall remains above and below the small record arch.
 	for end in [-1,1]:
 		arena.box(Vector3(side*(outside+0.5),1.75,end*9),Vector3(1,10.5,14),m.stone,true,wing)
+	# The room floor and lintel close the remaining height up to the ceiling.
+	for limits: Vector2 in [Vector2(-3.5,deck.y-Works.THICKNESS),Vector2(deck.y+Works.HEIGHT,7.0)]:
+		var y := (limits.x+limits.y)*0.5
+		arena.box(Vector3(side*(outside+0.5),y,0),Vector3(1,limits.y-limits.x,4),m.stone,true,wing)
 	arena.box(Vector3(middle,deck.y-0.18,0),Vector3(span,0.36,Plan.LANDING*2),flooring,true,wing)
 	if side > 0:
 		arena.box(Vector3(middle,0.6,0),Vector3(span,0.4,Plan.LANDING*2),m.dark,true,wing)

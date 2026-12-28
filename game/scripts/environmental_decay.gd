@@ -3,6 +3,7 @@ extends Node3D
 ## visibility tests for the Eye or the random stream of an active contract.
 
 const DreadProfile := preload("res://scripts/dread_profile.gd")
+const Realm = preload("res://scripts/realm_plan.gd")
 const DURATION := {"apparition":3.6,"wings":2.8,"scrape":3.2,"hollow":3.6}
 const RIPPLE_SECONDS := 0.88
 const GRAVITY := 9.81
@@ -118,6 +119,7 @@ func build(arena, half_size: Vector2, has_portals: bool = false) -> void:
 		var place := Vector3(side*6.9,_floor_y,side*9.15) if annex else Vector3(side*10.8,_floor_y,side*9.3)
 		_patch(films,place,Vector3.RIGHT*2.3,Vector3.FORWARD*1.74,true)
 	if portals and "passage" in get_parent() and get_parent().passage != null:
+		_record_damage(films,solids,get_parent().passage)
 		_gallery_damage(films,solids,get_parent().passage)
 	var rubble: StandardMaterial3D = arena.mats.stone.duplicate()
 	rubble.albedo_color = Color.WHITE
@@ -173,11 +175,31 @@ func _patch(surface: SurfaceTool, center: Vector3, right: Vector3, up: Vector3, 
 		surface.add_vertex(center + right*(2*uv.x-1) + up*(2*uv.y-1))
 
 
+func _record_damage(films: SurfaceTool, solids: SurfaceTool, passage) -> void:
+	var state := _rng.state
+	for room in passage.rooms:
+		var plan = room.plan
+		# Water collects on the cabinet side of each turn and seeps down
+		# the two posts, always at that landing's own elevation.
+		for k in [-1,1]:
+			var corner: Vector3 = plan.point(Vector2(9.26,k*15.056),_floor_y)
+			var along: Vector3 = Vector3.RIGHT*(-k)
+			_patch(films,corner+Vector3.UP*1.78,along*2.7,Vector3.UP*1.78,false)
+			_roots(solids,corner-Vector3.BACK*k*0.147,along)
+			_debris(solids,corner,Vector3.FORWARD*k,along)
+			var pool: Vector3 = plan.point(Vector2(8.15,k*12.68),_floor_y)
+			_patch(films,pool,Vector3.RIGHT*1.72,Vector3.FORWARD*2.13,true)
+			var post: Vector3 = plan.point(Vector2(1.02,k*3.35),_floor_y)
+			_patch(films,post+Vector3.UP*1.43,Vector3.FORWARD*plan.side*1.21,Vector3.UP*1.43,false)
+			_roots(solids,post+Vector3.RIGHT*plan.side*0.016,Vector3.FORWARD*plan.side)
+	_rng.state = state
+
+
 func _gallery_damage(films: SurfaceTool, solids: SurfaceTool, passage) -> void:
 	for side: int in [-1,1]:
-		var deck := preload("res://scripts/realm_plan.gd").landing(passage.id,side)
+		var deck := Realm.landing(passage.id,side)
 		_patch(films,deck+Vector3(-1.35*side,_floor_y,0),Vector3.RIGHT*1.31,Vector3.FORWARD*2.22,true)
-		var inset := Vector3(side*(passage.width-0.017),_floor_y,0)
+		var inset := Vector3(side*(Realm.WIDTH[passage.id]+Realm.EXTENSION-0.017),_floor_y,0)
 		var along := Vector3.BACK*side
 		var inward := Vector3.LEFT*side
 		for end: int in [-1,1]:

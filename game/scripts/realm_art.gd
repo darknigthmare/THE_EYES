@@ -753,7 +753,16 @@ func _landing(realm: String, side: int) -> void:
 			_box(_metal,Vector3(x,foot+0.5*rise,0.06),Vector3(0.13,rise,0.11),frame)
 			for y in [foot+0.24,foot+rise-0.18]:
 				_box(_metal,Vector3(x,y,0.11),Vector3(0.19,0.092,0.08),oxide)
-	_box(_metal,Vector3(0,top-0.14,0.066),Vector3(4.4,0.18,0.122),oxide)
+	# The centre is the walkable threshold. The old decorative blind door
+	# now sits on the solid return wall at the foot of the stairs.
+	_box(_metal,Vector3(0,2.944,0.066),Vector3(4.4,0.149,0.122),oxide)
+	for edge: int in [-1,1]:
+		var x := 2.029*edge
+		_box(_metal,Vector3(x,1.44,0.024),Vector3(0.054,2.88,0.16),BRASS)
+		for j in 9:
+			_arc(_metal,Vector3(x,0.143+j*0.326,0.105),0,0.018,frame,0,TAU,7)
+		_box(_metal,Vector3(0,0.012,edge*0.141),Vector3(4,0.01,0.044),BRASS)
+	_wall.origin = Vector3(_wall.origin.x,0,side*12.69)
 	match realm:
 		"carnival":
 			_panel(_paint,Vector3(0,1.54,0.014),4.3,2.88,Color("221718"))

@@ -6,6 +6,7 @@ const Dress = preload("res://scripts/record_dressing.gd")
 const HEADROOM := 2.87
 const CLEARANCE := 2.92
 const HEIGHT := 3.82
+const THICKNESS := 0.38
 var root: Node3D
 var arena: EyesArena
 var plan: Plan
@@ -40,11 +41,11 @@ func build(parent: Node3D, room: EyesArena, flooring: Material, shape: Plan) -> 
 	for screen in plan.screens:
 		_block(screen,HEIGHT-0.18,0.0,m.dark)
 	_block(Rect2(0, -2,1.0,4.0),HEIGHT-HEADROOM,HEADROOM,m.iron)
-	_block(Rect2(0,-15.08,11.0,30.16),0.38,-0.38,floor_mat)
-	_block(Rect2(15,-2,3,4),0.38,-0.38,floor_mat)
+	_block(Rect2(0,-15.08,11.0,30.16),THICKNESS,-THICKNESS,floor_mat)
+	_block(Rect2(15,-2,3,4),THICKNESS,-THICKNESS,floor_mat)
 	_block(Rect2(0,-16,18.0,32),0.16,HEIGHT,m.dark)
 	for side in [-1,1]:
-		_block(Rect2(11.0,-15.08 if side==-1 else 2.0,7.0,13.08),0.38,-0.38,floor_mat)
+		_block(Rect2(11.0,-15.08 if side==-1 else 2.0,7.0,13.08),THICKNESS,-THICKNESS,floor_mat)
 		_gate(side)
 		_rack(int(side>0))
 	_cut()
@@ -271,7 +272,11 @@ func reveal() -> void:
 
 func _lamps() -> void:
 	var tint := Color(Plan.TRIM[plan.realm]).lerp(Color("f0e2be"),0.54)
-	_label(plan.title.to_upper(),Vector2(-0.02,0),3.18,26,1)
+	var height := 3.19 if plan.side<0 else 2.75
+	_bevel(Vector2(-0.035,0),height,Vector3(0.067,0.295,2.49))
+	for k in [-1,1]:
+		_bevel(Vector2(-0.078,k*1.182),height,Vector3(0.02,0.047,0.047),true)
+	_label(plan.title.to_upper(),Vector2(-0.086,0),height,26,1)
 	_label("GALLERY",Vector2(1.04,0),3.18,21,-1)
 	# The two physical direction signs sit above the drawers, not inside them.
 	for k in [-1,1]:

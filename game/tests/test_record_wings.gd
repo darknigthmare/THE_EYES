@@ -23,6 +23,8 @@ func _run() -> void:
 			await _sync()
 			for room: Wing in game.hall.passage.rooms:
 				cases += 1
+				if seed_code==271126:
+					_check_threshold(room)
 				answers[room.plan.clue()] = true
 				await _interlock(room)
 				await _ownership(room)
@@ -45,6 +47,32 @@ func _sync() -> void:
 
 func _at(room: Wing, pos: Vector2) -> Vector3:
 	return room.to_global(room.plan.point(pos,0.01))
+
+
+func _check_threshold(room: Wing) -> void:
+	var p := room.plan
+	var decay = game.hall.get_node("EnvironmentalDecay")
+	for side: int in [-1,1]:
+		var pool := _at(room,Vector2(8.15,side*12.68))
+		_check(decay.contains_water(pool) and not decay.contains_water(pool+Vector3.UP*2.8),p.title+" wet floor at deck height")
+	for offset in [-1.6,0.0,1.6]:
+		for lift: float in [0.65,1.55,2.4]:
+			var start := _at(room,Vector2(-1,offset))+Vector3.UP*lift
+			var finish := _at(room,Vector2(1.75,offset))+Vector3.UP*lift
+			_check(game.has_sight(start,finish),p.title+" physical doorway")
+	# Raw decoration meshes have no bodies. Check their actual triangles so
+	# a painted wall cannot make an otherwise traversable entry look sealed.
+	for title in ["Hardware","Relief","Marquetry","Firmament"]:
+		var panel := room.passage.get_node_or_null(title) as MeshInstance3D
+		if panel == null:
+			_check(title=="Firmament" and p.realm!="void",p.title+" expected panels")
+			continue
+		var faces := panel.mesh.generate_triangle_mesh()
+		for offset in [-1.6,0.0,1.6]:
+			for lift: float in [0.65,1.55,2.4]:
+				var start := panel.to_local(_at(room,Vector2(-1,offset))+Vector3.UP*lift)
+				var finish := panel.to_local(_at(room,Vector2(1.75,offset))+Vector3.UP*lift)
+				_check(faces.intersect_segment(start,finish).is_empty(),p.title+" unobstructed view through "+title)
 
 
 func _interlock(room: Wing) -> void:
