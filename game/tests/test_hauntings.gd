@@ -75,7 +75,7 @@ func _run() -> void:
 	var drip: AudioStreamPlayer3D = audio._voices.drip_world[0]
 	_check(not hall._drop.visible and hall._ripple == 0.0, "impact starts the ripple")
 	_check(drip.global_position.is_equal_approx(chamber.to_global(Vector3(start.x,0.009,start.z))), "impact pans from the local pool in world space")
-	_check(drip.max_distance < 26.0 and drip.bus == audio._blocked_bus, "wall muffles the first transient of a nearby drop")
+	_check(drip.max_distance < 26.0 and drip.bus == audio._wall_bus, "wall muffles the first transient of a nearby drop")
 	hall._physics_process(1.0)
 	_check(hall._ripple < 0.0, "ripple expires")
 	var pool: Vector3 = chamber.to_global(hall._pools[-1])
