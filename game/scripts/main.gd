@@ -1170,6 +1170,10 @@ func _update_gaze(delta: float) -> void:
 		# Tighter angles and less cover in the hall lengthen acquisition.
 		if inspection != null:
 			gain *= 0.6
+			# A hollow face slows recognition. It does not erase sight
+			# evidence, a previous mark, existing exposure or attack damage.
+			if inspection.operator==a and hall.rules.wearing(1):
+				gain *= hall.rules.HOLLOW_GAIN
 		if a.crouching:
 			gain *= 0.6
 		if a.archetype == "Veil" and a.ability_left > 0:
@@ -2528,6 +2532,11 @@ func _update_hud() -> void:
 		for i in 3:
 			if motes_state[i]==whispers.AVAILABLE:
 				loose.append([i,_mote_position(i),arena.mote_heights[i]<0.4])
+	var attack: Dictionary = direct.replica.hunter_alert() if direct.replica!=null else _hunter_alert(hud_actor)
+	# Rescue is first, a reachable pin is next, then the local device.
+	# Suppress the stale E instruction until the cut has actually succeeded.
+	if not eye_mode and not player.eliminated and not echo_open and attack.get("cut",false):
+		hint = "[ E ]  Cut the filament first"
 	ui.update_hud({
 		"loose":loose,"lantern":lantern,"refuges":relays,
 		"meter":meter,"cargo":player.carrying,"banked":director.motes_delivered,
@@ -2537,7 +2546,7 @@ func _update_hud() -> void:
 		"kit":direct.replica.kit_text() if direct.replica!=null else kit.hud() if kit!=null else "",
 		"training":lesson!=null,"guidance":aside if not aside.is_empty() else (guidance.text() if guidance != null else ""),
 		"record_view":record_view,"map_width":hall.passage.width if hall != null and hall.passage != null else 11,
-		"hunter_alert":direct.replica.hunter_alert() if direct.replica!=null else _hunter_alert(hud_actor),
+		"hunter_alert":attack,
 		"annex":hall != null, "stations":hall.points if hall != null else [],
 		"cover":hall.cover if hall != null else [], "plates":InspectionMatch.PLATES if inspection != null else [],
 		"hazards":traps if inspection != null else [],

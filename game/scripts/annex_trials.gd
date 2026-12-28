@@ -9,6 +9,7 @@ const Cycle = preload("res://scripts/index_cycle.gd")
 const IDS = ["labyrinth", "threads", "illusions", "glass", "babel", "mirrors", "abyss", "chains", "marionette", "spiral", "time", "gauntlet", "carousel", "masks", "bone", "whispers"]
 const RUNES = ["SUN", "STAR", "MOON"]
 const LANES = ["WEST", "MIDDLE", "EAST"]
+const HOLLOW_GAIN := .42
 const FACES = ["STILL", "HOLLOW", "LANTERN"]
 const THREATS = ["NOISE", "SIGHT", "DARK"]
 const POSES = ["BOW", "JUMP", "FREEZE", "STEP"]
@@ -175,6 +176,10 @@ func _thread_endpoints() -> Array[Vector3]:
 
 func _load() -> int:
 	return 3 + (_pattern[0] + stage) % 3
+
+
+func wearing(face: int) -> bool:
+	return trial_id=="masks" and not completed and _selected==face
 
 
 func _threat() -> int:
@@ -721,6 +726,8 @@ func hint() -> String:
 		"masks":
 			if _passed:
 				return "E at the middle stand to bank your seal."
+			if wearing(1):
+				return "Threat %s · Worn HOLLOW\nSlower recognition. You remain visible."%THREATS[_threat()]
 			var worn: String = FACES[_selected] if _selected >= 0 else "none"
 			return "Threat %s · Worn %s\nStill/noise · Hollow/sight · Lantern/dark" % [THREATS[_threat()], worn]
 		"bone":

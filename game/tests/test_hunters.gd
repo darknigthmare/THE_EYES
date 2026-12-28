@@ -170,12 +170,18 @@ func _thread() -> void:
 	_check(cue.priority == 4 and "LEFT" in cue.text and not "SEAMSTRESS" in cue.text,"anchor direction never locates a hidden caster")
 	game._update_hud()
 	_check(game.ui.hunt_panel.visible and "[ E ]" in game.ui.hunt_prompt.text,"cut prompt remains with sound off")
+	_check(cue.cut and "Cut the filament first" in game.ui.hint_label.text,"only the actual E action is offered")
+	actor.guarding = true
+	_check(not hunter.caption(actor).get("cut",false),"no cut while guarding")
+	actor.guarding = false
 	actor.global_position.z -= 1.14
 	_check(hunter.caption(actor).is_empty() and not hunter.cut(actor),"no prompt or cut through a solid wall")
 	actor.global_position.z += 1.14
 	wall.queue_free()
 	game._interact_player()
 	_check(hunter.state == "recover" and hunter.snare == null,"cut disarms both anchors")
+	game._update_hud()
+	_check("filament" not in game.ui.hint_label.text,"interaction restored after confirmed cut")
 	await _spawn("Seamstress")
 	game._update_shadows(0.03)
 	actor.crouching = true

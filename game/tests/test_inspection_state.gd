@@ -13,6 +13,7 @@ func _run() -> void:
 	game.set_physics_process(false)
 	await _powers()
 	await _delegation()
+	await _recognition()
 	game.start_practice("labyrinth","Keeper",42)
 	game._update_hud()
 	_check(game.ui.map_cover.size() == 8 and game.ui.map_plates.is_empty(),"practice shows six piers and both solid shutters without live plates")
@@ -102,3 +103,26 @@ func _delegation() -> void:
 	room.step(0.01)
 	_check(room.operator.is_bot and game.bots[0].task == "operate","a replacement leaves hold to operate")
 	_check(game.bots[1].task == "hold","other allies stay on hold")
+
+
+func _recognition() -> void:
+	cases += 1
+	game.start_match("survivor","Keeper","ruthless",Rules.IDS.find("masks")+1,"inspection")
+	var a: EyesSurvivor = game.player
+	a.set_physics_process(false)
+	game.director.step(8.0)
+	game._set_socket(2,true)
+	a.respawn_shield = 0.
+	await physics_frame
+	_place(Vector3(0,0,6.))
+	_check(game.hall.rules.trial_id=="masks" and game.inspection.operator==a and game.eye_sees(a.target_point()),"exposed operator")
+	game._update_gaze(.5)
+	var base := a.gaze
+	_check(base>0.,"unprotected gain")
+	game.hall.interact(a)
+	game._update_gaze(.5)
+	_check(game.hall.rules.wearing(1) and game.player_seen and is_equal_approx(a.gaze,base*(1.+Rules.HOLLOW_GAIN)),"partial recognition, visible under mask")
+	var before := a.gaze
+	game.hall.rules.hand_over()
+	game._update_gaze(.5)
+	_check(is_equal_approx(a.gaze-before,base),"hand over returns face to cradle")

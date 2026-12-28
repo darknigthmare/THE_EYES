@@ -146,6 +146,19 @@ func _wait(frames: int) -> void:
 		Input.action_release("crouch")
 
 
+func _tap() -> void:
+	# The Seamstress can plant a pin within reach of a station. Follow
+	# the two displayed actions in order. Never retry a rejected input.
+	if _live() and game.ui.hunt_panel.visible and "Cut the filament first" in game.ui.hint_label.text:
+		await super._tap()
+		if not _live():
+			return
+		if game.ui.notification.text!="Filament cut.":
+			failure = "Displayed wire did not cut"
+			return
+	await super._tap()
+
+
 func _section(id: String, stage: int) -> void:
 	if id == "masks" and difficulty != "story":
 		# Stay on the near lip of each pedestal. Crossing the exposed

@@ -472,9 +472,9 @@ func _direction(offset: Vector3) -> String:
 # visible part. E has the same rescue priority here and in _interact_player.
 func _wire_caption(actor: EyesSurvivor) -> Dictionary:
 	var pin := snare.reachable_pin(actor)
-	if pin.is_finite() and actor == game.player and (game.squad_world == null or game.squad_world.nearby_downed(actor) == null):
+	if pin.is_finite() and (actor == game.player or actor.remote) and not actor.guarding and (game.squad_world == null or game.squad_world.nearby_downed(actor) == null):
 		var direction := _direction(actor.to_local(pin))
-		return {"text":"FILAMENT  /  "+direction+"   [ E ]   CUT","priority":4,"amount":1.0}
+		return {"text":"FILAMENT  /  "+direction+"   [ E ]   CUT","priority":4,"amount":1.0,"cut":true}
 	var point := snare.closest_section(actor)
 	var offset := actor.to_local(point)
 	if offset.length() > 5.0 or not game.has_sight(actor.target_point(),point):
