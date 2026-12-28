@@ -160,3 +160,30 @@ warning interval and long-range markers do not depend on either mesh.
 then the dial at rest, warning, with reactive lighting disabled, and fired.
 `test_foundry.gd` inspects both meshes and all mount points. The ownership,
 sight and fault cases live in `test_whispers.gd`.
+
+## The four sockets
+
+The cup (`socket.res`, 12,404 triangles at the closest distance) turns with
+the organ. Its bearings meet the upper carriage (`yoke.res`, 8,400) at the
+horizontal pivot. Both castings have two additional index sets. The carriage
+cancels the pitch of the cup. Layers 3 through 6 isolate the four overhead
+supports from their own cameras. Each socket still has a single MultiMesh
+for its 24 contacts.
+
+Rebuild the conjunctiva, stroma and lids independently of Blender.
+
+```sh
+godot --headless --path game --script ../tools/bake_oculus.gd
+godot --headless --path game --editor --import
+```
+
+An optional `-- iris`, `-- sclera` or `-- lid` rebuilds one texture.
+The 1536 × 1536 albedo contains a seeded vascular tree. The 2048 × 640
+polar lookup stores fibre relief, pigment and tissue cavities. The
+1536 × 768 map encodes tissue, veins and local height. Only the albedo
+uses the sRGB sampler conversion. The lid's second UV set follows each
+lash from root to tip. The coarser index set skips these strands.
+
+Inspect the paid impulse, both closed margins and a grazing view in
+`capture_oculus.gd`. Use `test_foundry.gd` for bearing alignment and
+`test_anatomy.gd` for the mechanical and organic responses.

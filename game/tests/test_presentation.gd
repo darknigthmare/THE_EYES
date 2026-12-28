@@ -162,10 +162,10 @@ func _test_instancing(game) -> void:
 	var rays: Array[Transform3D] = []
 	for j in range(24):
 		var angle := deg_to_rad(j * 15.0)
-		var pos := Vector3(cos(angle) * 1.02, sin(angle) * 1.02, -1.4)
+		var pos := Vector3(cos(angle) * 2.814, sin(angle) * 2.814, -0.326)
 		rays.append(Transform3D(Basis(Vector3.BACK, angle - PI / 2), pos))
 	for eye in arena.eyes:
-		_check_batch(eye, "IrisRays", Vector3(0.035, 0.45, 0.05), arena.mats.brass, rays)
+		_check_batch(eye, "IrisRays", Vector3(0.044, 0.156, 0.041), eye.filament, rays)
 
 	cases += 1
 	var space := arena.get_world_3d().direct_space_state
@@ -228,6 +228,8 @@ func _test_eye(game) -> void:
 	game._update_hud()
 	_check(ui.command_rows.blink.status.text == "READY", "socket available after preparation")
 	_check(game._set_socket(1), "switch socket")
+	for i in 4:
+		_check(game.eye_camera.get_cull_mask_value(EyesArena.Ocular.YOKE_LAYER+i)==(i!=1),"Eye only suppresses its own bracket")
 	game._update_hud()
 	_check(ui.command_rows.blink.status.text == "2.0 s" and ui.compass_label.text.begins_with("WEST"), "compass follows camera and Blink cools down")
 	_check(ui.overlay_material.get_shader_parameter("blink") == 1.0, "eyelid closes on socket transfer")
@@ -235,6 +237,8 @@ func _test_eye(game) -> void:
 	game._update_hud()
 	_check(ui.overlay_material.get_shader_parameter("blink") == 0.0, "reduced motion keeps socket switch unobstructed")
 	ui.settings.reduced_motion = false
+	_check(not game.director.can_use("trap") and ui.command_rows.trap.status.text=="0.9 s","command display agrees with the transfer")
+	game.director.step(TrialDirector.OPENING)
 	game.director.energy = 7
 	game.director.step(0.01)
 	game._update_hud()
@@ -252,6 +256,11 @@ func _test_eye(game) -> void:
 	_check(not game._summon(point) and game.director.energy == 100, "real cast enforces proximity without spending")
 	actor.global_position = Vector3(0,0,-12)
 	_check(game._summon_status(point,true) == "ready" and game._summon(point), "unoccupied ground admits the summon")
+	game._update_hud()
+	_check(game.arena.eyes[0].charge>0.0 and ui.eye_label.text.begins_with("SURGE"), "paid summon charges the physical socket and HUD")
+	game.elapsed += 1.0
+	game._update_hud()
+	_check(game.iris_signal().is_empty() and not ui.eye_label.text.begins_with("SURGE"), "the surge expires")
 	if not game.shadows.is_empty():
 		var shadow: Dictionary = game.shadows[0]
 		game._update_shadows(0.5)

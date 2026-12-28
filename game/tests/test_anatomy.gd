@@ -19,20 +19,43 @@ func _run() -> void:
 	_check(arena.eyes.size() == 4,"four eye sockets")
 	var eye = arena.eyes[1]
 	_check(eye.lids.size() == 2 and eye.lids[0] != eye.lids[1],"independent upper and lower lid surfaces")
+	for i in 4:
+		var socket = arena.eyes[i]
+		var globe: MeshInstance3D = socket.get_node("Sclera")
+		_check(globe.mesh is ArrayMesh and globe.material_override.albedo_texture==preload("res://assets/materials/ocular_sclera.png"),"vessels share a continuous globe")
+		_check(socket.iris.get_shader_parameter("stroma")==preload("res://assets/materials/ocular_iris.png"),"polar iris texture")
+		_check(socket.cornea.custom_aabb.has_point(Vector3(0,0,-1.62)),"moving patch stays within culling bounds")
+		_check(socket.lids[0].get_shader_parameter("hide")==preload("res://assets/materials/ocular_lid.png") and socket.lids[0].get_shader_parameter("side")!=socket.lids[1].get_shader_parameter("side"),"wet opposing surfaces")
+		if i>0:
+			_check(socket.filament!=arena.eyes[0].filament and socket.iris!=arena.eyes[0].iris,"socket intensity is independent")
 	arena.set_socket(1)
 	_check(eye.aperture == 0.0,"socket change starts closed")
 	eye.animate(0.55,false)
 	_check(eye.aperture > 0.9,"new socket opens before reacquisition")
-	var width: float = eye.pupil.scale.x
+	var width: float = eye.diameter
 	arena.pulse_iris(1)
 	eye.animate(0.18,false)
-	_check(eye.pupil.scale.x < width and eye.aperture > 0.75,"contraction keeps active eye open")
+	_check(eye.diameter < width and eye.aperture > 0.75,"contraction keeps active eye open")
 	arena.reduced_motion = true
 	arena.set_socket(0)
 	arena.set_socket(1)
 	arena.pulse_iris(1)
 	eye.animate(0.2,true)
 	_check(eye.aperture == 1.0 and eye.contraction == 0.0,"reduced motion skips lid and pupil pulses")
+	arena.pulse_iris(1,true)
+	_check(eye.charge>0.0 and eye.contraction==0.0 and eye.aperture==1.0,"reduced motion retains the static ring")
+	_check(eye.filament.emission_energy_multiplier>3.0 and arena.eyes[0].charge==0.0,"expensive commands energize the current socket only")
+	eye.animate(EyesArena.Ocular.CHARGE,true)
+	_check(eye.charge==0 and eye.filament.emission_energy_multiplier<1.0,"ring discharges")
+	arena.reduced_motion = false
+	arena.pulse_iris(1,true,0.31)
+	_check(eye.charge<0.62 and eye.contraction<0.51 and eye.contraction>0.49,"late frames join mid-contraction")
+	arena.set_socket(2)
+	_check(eye.charge==0 and eye.contraction==0 and eye.aperture==0 and arena.eyes[2].aperture==0,"transfer clears effort on both sockets")
+	arena.set_socket(1,0.0)
+	_check(eye.aperture>0.95 and eye.transfer==0,"restoring a paid sight line never blinks it closed again")
+	arena.set_socket(3,TrialDirector.OPENING-0.2)
+	_check(is_equal_approx(eye.transfer,0.35) and is_equal_approx(arena.eyes[3].transfer,0.35),"both sockets resume part of a transfer")
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.current = true

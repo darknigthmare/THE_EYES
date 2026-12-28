@@ -46,6 +46,13 @@ static func _world(data: Dictionary) -> bool:
 			return false
 	if not data.effects is Dictionary:
 		return false
+	if data.effects.has("iris"):
+		var flash = data.effects.iris
+		if not _row(flash,2) or not _num(flash[0]) or not flash[1] is bool:
+			return false
+		var duration := EyesArena.Ocular.CHARGE if flash[1] else EyesArena.Ocular.EFFORT
+		if flash[0]<0 or flash[0]>data.time or data.time-flash[0]>duration+0.001 or data.opening>0.0:
+			return false
 	if data.effects.has("bell"):
 		var bell = data.effects.bell
 		if not _row(bell,2) or not _index(bell[0],1000000) or not _point(bell[1]):
@@ -159,7 +166,7 @@ static func valid(data: Dictionary, slot: int, count: int) -> bool:
 		return false
 	if data.phase not in Views.PHASES or data.winner not in ["","eye","survivors"] or not data.reason is String or not _index(data.seals,8):
 		return false
-	if not _index(data.alive,count+1) or not _num(data.time) or not _num(data.deadline) or not _index(data.socket,4) or not _num(data.opening) or not _angle(data.aim):
+	if not _index(data.alive,count+1) or not _num(data.time) or not _num(data.deadline) or not _index(data.socket,4) or not _num(data.opening) or data.opening<0 or data.opening>TrialDirector.OPENING+0.001 or not _angle(data.aim):
 		return false
 	if not data.progress is PackedFloat32Array or data.progress.size()!=3:
 		return false

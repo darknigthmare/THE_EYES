@@ -168,6 +168,16 @@ renderer inspection. These helpers deliberately stage camera and scene states.
 Screenshots are visual evidence and are never counted as input-only completion.
 Native software-renderer output does not establish a hardware performance target.
 
+### Socket close-ups
+
+Run `capture_oculus.gd` with the same capture arguments as the other image
+fixtures, at 1152 × 720 or a larger 16∶10 resolution. Check the same shots
+under OpenGL and Vulkan Forward+. Look at the side bearing in `veil`, the
+tear line in `corner`, the charge in `focus`, and the two lid margins in
+`blink` and `rest`. `test_foundry.gd` rotates each pivot over the usable
+pitch range. Actual payment, eye closure and reopening are checked in
+`test_director.gd`, `test_eye_lessons.gd` and `test_presentation.gd`.
+
 ### Beneath the Seals
 
 Four staged fixtures add 37 images. Portraits records the two casts, a

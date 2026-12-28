@@ -69,7 +69,14 @@ var last_noise: Vector3 = Vector3.ZERO
 var noise_memory: float = 0.0
 var last_seen: Vector3 = Vector3.ZERO
 var sight_memory: float = 0.0
-var socket_warning_left: float = 0.0
+var iris_at := -INF
+var iris_heavy := false
+var socket_warning_left: float:
+	get:
+		return director.opening_left if director!=null else 0.0
+	set(value):
+		if director!=null:
+			director.opening_left = value
 var mote_notice_left: float = 0.0
 var traps: Array[Dictionary] = []
 var shadows: Array[Dictionary] = []
@@ -686,6 +693,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		direct.replica.input(event)
 		return
 	if mode == "eye":
+		if socket_warning_left>0.0 and (event.is_action_pressed("eye_plate") or event.is_action_pressed("eye_focus") or event.is_action_pressed("ability") or event.is_action_pressed("mechanism")):
+			ui.toast("Wait for the lids to open.",1.25)
+			return
 		if powers!=null and event.is_action_pressed("mechanism"):
 			hazards.cycle(_aimed_trap())
 			return
@@ -833,7 +843,6 @@ func _physics_process(delta: float) -> void:
 		return
 	noise_memory = maxf(0.0,noise_memory-delta)
 	sight_memory = maxf(0.0,sight_memory-delta)
-	socket_warning_left = maxf(0.0,socket_warning_left-delta)
 	mote_notice_left = maxf(0.0,mote_notice_left-delta)
 	whispers.step(self,delta)
 	if powers!=null:
@@ -944,7 +953,7 @@ func _shutdown() -> void:
 	await get_tree().process_frame
 	get_tree().quit(1 if profiling else 0)
 
-func _set_socket(index: int, initial: bool = false) -> bool:
+func _set_socket(index: int, initial := false, opening := 0.0) -> bool:
 	if not initial and not director.switch_socket(index):
 		if mode == "eye":
 			ui.toast("Blink needs 8 energy and a ready cooldown.",2.0)
@@ -955,9 +964,14 @@ func _set_socket(index: int, initial: bool = false) -> bool:
 	eye_yaw = atan2(-target.x,-target.z)
 	eye_pitch = atan2(target.y,Vector2(target.x,target.z).length())
 	_update_eye_rotation()
-	arena.set_socket(index)
+	iris_at = -INF
+	iris_heavy = false
+	if initial:
+		socket_warning_left = opening
+	arena.set_socket(index,socket_warning_left)
+	for i in 4:
+		eye_camera.set_cull_mask_value(EyesArena.Ocular.YOKE_LAYER+i,i!=index)
 	if not initial:
-		socket_warning_left = 0.85
 		soundscape.play("blink",1,-15)
 		if mode=="survivor":
 			soundscape.play_at("gimbal",eye_origin(),1.0,-11.0)
@@ -968,6 +982,7 @@ func _update_eye_rotation() -> void:
 	eye_camera.rotation = Vector3(eye_pitch,eye_yaw,0)
 	eye_forward = -eye_camera.transform.basis.z
 	eye_camera.position = socket_points[director.eye_socket]+eye_forward*2.8
+	arena.eyes[director.eye_socket].look_at(socket_points[director.eye_socket]+eye_forward*15.0)
 
 func eye_origin() -> Vector3:
 	return socket_points[director.eye_socket]+eye_forward*2.65
@@ -978,6 +993,8 @@ func has_sight(origin: Vector3, target: Vector3) -> bool:
 	return hit.is_empty()
 
 func eye_sees(point: Vector3, check_cone: bool = true) -> bool:
+	if socket_warning_left>0.0:
+		return false
 	var direction = point-eye_origin()
 	if direction.length() > 62.0 or direction.length() < 0.1:
 		return false
@@ -1327,7 +1344,6 @@ func _mark(actor: EyesSurvivor) -> bool:
 		ledger.record_pressure(actor.get_instance_id(),director.eye_socket)
 	marked_until[actor.get_instance_id()] = elapsed+6.0
 	soundscape.play("mark",1.0,-14)
-	arena.pulse_iris(director.eye_socket)
 	if actor == player:
 		ui.toast("MARKED — the gaze grows faster. Find cover.",4)
 	return true
@@ -1960,10 +1976,25 @@ func _update_spectator() -> void:
 	spectator_camera.current = true
 	active_hint = "SPECTATING %s  /  [ 1–%d / WHEEL ] Switch allies" % [actor.display_name,bots.size()]
 
+func iris_signal() -> Array:
+	var duration := EyesArena.Ocular.CHARGE if iris_heavy else EyesArena.Ocular.EFFORT
+	return [iris_at,iris_heavy] if elapsed-iris_at<duration else []
+
+
+func show_effort(stamp: float, heavy: bool, audible := true) -> void:
+	iris_at = stamp
+	iris_heavy = heavy
+	arena.pulse_iris(director.eye_socket,heavy,elapsed-stamp)
+	if heavy and audible and mode=="survivor":
+		soundscape.play_at("iris",eye_origin(),0.74,-11.0)
+
+
 func _on_event(kind: String, payload: Dictionary) -> void:
 	if track!=null:
 		track.observe(self,kind,payload)
 	ledger.observe(kind)
+	if kind=="power" and payload.power!="blink":
+		show_effort(elapsed,payload.cost>=TrialDirector.HEAVY_COMMAND)
 	event_log.append({"time":snappedf(elapsed,0.01),"kind":kind,"data":payload.duplicate(true)})
 	if kind == "phase":
 		if squad_world != null:
@@ -2218,7 +2249,7 @@ func _update_hud() -> void:
 		var floor_hit := _aimed_floor()
 		eye_commands = {
 			"phase":director.phase, "cooldowns":director.cooldowns, "species":Hunter.KINDS[summon_kind],
-			"recovery":director.command_left,
+			"recovery":maxf(socket_warning_left,director.command_left),
 			"witness":powers.status("witness",floor_hit.position) if powers!=null and not floor_hit.is_empty() else "floor",
 			"blackout":powers.status("blackout",floor_hit.position) if powers!=null and not floor_hit.is_empty() else "floor",
 			"kind":hazards.types[trap] if trap>=0 else "",
@@ -2235,6 +2266,8 @@ func _update_hud() -> void:
 				hint = "%s   /   %s\nG   Change mechanism    ·    LMB   Trigger" % [Hazards.NAMES[eye_commands.kind].to_upper(),eye_commands.trap.to_upper()]
 				if eye_commands.kind=="rewind" and not eye_commands.rewind:
 					hint = "REWIND    /    No vulnerable work\nG   Change mechanism"
+		if socket_warning_left>0.0:
+			hint = "Lids closed   /   %.1f s to regain sight" % (ceilf(socket_warning_left*10.0)/10.0)
 		if director.phase == "preparation":
 			hint = "PREPARATION  /  Survivors have %d seconds of grace." % ceili(director.grace_left)
 	var gaze_text = "UNSEEN"
@@ -2320,7 +2353,7 @@ func _update_hud() -> void:
 		"stamina":100 if eye_mode else hud_actor.stamina/hud_actor.params.stamina*100,
 		"gaze":director.terror if eye_mode else hud_actor.gaze, "gaze_text":gaze_text,
 		"ability":ability, "objective":objective, "hint":hint, "socket":director.eye_socket, "compass":direction,
-		"socket_warning":socket_warning_left,
+		"socket_warning":socket_warning_left,"charged":iris_heavy and elapsed-iris_at<EyesArena.Ocular.CHARGE,
 		"seals":director.seals, "progress":{"silent":director.progress_for_slot("silent"),"echoes":director.progress_for_slot("echoes"),"relay":director.progress_for_slot("relay")},
 		"position":hall.to_local(socket_points[director.eye_socket] if eye_mode else hud_actor.global_position) if hall != null else hud_actor.global_position,"bots":bot_positions,
 	})

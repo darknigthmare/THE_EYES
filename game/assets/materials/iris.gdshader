@@ -1,61 +1,100 @@
 shader_type spatial;
+render_mode cull_disabled, specular_schlick_ggx;
 
-// Local coordinates keep radial crypts glued to the iris as the Eye tracks.
-uniform float awake : hint_range(0.0, 1.0) = 0.0;
-uniform float contraction : hint_range(0.0, 1.0) = 0.0;
-uniform vec3 pigment : source_color = vec3(0.52, 0.255, 0.091);
-uniform vec3 amber : source_color = vec3(0.93, 0.58, 0.24);
-uniform vec3 limbus : source_color = vec3(0.11, 0.047, 0.036);
+// Convex cornea and optically recessed iris in one opaque draw. The radial
+// coordinate stretches with the sphincter. The black aperture, its serrated
+// rim and the reflected lights all share the same curved surface.
+uniform sampler2D stroma : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float awake : hint_range(0.0,1.0) = 0.0;
+uniform float opening : hint_range(0.1,0.8) = 0.42;
+uniform float contraction : hint_range(0.0,1.0) = 0.0;
+uniform float aperture : hint_range(0.0,1.1) = 1.0;
+uniform float rotation_offset = 0.;
 varying vec2 disc;
+varying vec3 dome;
 
 void vertex() {
-	disc = VERTEX.xy / 1.35;
+	vec2 square = UV*2.-1.;
+	disc = square*sqrt(1.-0.5*square.yx*square.yx);
+	float angle = atan(disc.y,disc.x+.00001)+rotation_offset*TAU;
+	float radius = 1.273+.0047*sin(13.*angle)+.0081*sin(3.*angle+.42);
+	vec2 p = disc*radius;
+	vec2 inverse_squared = 1./vec2(6.25,4.515625);
+	float span = sqrt(max(1.-dot(p,p*inverse_squared),0.01));
+	float bulge = .209;
+	float depth = 1.375*span + .012 + bulge*(1.-dot(disc,disc));
+	VERTEX = vec3(p,-depth);
+	dome = normalize(vec3(1.375*p*inverse_squared/span+2.*bulge*p/(radius*radius),-1.));
+	NORMAL = dome;
 }
 
-float crypt_hash(vec2 x) {
-	vec3 p = fract(vec3(x.xyx)*vec3(.1031,.103,.0973));
-	p += dot(p,p.yzx+33.33);
-	return fract((p.x+p.y)*p.z);
-}
-
-float crypts(vec2 xy) {
-	vec2 cell = floor(xy);
-	vec2 t = smoothstep(vec2(0.),vec2(1.),fract(xy));
-	float a = mix(crypt_hash(cell),crypt_hash(cell+vec2(1.,0.)),t.x);
-	float b = mix(crypt_hash(cell+vec2(0.,1.)),crypt_hash(cell+vec2(1.)),t.x);
-	return mix(a,b,t.y);
+float window(vec2 p, vec2 extent, float feather) {
+	vec2 blade = smoothstep(extent,extent+feather,abs(p));
+	return (1.-blade.x)*(1.-blade.y);
 }
 
 void fragment() {
-	float r = length(disc);
-	float a = atan(disc.y, disc.x + 0.00001);
-	float wave = r + 0.035 * sin(17.0 * a) + 0.025 * sin(43.0 * a + r * 9.0);
-	float angle = a + 0.02 * sin(16.0 * wave) + 0.015 * sin(7.0 * a);
-	float fibres = sin(51.0 * angle) * sin(37.0 * a + r * 4.0);
-	float fine = sin(167.0 * angle + wave * 10.0) * (1.0 - smoothstep(0.009, 0.035, fwidth(a)));
-	float band = 1.0 - smoothstep(0.025, 0.09, abs(wave - 0.55 + contraction * 0.075));
-	// Circular coordinates keep the texture continuous across the -PI seam.
-	vec2 ray = vec2(cos(angle),sin(angle));
-	float radial = crypts(ray*(42.+wave*3.));
-	float fleck = crypts(disc*32.+ray*36.);
-	float detail = 1.-smoothstep(.006,.023,fwidth(r));
-	float spokes = (radial-.5)*.51 + (fleck-.5)*.51*detail;
-	float spoke = clamp(.31+.2*fibres+.09*fine+.23*band+spokes,0.,1.);
-	float mask = (1.0 - smoothstep(0.82, 0.99, r)) * smoothstep(0.12, 0.35, r);
-	vec3 tissue = mix(pigment, amber, spoke);
-	float spots = smoothstep(.71,.91,fleck)*detail;
-	tissue *= 1.-.78*spots;
-	float fold = abs(sin(53.*wave+radial));
-	float collarette = (1.-smoothstep(.026,.06,abs(wave-.51+.052*radial)));
-	tissue *= 1.-(.075+.13*detail)*fold*fold-.29*collarette;
-	tissue = mix(tissue,tissue*vec3(.52,.63,.64),smoothstep(.59,.98,r));
-	ALBEDO = mix(limbus, tissue, mask) * (0.53 + 0.47 * awake);
-	EMISSION = tissue * mask * awake * (0.23 + 0.58 * spoke + 0.36 * contraction);
-	// A broad window reflection moves across the damp curved disc.
-	vec3 refl = reflect(-VIEW,NORMAL);
-	float pane = smoothstep(.982,.998,dot(refl,normalize(vec3(.24,.23,1.))));
-	pane *= smoothstep(.009,.025,abs(refl.x-.24))*smoothstep(.004,.016,abs(refl.y-.22));
-	EMISSION += vec3(.36,.39,.39)*pane*mask;
-	ROUGHNESS = .129 + .06 * spoke;
-	SPECULAR = 0.86;
+	vec3 n = normalize(dome);
+	mat3 eye_to_view = mat3(VIEW_MATRIX)*mat3(MODEL_MATRIX);
+	vec3 to_lens = normalize(transpose(eye_to_view)*VIEW);
+	NORMAL = normalize(eye_to_view*n);
+	vec3 incident = refract(-to_lens,n,0.727);
+	vec2 seat = disc+incident.xy*(.104-.074*dot(disc,disc));
+	float r = length(seat);
+	float angle = atan(seat.y,seat.x+0.000001);
+	float turn = angle/TAU+rotation_offset;
+	float ripple = sin(angle*9.+.7)*.006+sin(angle*23.+.217)*.003;
+	float width = opening*(1.+ripple+.013*seat.y);
+	float feather = clamp(fwidth(r)*1.14,.001,.062);
+	float depth = (r-width)/(1.-width);
+	// A derivative at the polar seam would select the last mip.
+	vec2 lookup = vec2(turn,clamp(depth,.004,.994));
+	vec2 dx = dFdx(lookup);
+	vec2 dy = dFdy(lookup);
+	dx.x -= round(dx.x);
+	dy.x -= round(dy.x);
+	vec3 thread = textureGrad(stroma,lookup,dx,dy).rgb;
+	float stroma_height = .76*thread.r+.24*thread.g;
+	float striae = smoothstep(.074,.92,stroma_height);
+	float collarette = (1.-smoothstep(.15,.83,depth))*(.53+.47*thread.g);
+	vec3 green = mix(vec3(.103,.087,.067),vec3(.498,.546,.423),striae);
+	vec3 amber = mix(vec3(.182,.091,.026),vec3(.801,.524,.245),striae);
+	vec3 tissue = mix(green,amber,clamp(.062+collarette*.83+.49*(thread.g-.39),0.,1.));
+	tissue *= 1.-.72*thread.b;
+	float rim = smoothstep(.72,1.0,r+.069*(thread.g-.55));
+	tissue = mix(tissue,vec3(.068,.063,.055),.83*rim);
+	float membrane = smoothstep(width-feather,width+feather,r);
+	tissue *= .38+.62*smoothstep(-.012,.067,depth);
+	vec3 dye = mix(vec3(.010,.006,.009),tissue,membrane);
+	// The occlusion follows both moving lid edges without a second shadow map.
+	float span = sqrt(max(0.,1.-.255*disc.x*disc.x));
+	float top = aperture*.879*span;
+	float bottom = aperture*.681*span;
+	float wet = smoothstep(-.18,.19,min(top-disc.y,bottom+disc.y));
+	float shade = .47+.53*wet;
+	float alive = .46+.54*awake;
+	vec3 reflection = reflect(-to_lens,n);
+	vec2 frame = reflection.xy-vec2(.306,.335)*(-reflection.z);
+	frame.y += frame.x*.15+.31*frame.x*frame.x;
+	frame.x += .47*frame.y*frame.y+.012*sin(25.*frame.y);
+	// A curved fanlight with a missing vane and a narrow catch from its hood.
+	vec2 arch = frame*vec2(.89,1.1);
+	float vault = 1.-smoothstep(.119,.14,length(vec2(arch.x,max(0.,arch.y))));
+	float vanes = smoothstep(.005,.019,abs(mod(arch.x+.021,.047)-.0235));
+	float gap = 1.-window(arch-vec2(.054,.074),vec2(.018,.075),.027);
+	float light = vault*vanes*gap*smoothstep(-.106,-.06,arch.y);
+	light += (1.-smoothstep(.004,.016,abs(length(arch)-.155)))*smoothstep(.025,.081,arch.y)*.37;
+	light += window(reflection.xy+vec2(.48,.07),vec2(.028,.145),.049)*.087;
+	light *= smoothstep(.28,.62,-reflection.z);
+	float gloss = pow(1.-max(0.,dot(to_lens,n)),4.);
+	if (!OUTPUT_IS_SRGB) {
+		dye = pow(max(dye,vec3(0.)),vec3(2.2));
+	}
+	ALBEDO = dye*shade*alive;
+	EMISSION = dye*shade*(.081+awake*(.37+.41*contraction));
+	EMISSION += (vec3(.402,.477,.505)*light+vec3(.096,.119,.13)*gloss)*(.24+.76*wet)*alive;
+	ROUGHNESS = .116;
+	SPECULAR = .54;
+	CLEARCOAT = .61;
+	CLEARCOAT_ROUGHNESS = .115;
 }

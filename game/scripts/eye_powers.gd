@@ -69,7 +69,6 @@ func issue(power: String, at: Vector3) -> bool:
 		return false
 	if not game.director.try_use(power,true):
 		return false
-	game.arena.pulse_iris(game.director.eye_socket)
 	if power=="witness":
 		attention.clear()
 		witness = Witness.new()

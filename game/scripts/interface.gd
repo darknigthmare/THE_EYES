@@ -1380,7 +1380,9 @@ func update_hud(info: Dictionary) -> void:
 	guidance_panel.visible = not guidance_label.text.is_empty() and not minimap.visible
 	objective_label.text = bindings.prompt(info.objective,is_eye_mode)
 	hint_label.text = bindings.prompt(info.hint,is_eye_mode)
-	eye_label.text = "ACTIVE SOCKET  %02d  /  %s" % [info.socket+1,["NORTH","EAST","SOUTH","WEST"][info.socket]]
+	var charged: bool = info.get("charged",false) and not recovering
+	eye_label.text = ("SURGE  /  %02d  /  %s" if charged else "ACTIVE SOCKET  %02d  /  %s") % [info.socket+1,["NORTH","EAST","SOUTH","WEST"][info.socket]]
+	eye_label.add_theme_color_override("font_color",GOLD if charged else MUTED)
 	if recovering:
 		gaze_bar.value = info.stamps*(100.0/3.0)
 		eye_label.text = "CONFIRMED    /    %d OF 3" % info.stamps

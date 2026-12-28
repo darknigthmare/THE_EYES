@@ -2,6 +2,7 @@ class_name EyesArena
 extends Node3D
 ## Physical observatory and its shared inspection-hall materials.
 
+const Ocular = preload("res://scripts/eye_anatomy.gd")
 const Ward = preload("res://scripts/ward.gd")
 const SOCKETS: Array[Vector3] = [Vector3(0,8,-21),Vector3(23,8,0),Vector3(0,8,21),Vector3(-23,8,0)]
 const STATIONS: Dictionary = {"silent":Vector3(-17,0,-13),"echoes":Vector3(17,0,-13),"relay":Vector3(0,0,14)}
@@ -470,25 +471,22 @@ func _build_eyes() -> void:
 	var rays: Array[Transform3D] = []
 	for j in range(24):
 		var angle: float = float(j)*TAU/24.0
-		var pos := Vector3(cos(angle)*1.02,sin(angle)*1.02,-1.4)
+		var pos := Vector3(cos(angle)*2.814,sin(angle)*2.814,-0.326)
 		rays.append(Transform3D(Basis.from_euler(Vector3(0,0,angle-PI/2)), pos))
-	var iris_rays := _box_batch(Vector3(0.035,0.45,0.05), rays)
+	var iris_rays := _box_batch(Vector3(0.044,0.156,0.041), rays)
 	for i in range(4):
-		var eye := preload("res://scripts/eye_anatomy.gd").new()
+		var eye := Ocular.new()
 		eye.position = SOCKETS[i]
 		add_child(eye)
 		eye.look_at(Vector3(0,1.5,0))
-		var base = ring(Vector3(0,0,0.75),2.5,3.05,mats.brass,eye)
-		base.rotation_degrees.x = 90
-		var outer = ring(Vector3(0,0,0.9),3.25,3.35,mats.brass,eye)
-		outer.rotation_degrees.x = 90
 		eye.build(self,i)
-		_place_batch(eye, "IrisRays", Vector3.ZERO, iris_rays, mats.brass).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		eye.contacts = _place_batch(eye,"IrisRays",Vector3.ZERO,iris_rays,eye.filament)
+		eye.contacts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		eyes.append(eye)
-		var number := inscription("%02d"%(i+1),Vector3(0,-2.773,0.42),Color("ddd1b8"),44,eye)
+		var number := inscription("%02d"%(i+1),Vector3(0,-2.874,-0.406),Color("ddd1b8"),44,eye)
 		number.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 		number.rotation.y = PI
-		number.pixel_size = 0.009
+		number.pixel_size = 0.0059
 		number.outline_size = 2
 
 func _build_traps() -> void:
@@ -573,13 +571,12 @@ func configure_trials(mapping: Dictionary, names: Dictionary) -> void:
 		receiver.position.y = 1.827
 		receiver.material_override = mats.brass
 
-func set_socket(index: int) -> void:
+func set_socket(index: int, opening := TrialDirector.OPENING) -> void:
 	for i in range(eyes.size()):
-		eyes[i].select_socket(i == index,reduced_motion)
+		eyes[i].select_socket(i == index,reduced_motion,opening)
 
-func pulse_iris(index: int) -> void:
-	if not reduced_motion:
-		eyes[index].contraction = 1.0
+func pulse_iris(index: int, heavy := false, delay := 0.0) -> void:
+	eyes[index].pulse(reduced_motion,heavy,delay)
 
 func open_exit(opened: bool, instant := false) -> void:
 	for strip in door_trim:

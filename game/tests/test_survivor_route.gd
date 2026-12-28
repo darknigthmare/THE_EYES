@@ -142,7 +142,10 @@ func _walk_to(target: Vector3, allow_cover: bool = true) -> bool:
 			for unused: int in range(5):
 				await _frame()
 			return true
-		if allow_cover and game.player.gaze > 50.0:
+		# The door is timed. With a wound to spare, or in the last twelve
+		# seconds, sprint for it while retaining local hazard avoidance.
+		var leave_now: bool = game.director.phase=="escape" and target.distance_to(Arena.EXIT_POSITION)<2.0 and (game.player.health>30.0 or game.director.escape_left<=12.0)
+		if allow_cover and not leave_now and game.player.gaze > 50.0:
 			_release_movement()
 			await _break_gaze()
 			path = game._path(game.player.global_position, target)
@@ -166,12 +169,12 @@ func _walk_to(target: Vector3, allow_cover: bool = true) -> bool:
 			game.player.rotation.y = atan2(-direction.x, -direction.z)
 		Input.action_press("move_forward")
 		var carrying: bool = game.player.carrying >= 0
-		if not danger and allow_cover and (carrying or game.player.gaze > 35.0):
+		if not danger and not leave_now and allow_cover and (carrying or game.player.gaze > 35.0):
 			Input.action_press("crouch")
 			Input.action_release("sprint")
 		else:
 			Input.action_release("crouch")
-			if (danger or not allow_cover) and game.player.stamina > 10.0:
+			if (leave_now or danger or not allow_cover) and game.player.stamina > 10.0:
 				Input.action_press("sprint")
 			else:
 				Input.action_release("sprint")

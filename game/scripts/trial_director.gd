@@ -12,6 +12,8 @@ const PracticeRules = preload("res://scripts/practice_state.gd")
 const PREPARATION_SECONDS: float = 8.0
 const MAX_ENERGY: float = 100.0
 const COMMAND_RECOVERY := 0.65
+const OPENING := 0.85
+const HEAVY_COMMAND := 25.0
 const RAGE_REFILL := 20.0
 const RAGE_REGEN := 1.0
 const ENERGY_PER_SECOND: float = 4.0
@@ -45,6 +47,7 @@ var grace_left: float = PREPARATION_SECONDS
 var escape_left: float = 65.0
 var energy: float = MAX_ENERGY
 var terror: float = 0.0
+var opening_left := 0.0
 var command_left := 0.0
 var rage := false
 var _attention := {}
@@ -118,6 +121,7 @@ func _configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_coun
 	terror = 0.0
 	seals = {"silent": false, "echoes": false, "relay": false}
 	command_left = 0.0
+	opening_left = 0.0
 	rage = false
 	_attention.clear()
 	cooldowns = {}
@@ -195,6 +199,9 @@ func step(delta: float) -> void:
 	var regen := ENERGY_PER_SECOND + pressure_tier*0.25 + (RAGE_REGEN if rage else 0.0)
 	energy = clampf(energy + regen*live_delta,0.0,MAX_ENERGY)
 	command_left = maxf(command_left-live_delta,0.0)
+	opening_left = maxf(opening_left-live_delta,0.0)
+	if opening_left<EPSILON:
+		opening_left = 0.0
 	if not extended:
 		terror = clampf(terror + 0.7*live_delta,0.0,100.0)
 	for id in _attention:
@@ -228,7 +235,7 @@ func notice(actor_id: int, delta: float, contested: bool) -> void:
 
 
 func can_use(power: String, has_line_of_sight: bool = true) -> bool:
-	if is_practice() or not _is_live() or not POWER_SPECS.has(power) or command_left>EPSILON:
+	if is_practice() or not _is_live() or not POWER_SPECS.has(power) or command_left>EPSILON or opening_left>0.0:
 		return false
 	if training and power in ["witness","blackout","summon"]:
 		return false
@@ -245,6 +252,8 @@ func try_use(power: String, has_line_of_sight: bool = true) -> bool:
 	var cost: float = float(spec["cost"])
 	energy = maxf(0.0, energy - cost)
 	cooldowns[power] = float(spec["cooldown"])
+	if power=="blink":
+		opening_left = OPENING
 	if extended:
 		command_left = COMMAND_RECOVERY
 	event_raised.emit("power", {

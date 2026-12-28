@@ -53,6 +53,8 @@ func _run() -> void:
 			_check(game.director.energy==100.0 and game.marked_until.is_empty(),"no illegal spend")
 			_check(game._set_socket(2) and game.director.energy==92.0,"paid transfer")
 			lesson._look(lesson.witness.target_point())
+			_check(not game.eye_sees(lesson.witness.target_point()) and not lesson.command(MOUSE_BUTTON_RIGHT),"new angle is closed during transfer")
+			game.director.step(TrialDirector.OPENING)
 			_check(game.eye_sees(lesson.witness.target_point()),"same body visible from other side")
 		if stage==3:
 			_check(game._aimed_actor()==lesson.witness and not lesson.command(MOUSE_BUTTON_RIGHT),"exposed operator, not enough energy")
@@ -64,6 +66,9 @@ func _run() -> void:
 			game.director.step(1000)
 			_check(game.director.phase=="hunt","no timeout")
 			_check(game._set_socket(0),"north socket reachable")
+			lesson._look(game.trap_points[0]+Vector3.UP*0.2)
+			_check(not lesson.command(MOUSE_BUTTON_LEFT) and game.traps[0].state=="idle","cannot buy a hazard behind closed lids")
+			game.director.step(TrialDirector.OPENING)
 			lesson._look(game.trap_points[1]+Vector3.UP*0.2)
 			_check(not lesson.command(MOUSE_BUTTON_LEFT) and game.traps[1].state=="idle","rejected other lane")
 			lesson._look(game.trap_points[0]+Vector3.UP*0.2)
@@ -80,6 +85,7 @@ func _run() -> void:
 	await physics_frame
 	game.director.step(2.0)
 	game._set_socket(0)
+	game.director.step(TrialDirector.OPENING)
 	game.lesson._look(game.trap_points[1]+Vector3.UP*0.2)
 	_check(game.lesson.command(MOUSE_BUTTON_LEFT),"other seed teaches east route")
 	game.start_match("eye","Veil","standard",7)

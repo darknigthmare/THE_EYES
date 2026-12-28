@@ -164,6 +164,7 @@ func _eye_and_privacy() -> void:
 	_check(seen.actors.size()==1 and seen.actors[0].size()==5 and seen.actors[0][0]==1,"limited pose without exact health")
 	_check(_send(EYE,"focus",1)==Referee.SUCCESS and d.energy==initial-20,"mark resolves through the ordinary gaze path")
 	var own := views.for_peer(BODY)
+	_check(own.effects.iris==[game.elapsed,false] and views.for_peer(EYE).effects.iris==own.effects.iris,"the light tell carries time and band only")
 	_check(own.own.marked>0 and not own.has("eye") and not seen.has("team") and not seen.has("own"),"owner-only resources and squad communication")
 	for row in [own,seen]:
 		_check(var_to_bytes(row).size()<Views.MAX_BYTES,"bounded steady snapshot")

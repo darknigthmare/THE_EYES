@@ -162,7 +162,6 @@ func _host(delta: float) -> void:
 	var ref: Link.Referee = link.referee
 	game.elapsed += delta
 	d.step(delta)
-	game.socket_warning_left = maxf(0.0,game.socket_warning_left-delta)
 	ref.prepare(game.elapsed)
 	if state=="move":
 		if not actor.remote_move.is_zero_approx():

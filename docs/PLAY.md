@@ -310,6 +310,14 @@ carry, solve, and attempt escape under the selected contract.
 | Right click: mark | 20 | 6 s | Visible survivor |
 | Q / AZERTY A: shadow | 45 | 16 s | Visible open floor, at least 3 m from survivors |
 | Socket change | 8 | 2 s | A different authored viewpoint |
+| F, False Witness | 18 | 17 s | Open standing room in sight for a 10 s decoy |
+| T, Blackout | 30 | 24 s | Visible floor, a 2.4 s warning before 7 s of dim light |
+
+Use **G** over an idle plate to choose another legal mechanism. Follow the
+warning for that specific plate. **SURGE** next to the socket name means a
+power costing at least 25 energy just fired. Look for its warning in the
+room. A socket transfer closes the lids and blocks sight and purchases for
+0.85 s. Exploit that interval to cross a lane. Already armed plates stay live.
 
 Press **R** to cycle through five summons at no energy cost. Each arrives
 after a two-second warning. The outer ring shows the full reach and the
@@ -323,9 +331,11 @@ caption counts down to contact, even with sound disabled.
 | Seamstress | Crouch beneath the line or press **E** at a pin to cut it. |
 | Usher | Stop moving or crouch inside its radius. |
 
-Influence regenerates at 4/s, capped at 100. Gaze wounds when its meter fills;
-breaking sight lowers it. At most two shadows coexist. Terror remains atmosphere
-telemetry, not an additional spendable power.
+Energy regenerates at a base rate of 4/s, capped at 100. Gaze wounds when
+its meter fills. Breaking sight lowers it. At most two shadows coexist.
+Register matches share a 0.65 s recovery between purchases. Rage at the
+open door restores up to 20 energy and adds 1/s until the match ends.
+Terror tracks sustained pressure and costs no energy.
 
 ## Settings, records and verification
 

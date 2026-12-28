@@ -62,6 +62,12 @@ func _schema() -> void:
 	for peer in fixture.states:
 		var slot: int = fixture.room.slot_of(peer)
 		unsafe = fixture.states[peer][1].duplicate(true)
+		unsafe.effects.iris = [unsafe.time,true]
+		_check(Shape.valid(unsafe,slot,7),"public command effort")
+		for flash in [[-2,true],[unsafe.time+0.01,true],[unsafe.time-1.,false],[NAN,false],[unsafe.time,0],[unsafe.time,true,1],{}]:
+			unsafe.effects.iris = flash
+			_check(not Shape.valid(unsafe,slot,7),"reject an invalid command tell")
+		unsafe.effects.erase("iris")
 		unsafe.effects.bell = [1,Vector3(24,1.2,-6)]
 		_check(Shape.valid(unsafe,slot,7),"legitimate sound sector")
 		unsafe.effects.bell = [2,EyesArena.STATIONS.silent+Vector3.UP*1.6]
@@ -116,6 +122,19 @@ func _seat(peer: int) -> void:
 	frame = frame.duplicate(true)
 	frame.rev += 1
 	_check(client.apply(frame) and game.soundscape.captions.key.is_empty(),"repeated views do not restart the bell")
+	frame = frame.duplicate(true)
+	frame.rev += 1
+	frame.effects.iris = [frame.time-0.18,true]
+	_check(client.apply(frame),"replicate physical socket effort")
+	client.hud()
+	var node = game.arena.eyes[frame.socket]
+	_check(node.charge>0.7 and node.charge<0.75 and game.ui.eye_label.text.begins_with("SURGE"),"late tell has a matching HUD and remaining time")
+	node.animate(0.1,false)
+	var before: float = node.charge
+	frame = frame.duplicate(true)
+	frame.rev += 1
+	game.soundscape.captions.clear()
+	_check(client.apply(frame) and node.charge==before and game.soundscape.captions.key.is_empty(),"the same tell cannot restart on another packet")
 	# Resume the canned sequence, which has its own monotonically increasing IDs.
 	for index in range(2,fixture.states[peer].size()):
 		fixture.states[peer][index].rev += 6

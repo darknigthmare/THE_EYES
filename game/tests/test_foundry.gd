@@ -124,6 +124,27 @@ func _ward() -> void:
 		unique[frost] = true
 
 
+func _socket() -> void:
+	cases += 1
+	var before := total
+	_model(arena.eyes[0].cup)
+	_model(arena.eyes[0].yoke)
+	_check(total-before<22000,"cup and upper carriage share a 22k triangle budget")
+	for i in 4:
+		var eye = arena.eyes[i]
+		var first = arena.eyes[0]
+		_check(eye.cup.mesh==first.cup.mesh and eye.yoke.mesh==first.yoke.mesh,"shared socket castings")
+		_check(eye.yoke.get_layer_mask_value(EyesArena.Ocular.YOKE_LAYER+i) and not eye.yoke.get_layer_mask_value(1),"individually culled overhead bracket")
+		var pose: Transform3D = eye.transform
+		for pitch in [-1.4,-0.87,0.0,0.35]:
+			eye.rotation = Vector3(pitch,0.31+i*1.6,0)
+			eye.animate(0.,false)
+			_check(eye.yoke.global_basis.y.normalized().dot(Vector3.UP)>0.99999,"carriage stays vertical across pitch")
+			_check(eye.cup.global_basis.z.normalized().dot(-eye.global_basis.z.normalized())>0.99999,"cup stays aligned to paid optical axis")
+		eye.transform = pose
+		eye.animate(0.,false)
+
+
 func _cradles() -> void:
 	cases += 1
 	var start := total
@@ -240,6 +261,7 @@ func _run() -> void:
 	_indicators()
 	_ward()
 	_cradles()
+	_socket()
 	_ledger_cards()
 	_lift()
 	_reset()

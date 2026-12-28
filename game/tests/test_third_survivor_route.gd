@@ -184,7 +184,7 @@ func _retreat_from_hold() -> void:
 
 
 func _walk_to(target: Vector3, allow_cover: bool = true) -> bool:
-	if game.contract != "third":
+	if game.contract != "third" or game.director.phase=="escape":
 		return await super._walk_to(target, allow_cover)
 	if not _live() or game.punishment:
 		return false

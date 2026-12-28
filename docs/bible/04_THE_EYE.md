@@ -16,6 +16,22 @@ The observatory uses four sockets across its prototype contracts. The final game
 
 A transfer closes the source Eye, plays a traveling mechanical cue, and opens the destination after a short transition. The Eye cannot activate a trap during the closed interval. Previously committed hazards continue according to their announced state, so changing sockets does not cancel damage silently. Survivors can recognize the destination by sound and by a local socket light before the new gaze becomes dangerous.
 
+### Current socket behaviour
+
+The four Observatory bearings support separate living eyes. The inner cup
+follows the sight ray. The overhead support rotates in yaw. At transfer both
+sets of lids close, the destination opens over 0.55 seconds and sight returns
+at 0.85 seconds. During that interval the Eye cannot acquire a target or buy
+a power. Existing traps continue. The same rule covers solo play, the four
+Eye lessons and private matches. Blink's full cooldown remains two seconds.
+
+A successful command other than Blink contracts the pupil for 0.625 seconds.
+At 25 energy or more, the brass contacts brighten for 0.92 seconds, accompanied
+by a positional sound and **SURGE** alongside the socket number. Reduced motion
+keeps this light and label while suppressing the pulse and the transfer blink.
+The private view receives the public gesture time and one heavy-command flag.
+No target or command name travels in this cue.
+
 ## Current prototype tuning
 
 The v0.1 domain implementation establishes the following values; the v0.2 prototype retains them unless its release notes state a tuning change. The alternate trial rules are specified in [Prototype contracts](12_PROTOTYPE_CONTRACTS.md). Runtime verification must confirm the renderer and input layer call these rules correctly.
@@ -38,7 +54,7 @@ The v0.1 domain implementation establishes the following values; the v0.2 protot
 
 All combat powers require verified line of sight in the prototype rules. Blink changes sockets and does not require target line of sight. These are implementation values, not balance conclusions from a large population of players. The Eye wins if all survivors are eliminated or the active deadline expires. The first valid survivor escape wins the round for the survivor side; the human survivor must hold E at the open north doorway for 1.5 seconds.
 
-Prototype **Terror** rises as atmosphere telemetry and appears in the Eye HUD. It is not spendable, does not unlock an ultimate, and does not change AI behavior or damage. Opening the exit starts the escape deadline but does not currently grant an energy refill or a separate Rage power. Prototype socket changes reposition the Eye and provide a 0.85-second reacquisition warning without gaze gain; the fuller production eyelid-transition presentation remains separate work.
+Prototype **Terror** rises as atmosphere telemetry and appears in the Eye HUD. It is not spendable, does not unlock an ultimate, and does not change AI behavior or damage. Opening the exit starts the escape deadline but does not currently grant an energy refill or a separate Rage power. The Register adds the attention and Rage variant described below. The same socket timing applies to both rulesets.
 
 In the local 0.8.0 build, **R** cycles through the five summons without
 spending energy. An actual cast checks the two-creature limit, line of
@@ -65,7 +81,17 @@ The Eye cannot spend more than it has, chain commands during a global recovery i
 | **Blackout** | Temporarily reduce ambient visibility in one sector | Sector warning, minimum navigation light remains | Carry light, use memorized route, wait behind cover |
 | **Rage** | Final phase pressure modifier | Automatically tied to escape state | Use route knowledge and preserved resources |
 
-Only the powers actually exposed by the current build should appear as available controls. False Witness, Blackout, Rage, and advanced Terror combinations are production extensions. A design list does not justify displaying an unusable ability in the prototype menu.
+The current build allows **False Witness** (18 energy, 17 seconds to
+recharge, lifetime 10 seconds) and **Blackout** (30 energy, 24 seconds to
+recharge) outside practice and Eye lessons. The 7.5 m blackout sector gives
+a 2.4 second warning before seven seconds of dim light. Witnesses occupy a
+legal standing point, carry no collider and cannot alter a trial.
+
+Register rules use a 0.65 second recovery between purchases, a longer
+reacquisition for Blink, and a 14 second memory for awarding Terror again
+on the same contact. Contested desk time also adds Terror. Rage at the
+start of evacuation restores up to 20 energy and adds one point per second.
+Further escalation powers remain design goals.
 
 ## Trap authorization
 

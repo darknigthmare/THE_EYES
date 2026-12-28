@@ -45,7 +45,6 @@ func _look(point: Vector3) -> void:
 func step(delta: float) -> void:
 	if game.director.phase != "hunt":
 		return
-	game.socket_warning_left = maxf(0.0,game.socket_warning_left-delta)
 	if lesson == 2:
 		beat -= delta
 		if beat <= 0.0:
@@ -61,6 +60,8 @@ func step(delta: float) -> void:
 func prompt() -> String:
 	if game.director.phase == "preparation":
 		return "Staged exercise   /   Wait for the Eye to open."
+	if game.socket_warning_left>0.0:
+		return "The lids are closed. Wait for the new socket to open."
 	if lesson < 3 and not refused:
 		if game.director.eye_socket != start_socket:
 			return "Return to socket 1 first. Test the cover before moving."
@@ -76,7 +77,7 @@ func prompt() -> String:
 
 
 func command(button: int) -> bool:
-	if passed or game.director.phase!="hunt":
+	if passed or game.director.phase!="hunt" or game.socket_warning_left>0.0:
 		return false
 	if lesson == 4:
 		if button != MOUSE_BUTTON_LEFT or game._aimed_trap()!=goal_plate:

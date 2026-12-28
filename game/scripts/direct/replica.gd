@@ -103,14 +103,17 @@ func apply(data: Dictionary) -> bool:
 	d.relay_progress = data.progress[2]
 	if not first and data.socket!=last.socket:
 		game.soundscape.play("blink",1,-15)
-		game.arena.pulse_iris(data.socket)
 	if first or data.socket!=last.socket:
-		game._set_socket(data.socket,true)
+		game._set_socket(data.socket,true,data.opening)
+		if not first and not eye:
+			game.soundscape.play_at("gimbal",game.eye_origin(),1.0,-11.0)
 	if first or not eye or data.socket!=last.socket:
 		game.eye_yaw = data.aim.x
 		game.eye_pitch = data.aim.y
 		game._update_eye_rotation()
 	game.socket_warning_left = data.opening
+	if data.effects.has("iris") and (first or data.effects.iris!=last.effects.get("iris",[])):
+		game.show_effort(data.effects.iris[0],data.effects.iris[1],not first)
 	if eye:
 		d.energy = data.eye.energy
 		d.terror = data.eye.terror

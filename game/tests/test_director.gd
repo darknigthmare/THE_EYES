@@ -228,7 +228,13 @@ func _test_socket_switch() -> void:
 	_check(d.switch_socket(3) and d.eye_socket == 3, "valid switch changes socket")
 	_near(d.energy, 92.0, "switch costs eight energy")
 	_check(not d.switch_socket(1) and d.eye_socket == 3, "switch cooldown preserves active socket")
-	d.step(2.0)
+	d.step(TrialDirector.OPENING-0.01)
+	var charge := d.energy
+	for power in TrialDirector.POWER_SPECS:
+		_check(not d.try_use(power) and d.energy==charge,"cannot buy "+power+" while changing sockets")
+	d.step(0.01)
+	_check(d.opening_left==0.0 and d.can_use("trap") and not d.can_use("blink"),"opening boundary precedes blink cooldown")
+	d.step(2.0-TrialDirector.OPENING)
 	_check(d.switch_socket(1) and d.eye_socket == 1, "switch unlocks after two seconds")
 
 

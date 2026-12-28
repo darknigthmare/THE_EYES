@@ -115,6 +115,11 @@ func _hunters() -> Array:
 func _illusions() -> Dictionary:
 	var powers = game.powers
 	var effects := {}
+	# One timestamp and a cost band. The public socket and its bracket
+	# never need a target, a projectile destination or a power ID.
+	var flash: Array = game.iris_signal()
+	if not flash.is_empty():
+		effects.iris = flash
 	if game.whispers.clock.ringing>0.0:
 		effects.bell = game.whispers.clock.pulse()
 	if powers.witness!=null:
