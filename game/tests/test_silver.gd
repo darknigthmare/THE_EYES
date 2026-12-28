@@ -117,6 +117,15 @@ func _run() -> void:
 	glass = Plate.plate(room,"First",Transform3D.IDENTITY,Vector2(3.2,2.8))
 	var neighbour := Plate.plate(room,"Other",Transform3D(Basis.IDENTITY,Vector3(3.72,0,0)),Vector2(2.31,2.63))
 	neighbour.hide()
+	# A visible practical with shadows is part of every working hall.
+	# Compatibility silently clears the return if its light has no atlas.
+	var practical := SpotLight3D.new()
+	practical.position = Vector3(0,4.32,2.4)
+	practical.rotation.x = -PI*.5
+	practical.spot_angle = 69.
+	practical.spot_range = 10.
+	practical.shadow_enabled = true
+	room.add_child(practical)
 	_marker(SPOTS[0],Vector3(.64,.54,.016),Color.RED)
 	_marker(SPOTS[1],Vector3(.48,.49,.016),Color.GREEN)
 	_marker(Vector3(0,0,-.045),Vector3(3.18,2.78,.036),Color.BLUE)

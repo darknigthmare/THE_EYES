@@ -203,6 +203,11 @@ func _section(id: String, stage: int) -> void:
 				await _use(points[i])
 				if _live() and game.hall.points[i].label == arrow + " / scratch":
 					await _tap()
+					for tick in 90:
+						if not _live() or not rules.hint().contains("rises"):
+							break
+						await _wait(1)
+					await _walk(points[i].position+Vector3.FORWARD*3.95)
 					return
 		"chains":
 			var light := 0 if points[0].label == "LIGHT" else 1

@@ -17,9 +17,11 @@ const CUES = [
 	"filecase","vice","return_spring","exchange","slip","flint","snuff","potsherd","drape","shuffle","winder","meshing","dog","backset",
 	"intake","portcullis",
 	"strap","craquelure","throat",
-	"towpin","twist","haulback","shuttle"
+	"towpin","twist","haulback","shuttle",
+	"groove","sash","knuckle","double"
 ]
-const DECAY_RANGE = {"towpin":17.,"twist":24.,"haulback":18.,"shuttle":28.,
+const DECAY_RANGE = {"groove":15.,"sash":27.,"knuckle":28.,"double":17.,
+	"towpin":17.,"twist":24.,"haulback":18.,"shuttle":28.,
 	"strap":12.,"craquelure":24.,"throat":32.,
 	"intake":33.,"portcullis":38.,
 	"filecase":21.,"vice":16.,"return_spring":26.,"exchange":29.,"slip":9.,"flint":17.,"snuff":19.,"potsherd":11.,"drape":26.,"shuffle":23.,"winder":14.,"meshing":21.,"dog":14.,"backset":25.,"runner":27.,"buckle":11.,"crown_felt":10.,"spire_felt":10.,"halo_felt":10.,"vessel_felt":10.,"chalk":12.,"shears":16.,"carriage":31.,"jolt":35.,"kindle":28.,"uncouple":12.,"shiver":15.,"clutch":16.0,"blind":24.0,"pane":19.0, "drip":22.0, "apparition":33.0, "scrape":42.0, "hollow":42.0, "wings":16.0}
@@ -28,7 +30,8 @@ const PLATE_FINISH := {"carnival":"ratchet","archive":"escapement","dollhouse":"
 const VOICES = {"exchange":2,"shuffle":2,"echo":4, "pickup":2, "warning":2, "seal":3, "deposit":2, "splash":3, "lunge":2, "inhale":2, "rattle":2}
 const COOLDOWN_MS = {"potsherd":150,"meshing":115,"treadle":70,"iris":5500,"shutter":115,"typewheel":90,"paper":320,"gauze":420,"capacitor":2000,"pickup":80, "hurt":120, "fail":120, "warning":100}
 const FOREGROUND = ["counterfeit","crazing","clapper","arm","press","chain","cinder","resonance","reversal","siphon","thread","switchgear","inhale","rattle","lunge","warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
-const INTERACTIONS = ["towpin","twist","haulback","shuttle",
+const INTERACTIONS = ["groove","sash","knuckle","double",
+	"towpin","twist","haulback","shuttle",
 	"strap","craquelure","throat",
 	"intake","portcullis",
 	"filecase","vice","return_spring","exchange","slip","flint","snuff","potsherd","drape","shuffle","winder","meshing","dog","backset","crown","spire","halo","vessel","crown_felt","spire_felt","halo_felt","vessel_felt","buckle","runner",

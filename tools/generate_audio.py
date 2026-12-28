@@ -967,6 +967,37 @@ def generate_towing():
     write("shuttle",1.36,rush)
 
 
+def generate_silvering():
+    '''Fingernail on glass, lead sash, a warning knock and an impossible breath.'''
+    nail, joint, grit = band(1877.,163.), band(319.,81.), band(4022.,595.)
+    def groove(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        effort = pulse(t,.032,.258)*(.89+.19*math.sin(306.*t))
+        return .39*nail(x*effort)+.53*joint(x*(pulse(t,.0,.036)+.32*pulse(t,.31,.043)))+.11*grit(x*effort)
+    write("groove",.398,groove)
+
+    weight, rope, slot = band(83.,21.), band(585.,87.), band(1049.,551.)
+    def lift(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        slide = x*pulse(t,.05,1.)*(.75+.21*math.cos(139.*t-38.*t*t))
+        clunk = x*(.8*pulse(t,.0,.101)+pulse(t,1.016,.134))
+        return .88*weight(clunk+.38*slide)+.31*rope(slide)+.12*slot(slide+clunk)
+    write("sash",1.341,lift)
+
+    glass, tinkle, wood = band(746.,27.), band(1344.,13.), band(187.,42.)
+    def knuckle(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        hit = x*(pulse(t,.0,.041)+.56*pulse(t,.18,.062)+.93*pulse(t,.296,.071))
+        return .53*glass(hit)+.12*tinkle(hit)+.81*wood(hit)
+    write("knuckle",.682,knuckle)
+
+    cavity, sibilant, air = band(236.,42.), band(2142.,686.), band(845.,195.)
+    def hollowness(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        drag = pulse(t,.0,1.173)*(1.-.26*math.sin(57.*t-22.*t*t))
+        return .55*cavity(x*drag)+.16*sibilant(x*pulse(t,.27,.68))+.34*air(x*drag)
+    write("double",1.363,hollowness)
+
 def main():
     WRITTEN.clear()
     DEST.mkdir(parents=True, exist_ok=True)
@@ -999,6 +1030,7 @@ def main():
     generate_intake()
     generate_masks()
     generate_towing()
+    generate_silvering()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

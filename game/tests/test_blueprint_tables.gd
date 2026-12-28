@@ -56,6 +56,7 @@ func _initialize() -> void:
 	_intake()
 	_masks()
 	_tow()
+	_reflections()
 	_powers()
 	_equipment()
 	_controls()
@@ -206,6 +207,16 @@ func _intake() -> void:
 		_verify(Cycle.PLANS[plan] in [1,2,4,3] and cycle.admits(Cycle.PRIMARY[plan]),"open lane in plan "+str(plan))
 		_add("IndexPlans",["intake_"+str(plan),plan,cycle.next(),Cycle.PLANS[plan],Cycle.LEGENDS[plan],
 			Cycle.PERIOD,Cycle.NOTICE,Cycle.TRAVEL,100*Gates.LIFT,100*Gates.CLEARANCE])
+
+
+func _reflections() -> void:
+	const G = preload("res://scripts/glass_record.gd")
+	_table("MirrorGallery","MirrorFrame","Bank:i Lane:i ForwardCm:f RightCm:f ApproachCm:f WidthCm:f LiftCm:f ClearCm:f StepCm:f TravelSeconds:f ReadingSeconds:f WarningSeconds:f DecoySeconds:f KnockSeconds:f ReachSeconds:f FadeSeconds:f")
+	for row in 3:
+		for lane in 3:
+			var at := G.frame(row,lane)
+			_add("MirrorGallery",["frame_%d%d"%[row+1,lane+1],row,lane,-at.z*100.,at.x*100.,G.RECESS*100.,
+				G.HALF*200.,G.LIFT*100.,G.CLEARANCE*100.,G.PASS*100.,G.TRAVEL,G.WINDOW,G.CALL,G.DECOY,G.WARNING,G.RELEASE,G.LINGER])
 
 
 func _tow() -> void:

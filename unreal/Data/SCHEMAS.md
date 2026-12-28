@@ -506,6 +506,29 @@ Create **ST_TowBankRow** for 4 rows.
 | WarningSeconds | Float |
 | SweepSeconds | Float |
 
+## [DT_MirrorGallery](DT_MirrorGallery.csv)
+
+Create **ST_MirrorFrameRow** for 9 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| Bank | Integer |
+| Lane | Integer |
+| ForwardCm | Float |
+| RightCm | Float |
+| ApproachCm | Float |
+| WidthCm | Float |
+| LiftCm | Float |
+| ClearCm | Float |
+| StepCm | Float |
+| TravelSeconds | Float |
+| ReadingSeconds | Float |
+| WarningSeconds | Float |
+| DecoySeconds | Float |
+| KnockSeconds | Float |
+| ReachSeconds | Float |
+| FadeSeconds | Float |
+
 ## [DT_EyePowers](DT_EyePowers.csv)
 
 Create **ST_EyePowerRow** for 6 rows.
@@ -607,7 +630,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 123 rows.
+Create **ST_SoundCueRow** for 127 rows.
 
 | Member | Blueprint type |
 | --- | --- |

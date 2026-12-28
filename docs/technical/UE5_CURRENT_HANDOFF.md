@@ -192,6 +192,10 @@ Use `DT_FuneralMasks` for the three shapes, scope, limitations and constants. Ke
 
 `DT_TowBanks` carries four centre points in centimetres and the shared constraint values. In `BP_Trial_ThreadsOfFate` latch the operator and either a free volunteer or a sled. On the server, sample both feet and the slack curve against world solids, tax only the leading walk speed, limit charge time on hitches, and cap injury at remaining HP minus one. Replicate the two IDs, carriage transform, last bank, normalized load, tray lock mask, falling side and winch deadline. Stop a lid before any overlap. Keep deck access along the middle. Require both bodies clear before rearming. Substitute the current endpoint when the second ID leaves. Keep the paid shuttle and the solo reel consumed through handover. Use `towpin`, `twist`, `haulback` and `shuttle` for latch, overload, recovery and the actual pass.
 
+### T12 · Mirrors of Deceit
+
+Use `DT_MirrorGallery` for the apertures in `BP_Trial_MirrorsOfDeceit`. Replicate each row's two public pieces of evidence per lane. Hold the correct lane on the server. On a validated second interaction raise only the signed sash. Keep collision and the navigation link closed until ClearCm, and require a grounded approach from the south and an exit beyond the sill at the same opening. Do not copy an approach flag across owners. Keep the chalk tag separate from a committed lock. Mark a free assistant busy until they trace the nick or a rescue interrupts. Use `groove`, `knuckle`, `double` and `sash` at the actual aperture. Render the nearest scene capture with a global clip plane and hide it in its own reflection. A low preset retains the engraved proof, tactile read and all warnings.
+
 ## Enhanced Input
 
 Create `IMC_Common`, `IMC_Survivor`, `IMC_Eye`, `IMC_Watch` and `IMC_Echo`. The binding table uses context bits 1 for a survivor, 2 for the Eye, 4 for spectating and 8 for Echo answers. `QuickMenu` is a route through the command list. Leave that device mapping empty.

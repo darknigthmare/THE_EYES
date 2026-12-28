@@ -239,6 +239,10 @@ The Eye can animate a reflection out of sync, shatter a nonessential mirror, or 
 
 Team mode gives each branch a complementary clue. Solo practice places both clues within one safe alcove. Players who disable reflective effects see an equivalent etched display. Shattered glass is placed along edges and cannot randomly create invisible collision in the path.
 
+**Current Godot implementation.** Three banks of three rising mirrors. Compare the arrow and scratch with either neighbouring proof. E tests the plate and dispels an imitation. Another press raises the correct sash. Walk through from the south once it clears the head. This crossing secures the bank. R leaves one transferable chalk mark. In a Squad with the human operating, a free partner can walk over, crouch and report the second clue while the operator checks a different plate. A rescue takes priority.
+
+A false choice sounds three knocks and warns for 0.76 s. The double steps out, then fades without dealing damage or claiming a checkpoint. Blackout can buy a separate imitation near an unexamined frame once per bank. Inspection cancels it during its 2.4 s warning or 3.65 s appearance. The Eye cannot alter the etchings. The 120 s inspection window starts over if it runs out, clearing the reading and chalk only. Workshop has no match deadline. The compact route can be solved faster than the target. Breaking decorative mirrors and separate human inspection branches remain production work.
+
 **Unreal hookup:** each mirror holds a puzzle-state record and clue variant; reflection rendering reads that record. The authoritative solution never depends on a client screen-space reflection result.
 
 **Acceptance:** every correct choice can be explained through two clues; reduced graphics preserve the puzzle; phantoms expire; no branch creates an irreversible softlock. The challenge tests interpretation rather than memorizing a random left/right sequence.

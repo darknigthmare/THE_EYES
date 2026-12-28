@@ -308,3 +308,7 @@ two-faced sign make the current pass distinguishable from the next. Run
 ## Sewing table
 
 `tow.py` builds four indexed beds from one casting, the sled and its independently rotating bobbin, a row of six cast-iron sewing heads and the moving shuttle. The room batches the feed rails, graduations and tray drains. A single articulated MultiMesh traces the changing curvature of the hemp line. The four short physics probes use the same end fittings and sag function as the sixteen visible segments.
+
+## Silver gallery
+
+`looking.py` produces five castings including the split moulding, vertical mirror sash, velvet divider, direction mark and scratch. The mirror face is a separately registered plane. The master plate and the proof on each moving sash use the same engraving meshes. `capture_glass.gd` renders the origin, the visitor and its return, the two types of proof, the apparition, the half and fully lifted leaf and a low-profile plate.

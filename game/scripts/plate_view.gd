@@ -154,7 +154,9 @@ func _allocate(view: Camera3D) -> void:
 	target.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	target.gui_disable_input = true
 	target.canvas_cull_mask = 0
-	target.positional_shadow_atlas_size = 0
+	# Compatibility clears the whole return on a shadow-casting local
+	# light if no positional atlas exists. Forward+ can omit the pass.
+	target.positional_shadow_atlas_size = 512 if RenderingServer.get_current_rendering_method()=="gl_compatibility" else 0
 	target.msaa_3d = Viewport.MSAA_DISABLED
 	target.mesh_lod_threshold = 2.
 	view.add_child(target)

@@ -52,8 +52,8 @@ babel_1,babel,1,Read the load shown at the tower press.
 babel_2,babel,2,Choose two different supports whose ratings add up to that load. Press E again to remove a choice.
 babel_3,babel,3,Operate the press to test the pair. Replace any unsupported combination.
 mirrors_1,mirrors,1,Read the original arrow and look for the matching direction with a scratch.
-mirrors_2,mirrors,2,"Press E to inspect a mirror, then again to cross it."
-mirrors_3,mirrors,3,Other mirrors can be inspected before you commit. False passages trigger a short warning.
+mirrors_2,mirrors,2,E reads both marks and dispels a double. R leaves a chalk mark.
+mirrors_3,mirrors,3,Press E again to lift the sash. Walk through to bank it. Wrong frames release a phantom.
 abyss_1,abyss,1,Use E on the near anchor to enter the marked lane.
 abyss_2,abyss,2,Follow the line. Crouch to brace during gusts. Straying off the beam breaks balance.
 abyss_3,abyss,3,Stand still by the far stabilizer and hold E for one second.

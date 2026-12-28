@@ -5,6 +5,7 @@ extends RefCounted
 # Emit once at each transition. The HUD and admission still use simulation time.
 signal cue(kind: String, origin: Vector3)
 
+const Glass = preload("res://scripts/glass_record.gd")
 const Line = preload("res://scripts/tow_line.gd")
 const Cycle = preload("res://scripts/index_cycle.gd")
 const IDS = ["labyrinth", "threads", "illusions", "glass", "babel", "mirrors", "abyss", "chains", "marionette", "spiral", "time", "gauntlet", "carousel", "masks", "bone", "whispers"]
@@ -23,6 +24,7 @@ var completed: bool = false
 var feedback: String = ""
 var errors: int = 0
 
+var gallery: Glass
 var faces: Faces
 var cycle: Cycle
 var _pattern: Array[int] = []
@@ -62,6 +64,7 @@ func configure(id: String, seed_value: int) -> bool:
 	rng.seed = seed_value
 	for i in range(12):
 		_pattern.append(rng.randi_range(0, 99999))
+	gallery = Glass.new(_pattern) if id=="mirrors" else null
 	_reset_section()
 	return true
 
@@ -90,6 +93,8 @@ func hand_over() -> void:
 	# A replacement cannot inherit a carried object or another actor's stance.
 	if not completed:
 		_reset_section()
+		if gallery!=null:
+			gallery.at_lip = false
 		_return_to_plate = trial_id == "gauntlet" and stage == 1
 		feedback = "New operator. Continue from the last checkpoint."
 
@@ -188,11 +193,27 @@ func _brake(index: int) -> Vector3:
 	return Vector3(sin(angle) * 7.0, 0, cos(angle) * 7.0)
 
 
-func _mirror(index: int) -> String:
-	var arrow := _pick(1, 2)
-	if index == (_pick() + 1) % 3:
-		arrow = 1 - arrow
-	return ["LEFT", "RIGHT"][arrow] + (" / smooth" if index == (_pick() + 2) % 3 else " / scratch")
+func false_witness(lane: int) -> bool:
+	if gallery==null or completed or _selected==lane or not gallery.mark(lane):
+		return false
+	cue.emit("knuckle",Glass.frame(stage,lane))
+	return true
+
+
+func age_glass(delta: float) -> void:
+	if gallery==null or completed or not is_finite(delta) or delta<=0.:
+		return
+	var released := gallery.tick(delta)
+	if released>=0:
+		cue.emit("double",Glass.frame(stage,released))
+	if gallery.locked[stage]>=0:
+		return
+	gallery.left -= delta
+	if gallery.left<=0.:
+		gallery.left = Glass.WINDOW
+		gallery.chalk = -1
+		_selected = -1
+		_error("Time up. Inspect this gallery again.")
 
 
 func _gust() -> bool:
@@ -269,7 +290,10 @@ func stations() -> Array[Dictionary]:
 			result.append(_station(Vector3(0, 0, -3), "TEST %d" % _load(), "lever"))
 		"mirrors":
 			for i in range(3):
-				result.append(_station(_lane(i, z), _mirror(i) if _selected == i else "FRAME %d" % (i + 1), "mirror", _selected == i))
+				var label := gallery.evidence(i) if _selected==i else "FRAME %d"%(i+1)
+				if gallery.locked[stage]==i:
+					label = "OPEN"
+				result.append(_station(_lane(i,z),label,"mirror",_selected==i or label=="OPEN",gallery.active()==i))
 		"abyss":
 			result.append(_station(_anchor(), "START", "anchor", _active))
 			result.append(_station(_anchor(1), "HOLD E", "anchor", _active, _active and _gust()))
@@ -432,16 +456,21 @@ func interact(index: int) -> void:
 			else:
 				_supports.append(index)
 		"mirrors":
-			if _remaining > 0.0:
+			if gallery.locked[stage]>=0 or gallery.phantom>0.:
 				return
-			if _selected != index:
+			var point := Glass.frame(stage,index)
+			if _selected!=index or gallery.false_frame==index:
+				var imitation := gallery.false_frame==index
+				gallery.unmark(index)
 				_selected = index
-				feedback = _mirror(index)
-			elif index == _pick():
-				_bank()
+				cue.emit("groove",point)
+				feedback = ("Double dispelled · " if imitation else "")+gallery.evidence(index)
+			elif gallery.open(index):
+				cue.emit("sash",point)
+				feedback = "Genuine. Walk through the lifted frame."
 			else:
-				_error("False reflection. Wait for the phantom to fade.")
-				_remaining = 1.5
+				cue.emit("knuckle",point)
+				_error("False reflection. Step away from the glass.")
 				_selected = -1
 		"abyss":
 			if index == 0 and not _active:
@@ -633,6 +662,10 @@ func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: b
 				else:
 					_active = false
 					_error("Wave hit. Stay at a solid shield and duck if it is low.")
+		"mirrors":
+			age_glass(delta)
+			if gallery.cross(_feet,grounded):
+				_bank()
 		"abyss":
 			if _active:
 				if _gust() and fmod(_elapsed - delta, 5.0) < 3.0:
@@ -758,9 +791,7 @@ func hint() -> String:
 				load_total += i + 1
 			return "Clamped %d/2 · Load %d / %d\nE to toggle a block or test at the press." % [_supports.size(), load_total, _load()]
 		"mirrors":
-			if _remaining > 0.0:
-				return "Phantom fading · %s" % wait
-			return "Look for %s plus a scratch.\nE inspect · E again to enter" % ["LEFT", "RIGHT"][_pick(1, 2)]
+			return "%s + scratch   /   %ds\n%s"%[Glass.TURN[gallery.source[stage]],ceili(gallery.left),gallery.instruction()]
 		"abyss":
 			if not _active:
 				return "E at START, then follow the beam."
@@ -854,9 +885,9 @@ static func catalogue() -> Array[Dictionary]:
 		], "E clamp / remove / test", "Each balanced platform stays braced."),
 		_entry("mirrors", "Mirrors of Deceit", "Inspect three galleries for a genuine reflection.", [
 			"Read the original arrow and look for the matching direction with a scratch.",
-			"Press E to inspect a mirror, then again to cross it.",
-			"Other mirrors can be inspected before you commit. False passages trigger a short warning.",
-		], "E inspect · E again enter", "True passages stay open."),
+			"E reads both marks and dispels a double. R leaves a chalk mark.",
+			"Press E again to lift the sash. Walk through to bank it. Wrong frames release a phantom.",
+		], "E read / lift · R mark", "Crossed frames stay open. Timeout clears the current reading."),
 		_entry("abyss", "The Abyss Walk", "Brace against gusts and secure three narrow beams.", [
 			"Use E on the near anchor to enter the marked lane.",
 			"Follow the line. Crouch to brace during gusts. Straying off the beam breaks balance.",

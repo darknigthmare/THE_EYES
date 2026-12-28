@@ -4,6 +4,7 @@ extends Node3D
 const Assembly = preload("res://scripts/hall_works.gd")
 const ASSEMBLIES := {
 	"labyrinth":preload("res://scripts/index_gates.gd"),
+	"mirrors":preload("res://scripts/glass_gallery.gd"),
 	"masks":preload("res://scripts/mask_house.gd"),
 	"threads":preload("res://scripts/sewing_table.gd"),
 }
@@ -223,11 +224,6 @@ func _build_fixture(point: Dictionary) -> Dictionary:
 			height = 2.85
 		"shield":
 			height = _shield(root,point)
-		"mirror":
-			var pane := arena.material(Color("869692"),0.085,0.88)
-			arena.box(Vector3(0,1.1,-0.8),Vector3(1.8,2.2,0.23),m.brass,false,root)
-			arena.box(Vector3(0,1.1,-0.8),Vector3(1.66,2.03,0.26),pane,false,root)
-			height = 2.55
 		"brake":
 			# The moving mechanism sweeps through the walking lane. Keep it
 			# flush to the rail rather than driving a chest-high post through
@@ -282,7 +278,7 @@ func _cue(kind: String, origin: Vector3) -> void:
 		"gust": game.soundscape.play_at("duct",source,1.38,-9)
 		"intake": game.soundscape.play_at("intake",source,1.,-11)
 		"shift": game.soundscape.play_at("portcullis",source,1.,-11)
-		"throat","strap","craquelure","towpin","twist","shuttle","haulback": game.soundscape.play_at(kind,source,1.,-11)
+		"chalk","groove","knuckle","sash","double","throat","strap","craquelure","towpin","twist","shuttle","haulback": game.soundscape.play_at(kind,source,1.,-11)
 		"cut": game.soundscape.play_at("cut",source,0.91,-8)
 
 
@@ -447,7 +443,7 @@ func _present(used: bool, delta := 0.) -> void:
 		game.soundscape.play("fail")
 	elif rules.stage > previous_stage:
 		game.soundscape.play("checkpoint")
-	elif used and rules.faces==null and rules.tow==null:
+	elif used and rules.faces==null and rules.tow==null and rules.gallery==null:
 		game.soundscape.play("pickup",0.76,-15)
 	if not rules.feedback.is_empty() and (rules.feedback != previous_feedback or rules.errors != previous_errors):
 		game.ui.toast(rules.feedback,2.0)

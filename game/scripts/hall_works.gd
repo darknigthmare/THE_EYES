@@ -110,5 +110,25 @@ func resolve(_actor: EyesSurvivor) -> void:
 	pass
 
 
+func _eligible(actor: EyesSurvivor) -> bool:
+	var squad: EyesSquadWorld = game.squad_world
+	return squad!=null and is_instance_valid(actor) and actor.is_bot and actor.active and squad.eligible(actor) and (
+		not squad.assignments.values().has(actor.get_instance_id()))
+
+
+func partner(near: Vector3) -> EyesSurvivor:
+	var best := INF
+	var at: Vector3 = hall.to_global(near)
+	var volunteer: EyesSurvivor
+	for data in game.bots:
+		var mate: EyesSurvivor = data.actor
+		if _eligible(mate):
+			var distance := mate.global_position.distance_squared_to(at)
+			if distance<best:
+				best = distance
+				volunteer = mate
+	return volunteer
+
+
 func assist(_data: Dictionary, _delta: float) -> bool:
 	return false

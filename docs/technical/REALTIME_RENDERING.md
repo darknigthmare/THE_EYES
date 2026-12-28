@@ -15,6 +15,6 @@ The picture controller selects by facing, footprint, position in the main view a
 | 2 | 352 px | 24 | 12 | 9.5 m |
 | 3 | 544 px | 30 | 15 | 12.5 m |
 
-A new surface or a position change over 20 cm forces a refresh. Water uses 57% of the listed distance. Other visible plates retain their direct surface shading and fixed clues. Screen-space reflections, volumetric fog, bloom and secondary GI are disabled on the auxiliary view. Actual cadence depends on frame time.
+A new surface or a position change over 20 cm forces a refresh. Water uses 57% of the listed distance. Other visible plates retain their direct surface shading and fixed clues. Screen-space reflections, volumetric fog, bloom and secondary GI are disabled on the auxiliary view. On OpenGL the auxiliary viewport needs a 512 px positional shadow atlas. A zero-size atlas produces an empty image under a shadowed local lamp on this backend. Forward+ keeps the secondary atlas off. Actual cadence depends on frame time.
 
 Run `test_silver.gd` headless and with a native renderer. The latter compares rendered red and green markers against analytically projected intersections at four angles. A third, blue marker behind the plane must stay invisible. `capture_silver.gd` takes an absolute directory and exercises pool selection, a footfall, transfer to the basin and the return to title. Software OpenGL and Vulkan can check projection, shader compilation and lifetime. They cannot establish a frame budget on a target GPU.

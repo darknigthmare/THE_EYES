@@ -55,12 +55,6 @@ func hint(index: int) -> String:
 	return "Guide the sled to SECURE"
 
 
-func _eligible(actor: EyesSurvivor) -> bool:
-	var squad: EyesSquadWorld = game.squad_world
-	return squad!=null and is_instance_valid(actor) and actor.is_bot and actor.active and squad.eligible(actor) and (
-		not squad.assignments.values().has(actor.get_instance_id()))
-
-
 func alternate(actor: EyesSurvivor, index: int) -> bool:
 	if rules._active:
 		if rules.tow.fall!=Line.Fall.CLEAR:
@@ -82,15 +76,7 @@ func alternate(actor: EyesSurvivor, index: int) -> bool:
 	if waiting>0.:
 		_disconnect()
 		return true
-	var best := INF
-	var at: Vector3 = hall.to_global(rules.tow.near)
-	for data in game.bots:
-		var mate: EyesSurvivor = data.actor
-		if _eligible(mate):
-			var distance := mate.global_position.distance_squared_to(at)
-			if distance<best:
-				best = distance
-				volunteer = mate
+	volunteer = partner(rules.tow.near)
 	if volunteer==null:
 		rules.feedback = "No free partner. E to tow the sled."
 		return true

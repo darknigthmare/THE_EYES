@@ -18,7 +18,7 @@ const NOTES := {
 	"illusions":["Secure three real spans.","E   Probe a marked support.","Hollow tiles fracture.","Stand still on a safe tile for 1s."],
 	"glass":["Survive three waves, then exit.","E   Start a wave at a panel.","Glass lets the wave through.","Duck at a low iron shield."],
 	"babel":["Raise three platforms.","E   Clamp a pair, then test.","A bad sum rejects the load.","Unclamp one and try again."],
-	"mirrors":["Cross three true reflections.","E   Inspect, then enter.","A false passage sounds a warning.","Match the arrow and scratch."],
+	"mirrors":["Cross three true reflections.","E   Read / lift     R   Mark","Walk under the raised mirror.","Match the arrow and scratch."],
 	"abyss":["Stabilize three beams.","Hold E still at the far end.","A gust can break your balance.","Ctrl   Brace inside the lane."],
 	"chains":["Release the carriage.","E   Pin light, heavy, then brake.","The first latch expires in 8s.","Find both pins before starting."],
 	"marionette":["Copy three stage phrases.","E   Preview, then copy each pose.","One miss restarts the phrase.","Follow only square brackets."],

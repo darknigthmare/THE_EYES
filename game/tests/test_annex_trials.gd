@@ -153,6 +153,8 @@ static func _section(rules: Rules, visit: Callable) -> void:
 				_use(rules, visit, i)
 				if rules.stations()[i].label == arrow + " / scratch":
 					_use(rules, visit, i)
+					rules.step(1.11,points[i].position,false,0,false)
+					_walk(rules,points[i].position,points[i].position+Vector3.FORWARD*3.2)
 					return
 		"chains":
 			var first := 0 if points[0].label == "LIGHT" else 1
@@ -242,7 +244,7 @@ func _recover(id: String) -> void:
 				rules.interact(i)
 				if rules.stations()[i].label.contains("smooth"):
 					rules.interact(i)
-					rules.step(1.6, points[i].position, false, 0, false)
+					rules.step(3.0, points[i].position, false, 0, false)
 					break
 		"abyss":
 			rules.interact(0)

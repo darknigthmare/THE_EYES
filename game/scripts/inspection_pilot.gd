@@ -83,9 +83,28 @@ func step(game, actor: EyesSurvivor, delta: float) -> void:
 			var orientation := "LEFT" if rules.hint().contains("LEFT") else "RIGHT"
 			index = 0
 			for i in range(3):
+				if points[i].label=="OPEN":
+					var lip := Rules.Glass.frame(rules.stage,i)
+					var aligned := absf(feet.x-lip.x)<.47 and feet.z<lip.z+1.12
+					if rules.gallery.at_lip or (aligned and feet.z>=lip.z):
+						_approach(hall,actor,lip+Vector3.FORWARD*1.41,false)
+					else:
+						_approach(hall,actor,lip+Vector3.BACK*.74,false)
+					return
 				if points[i].lit:
-					index = i if points[i].label == orientation + " / scratch" else (i + 1) % 3
-					break
+					index = i if points[i].label==orientation+" / scratch" else (i+1)%3
+			# Step out of the previous reveal before moving across the next
+			# gallery. An operator promoted on another floor uses the grid.
+			var line: float = points[0].position.z
+			if rules.stage>0 and feet.z>line+3.99:
+				var last := Rules.Glass.frame(rules.stage-1,rules.gallery.locked[rules.stage-1])
+				if feet.z>last.z+1.57:
+					var target: Vector3 = hall.to_global(last+Vector3.FORWARD*1.74)
+					var path := {"path":game._path(actor.global_position,target),"path_index":0,"target":target}
+					actor.move_target = actor.global_position+game._path_direction(actor.global_position,path)*1.6
+				else:
+					_approach(hall,actor,last+Vector3.FORWARD*2.35,false)
+				return
 		"chains":
 			var first := 0 if points[0].label == "LIGHT" else 1
 			if points[2].lit:

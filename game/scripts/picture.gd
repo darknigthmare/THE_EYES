@@ -79,6 +79,18 @@ func begin(game) -> void:
 			lamp.hide()
 			game.add_child(lamp)
 			lights.append(lamp)
+	rescan(game)
+
+
+# New room assemblies attach their own practical lamps. Discard old light,
+# shadow and diffuser references together before the previous set is freed.
+func rescan(game) -> void:
+	_repair()
+	_choose(null)
+	bounce.reset()
+	shades.clear()
+	keys.clear()
+	fixtures.clear()
 	var room: Node = game.hall if game.hall != null else game.arena
 	for lamp in game.get_tree().get_nodes_in_group("Practical"):
 		if room.is_ancestor_of(lamp):
