@@ -2,6 +2,7 @@ extends Node3D
 ## Cosmetic camera rig. All item ownership, interaction rays and projectile
 ## physics stay in the world. The one mesh and its 37 pivots share a rest pose.
 
+const FIRST_PERSON := 1<<(preload("res://scripts/plate_view.gd").FOREGROUND-1)
 const Pattern = preload("res://scripts/glove_pattern.gd")
 const Rig = preload("res://scripts/survivor_rig.gd")
 const CUFF := ["67645a","553d2b","68644e","948771","4c2b25","574330","323534","5d4533"]
@@ -72,6 +73,7 @@ func fit(actor: EyesSurvivor) -> void:
 		wrists.append(joints[arm+1])
 		fingers.append(joints[arm+2])
 		thumbs.append(joints[arm+15])
+	costume.layers = FIRST_PERSON
 	costume.mesh = FIELD
 	costume.name = "WorkingGloves"
 	costume.skin = skeleton.create_skin_from_rest_transforms()
@@ -113,6 +115,7 @@ func show_cargo(source: Node3D) -> void:
 		if not part is MeshInstance3D or part.mesh==null:
 			continue
 		var copy := MeshInstance3D.new()
+		copy.layers = FIRST_PERSON
 		copy.mesh = part.mesh
 		var mat: Material = part.material_override
 		if mat is StandardMaterial3D:
@@ -142,6 +145,7 @@ func show_cargo(source: Node3D) -> void:
 		copy.position -= bounds.get_center()
 	if cell_glass!=null:
 		var number := source.get_node("CellIdentity").duplicate(0) as Label3D
+		number.layers = FIRST_PERSON
 		number.position -= bounds.get_center()
 		cargo.add_child(number)
 	var longest := maxf(.1,bounds.get_longest_axis_size())

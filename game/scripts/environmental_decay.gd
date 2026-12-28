@@ -130,7 +130,12 @@ func build(arena, half_size: Vector2, has_portals: bool = false) -> void:
 	rubble.cull_mode = BaseMaterial3D.CULL_DISABLED
 	solids.generate_normals()
 	_mesh("Spalling",solids.commit(),rubble)
-	_mesh("Seepage",films.commit(),_film)
+	var seepage := _mesh("Seepage",films.commit(),_film)
+	const Plates = preload("res://scripts/plate_view.gd")
+	seepage.layers = 1<<(Plates.MIRROR-1)
+	for i in _pools.size():
+		var frame := Transform3D(Basis(Vector3.RIGHT,-PI*.5),_pools[i])
+		Plates.register(seepage,"Pool%d"%i,frame,_radii[i]*(2./.61),_film,i+1)
 
 	var bead := SphereMesh.new()
 	bead.radius = 0.023
@@ -169,6 +174,9 @@ func _patch(surface: SurfaceTool, center: Vector3, right: Vector3, up: Vector3, 
 		_pools.append(center)
 		_radii.append(Vector2(right.length(),up.length())*0.61)
 	var offset := Vector2(_rng.randf(),float(pool))
+	if pool:
+		# Integer multiples of ten preserve the three periodic grain bands.
+		offset.x += 10.*_pools.size()
 	for uv: Vector2 in [Vector2.ZERO,Vector2.DOWN,Vector2.ONE,Vector2.ONE,Vector2.RIGHT,Vector2.ZERO]:
 		surface.set_normal(right.cross(up).normalized())
 		surface.set_uv(uv)

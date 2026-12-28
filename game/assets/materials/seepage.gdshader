@@ -3,6 +3,10 @@ render_mode depth_draw_never, blend_mix;
 
 // One seamless noise map serves every joint. UV2 offsets each colony and
 // distinguishes horizontal pools from the vertical faces, in a single draw.
+uniform sampler2D reflection : source_color, filter_linear, repeat_disable, hint_default_black;
+uniform bool reflecting = false;
+uniform bool still = false;
+uniform float wet_index = -1.;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform vec3 damp : source_color = vec3(0.048, 0.063, 0.064);
 uniform vec3 spores : source_color = vec3(0.3, 0.285, 0.19);
@@ -52,6 +56,12 @@ void fragment() {
 		// Narrow, broken glints along an oily tideline.
 		float tide = (1.-smoothstep(.0,.055,abs(margin-.65)))*grit;
 		EMISSION = vec3(.12,.173,.19)*(film*fresnel+.25*tide);
+		if (reflecting && abs(floor(UV2.x*.1)-wet_index)<.1) {
+			// This batch uses increasing V along -Z. Both axes reverse.
+			vec2 wobble = still ? vec2(0.) : slope.xy*.11;
+			vec3 reflected = texture(reflection,vec2(1.)-UV+wobble).rgb;
+			EMISSION += reflected*film*(.29+.48*fresnel)*vec3(.85,.96,.93);
+		}
 		ALBEDO = damp * (1.3 + 0.7 * grit) + vec3(max(0.0, crest) * 0.18);
 		ROUGHNESS = mix(0.56, 0.075, film);
 		SPECULAR = 0.87;

@@ -81,6 +81,12 @@ func _test_instancing(game) -> void:
 	var batches := arena.find_children("*", "MultiMeshInstance3D", true, false)
 	var trap_ticks := arena.find_children("TrapTicks*", "MultiMeshInstance3D", true, false)
 	var decay = arena.get_node("EnvironmentalDecay")
+	var film: MeshInstance3D = decay.get_node("Seepage")
+	_check(film.mesh.get_surface_count()==1 and film.get_child_count()==decay._pools.size(),"one draw for all standing water")
+	for i in film.get_child_count():
+		var marker = film.get_child(i)
+		_check(marker.pool==i+1 and marker.coating==film.material_override and marker.is_in_group("Silver") and
+			marker.position==decay._pools[i] and marker.basis.z.dot(Vector3.UP)>.999,"water lens "+str(i))
 	var spray: MultiMeshInstance3D = decay.get_node("Spray")
 	_check(batches.has(spray) and spray.multimesh.instance_count == 14 and not spray.visible, "one reusable batch for all droplets")
 	batches.erase(spray)

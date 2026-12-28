@@ -928,7 +928,7 @@ func _process(delta: float) -> void:
 	elif director != null:
 		var view := get_viewport().get_camera_3d()
 		if view!=null:
-			picture.update_view(view)
+			picture.update_view(view,player,delta)
 			if hall!=null and hall.passage!=null:
 				hall.passage.update_visibility(view.global_position,view)
 		if direct.replica!=null:

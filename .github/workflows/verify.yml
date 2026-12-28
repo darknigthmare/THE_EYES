@@ -135,6 +135,8 @@ jobs:
               images.append({'view': view, 'path': target.relative_to(output).as_posix(),
                   'sha256': hashlib.sha256(data).hexdigest()})
 
+          result = native('silver', 'test_silver.gd', resolution='640x400')
+          assert result.count('Mirror pixels ')==8 and 'checks, 0 failures' in result
           result = native('spray', 'test_spray.gd', resolution='640x400')
           assert 'Bright samples: ' in result and 'checks, 0 failures' in result
           result = native('presentation', 'test_presentation.gd')

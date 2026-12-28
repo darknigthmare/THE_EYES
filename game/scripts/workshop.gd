@@ -118,10 +118,8 @@ func _condenser(arena) -> void:
 	instruments.silent = system
 	water.shader = preload("res://assets/materials/condensate.gdshader")
 	water.set_shader_parameter("stain",arena.mats.iron.ao_texture)
-	var pool: MeshInstance3D = arena.cylinder(Vector3(0,1.606,0.341),0.698,0.008,water,system)
-	pool.name = "Water"
-	pool.scale.z = 0.462
-	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pose := Transform3D(Basis(Vector3.RIGHT,-PI*.5),Vector3(0,1.61,.341))
+	preload("res://scripts/plate_view.gd").plate(system,"Water",pose,Vector2(1.396,1.396*.462),water)
 	for i in 3:
 		var x := (i-1)*0.462
 		var glass := ShaderMaterial.new()

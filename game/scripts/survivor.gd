@@ -124,12 +124,14 @@ func _visual_body() -> void:
 	ring.outer_radius = 0.36
 	ring.rings = 24
 	ring.ring_segments = 6
+	marker.layers = 2
 	marker.mesh = ring
 	marker.position.y = 0.025
 	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body_mesh.add_child(marker)
 	tag = Label3D.new()
 	tag.name = "NameTag"
+	tag.layers = 2
 	tag.font_size = 24
 	tag.pixel_size = 0.0025
 	tag.outline_size = 5

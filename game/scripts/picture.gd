@@ -18,6 +18,7 @@ var healthy_energy := 0.0
 var last_cycle := -1
 var enabled := true
 var launch_limit := Engine.max_fps
+var silver := preload("res://scripts/plate_view.gd").new()
 var bounce := preload("res://scripts/diffuse_return.gd").new()
 
 
@@ -27,6 +28,7 @@ func apply(game, settings: Dictionary) -> void:
 	Engine.max_fps = launch_limit if settings.cap == 0 else EyesInterface.CAPS[settings.cap]
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	view.scaling_3d_scale = settings.scale_3d * 0.01
+	silver.configure(level,settings.reduced_motion)
 	view.msaa_3d = SAMPLES[level]
 	game.arena.emissions.tier = level
 	view.positional_shadow_atlas_size = ATLAS[level]
@@ -91,6 +93,7 @@ func begin(game) -> void:
 func reset() -> void:
 	_repair()
 	bounce.reset()
+	silver.reset()
 	_choose(null)
 	shades.clear()
 	keys.clear()
@@ -110,7 +113,8 @@ func _choose(source: SpotLight3D) -> void:
 		shadow.shadow_enabled = true
 
 
-func update_view(camera: Camera3D) -> void:
+func update_view(camera: Camera3D, actor: EyesSurvivor = null, delta := 0.) -> void:
+	silver.refresh(camera,actor,delta)
 	for glass in shades:
 		glass.refresh()
 	if not local_shadows or keys.is_empty():

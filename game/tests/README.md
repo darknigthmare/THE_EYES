@@ -29,6 +29,7 @@ single 18-second stall during cold import and live timeout recovery.
 | `test_effort.gd` | Role caps, sprint and recovery over four tick rates, exhaustion, outgoing and incoming rescue, interruption, resting and accessible work dial |
 | `test_indices.gd` | Four T01 plans, three crossings, 576 grid paths, sight, physical clearance, cabinet text, early warning and late occupancy |
 | `test_masks.gd` | T22 mask fitting, close and distant operator changes, wall-clock independent fracture/expiry, three deposits, harmless introduction, later bites, actual Eye aim and a single charge. |
+| `test_silver.gd` | Mirror and water camera. Plane clip, asymmetric projection, culling, budget and native red/green pixel readback from four observer poses. `capture_silver.gd` checks the live pool, vessel and shutdown. |
 | `test_spray.gd` | Spray emitter limits, local inclined floor, wood and spark response and distance bounds. Native GL and Vulkan runs compare the image before and after emission and check that all emitters retire. |
 | `test_tow.gd` | T03 load and injury across six rates, hitching, reel, partner loss and rescue, sag against a partition, six opening collision surfaces, two-way tray recovery and the paid shuttle. |
 | `test_tow_route.gd` | Ordinary squad inputs call a volunteer and walk all three spans while the partner navigates independently. |
