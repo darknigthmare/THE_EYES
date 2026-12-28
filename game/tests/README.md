@@ -15,7 +15,9 @@ Run `python3 tools/check_direct.py` and `python3 tools/check_direct.py --scene`
 for the two real four-process sessions. Run `python3 tools/check_direct.py --full`
 for eight active scenes. These require real time and the
 loopback interface. [Fixture details](../../docs/technical/PRIVATE_ROOM.md)
-include which movement is staged. `capture_direct.gd` opens no network peer.
+include which movement is staged. Add `--cold` to `--scene` to check a
+single 18-second stall during cold import and live timeout recovery.
+`capture_direct.gd` opens no network peer.
 
 ## Gameplay, anatomy and sound
 
@@ -177,6 +179,16 @@ tear line in `corner`, the charge in `focus`, and the two lid margins in
 `blink` and `rest`. `test_foundry.gd` rotates each pivot over the usable
 pitch range. Actual payment, eye closure and reopening are checked in
 `test_director.gd`, `test_eye_lessons.gd` and `test_presentation.gd`.
+
+### Trial of the Echoes
+
+Run `test_echoes.gd` for the extra beat, paid placement, default timing,
+muted captions, rematch and visible AI memory. `test_direct_authority.gd`
+checks recipient isolation and rejects an answer at the old deadline.
+`capture_echoes.gd` stages the genuine impression, its forgery, a keyboard
+reply and a controller layout. Check that the diagonal crosses the symbol,
+that the binding is readable below it and that input stays disabled during
+the demonstration.
 
 ### Hands and pickups
 

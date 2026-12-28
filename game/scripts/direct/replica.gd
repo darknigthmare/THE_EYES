@@ -303,15 +303,7 @@ func _symbol(value: Array) -> void:
 		if not game.direct.overlay:
 			game.ui.echo_panel.show()
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	game.echo_showing = cue[2]<4
-	var note := "Watch the sequence." if cue[2]<0 else "OBSERVE  %d / 4"%(cue[2]+1)
-	if not game.echo_showing:
-		note = "Repeat with 1–4. R replays. E steps away.    %d / 4"%cue[3]
-	game.arena.show_echo(cue[1])
-	game.ui.show_echo_step(cue[1],note,not game.echo_showing)
-	if cue[1]>=0:
-		game.soundscape.play("echo",1.0+cue[1]*0.16,-12)
-		game.soundscape.machine("treadle",cue[1])
+	game._present_echo(cue[1],cue[2],cue[3])
 
 
 func _clock() -> void:

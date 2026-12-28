@@ -45,7 +45,7 @@ func _eye() -> Dictionary:
 		"summon":game._summon_status(floor_hit.position,true) if visible and not floor_hit.is_empty() else "floor",
 	}
 	for name in ["witness","blackout"]:
-		commands[name] = game.powers.status(name,floor_hit.position) if visible and not floor_hit.is_empty() else "floor"
+		commands[name] = game.powers.preview(name,floor_hit.position) if visible and not floor_hit.is_empty() else "floor"
 	return {"energy":d.energy,"terror":d.terror,"rage":d.rage,"commands":commands,"motes":_motes(true)}
 
 

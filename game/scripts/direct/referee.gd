@@ -7,7 +7,6 @@ const Hazards = preload("res://scripts/hazard_array.gd")
 const Kit = preload("res://scripts/field_kit.gd")
 const LEASE := 0.6
 const FRESH := 0.29
-const ECHO_END := 4.25
 const PRESS := 1
 const CROUCH := 2
 const GUARD := 4
@@ -350,11 +349,13 @@ func _echo_legal(actor: EyesSurvivor) -> bool:
 func _restart_echo(now: float) -> void:
 	attempt += 1
 	echo_started = now
+	game.recital.begin(now)
 	actions[echo_slot].stick = Vector2.ZERO
 	actions[echo_slot].buttons = 0
 
 
 func _end_echo() -> void:
+	game.recital.stop()
 	echo_slot = Room.ABSENT
 
 
@@ -367,7 +368,7 @@ func _answer(actor: EyesSurvivor, action: String, arg: int, id: int, now: float)
 	if action=="repeat":
 		_restart_echo(now)
 		return SUCCESS
-	if action!="echo" or arg>3 or now-echo_started<ECHO_END:
+	if action!="echo" or arg not in range(4) or now-echo_started+1e-8<game.recital.duration():
 		return DENY
 	var correct: bool = game.director.input_echo(arg)
 	if game.director.seals.echoes:
@@ -382,12 +383,9 @@ func _answer(actor: EyesSurvivor, action: String, arg: int, id: int, now: float)
 func cue(slot: int, now: float) -> Array:
 	if slot!=echo_slot or echo_slot==Room.ABSENT:
 		return []
-	var t := now-echo_started-0.65
-	var index := floori(t/0.9)
-	var glyph := -1
-	if index in range(4) and fposmod(t,0.9)<0.67:
-		glyph = game.director.echo_sequence[index]
-	return [attempt,glyph,index,game.director.echo_index]
+	var t: float = now-echo_started-game.Reel.LEAD
+	var view: Vector2i = game.recital.sample(game.director.echo_sequence,t)
+	return [attempt,view.x,view.y,game.director.echo_index]
 
 
 func _hold(slot: int, kind: String, now: float, subject := -1) -> String:

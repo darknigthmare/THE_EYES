@@ -225,6 +225,13 @@ func _trials() -> void:
 	_check(_send(BODY,"use")==Referee.SUCCESS and referee.echo_slot==1,"one remote operator")
 	var old := referee.attempt
 	_check(_send(BODY,"echo",0,old)==Referee.DENY,"no early answer")
+	game.recital.plant(game.elapsed,10.,2)
+	_advance(2.51)
+	_check(views.for_peer(BODY).own.echo==[old,2,-2,0],"the recipient can distinguish a forged beat")
+	_check(referee.cue(2,game.elapsed).is_empty() and not views.for_peer(EYE).has("own"),"a decoy reveals no other seat's cue")
+	_advance(1.86)
+	_check(_send(BODY,"echo",d.echo_sequence[0],old)==Referee.DENY and d.echo_index==0,"reject the old 4.25 second deadline during a cut")
+	_advance(.8)
 	_check(_send(BODY,"repeat",0,old)==Referee.SUCCESS and old!=referee.attempt,"fresh attempt")
 	_advance(0.72)
 	for i in 4:

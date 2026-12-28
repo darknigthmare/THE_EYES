@@ -110,6 +110,9 @@ var seal_status: Dictionary = {}
 var seal_bars: Dictionary = {}
 var echo_text: Label
 var echo_symbols: Array[Button] = []
+const Stamp = preload("res://scripts/echo_stamp.gd")
+var echo_stamps: Array[Stamp] = []
+var echo_active := -1
 var result_title: Label
 var result_body: Label
 var result_stats: Label
@@ -599,8 +602,8 @@ func _update_commands(aim: Dictionary, energy: float) -> void:
 		targets.trap = "LIVE"
 	for key: String in ["witness","blackout"]:
 		var state: String = aim.get(key,"floor")
-		valid[key] = state=="ready"
-		targets[key] = {"ready":"AIM OK","opening":"REOPENING","protected":"PROTECTED","blocked":"BLOCKED","range":"OUT OF RANGE","busy":"IN EFFECT"}.get(state,"AIM AT FLOOR")
+		valid[key] = state in ["ready","register"]
+		targets[key] = {"ready":"AIM OK","register":"FALSE ECHO","opening":"REOPENING","protected":"PROTECTED","blocked":"BLOCKED","range":"OUT OF RANGE","busy":"IN EFFECT"}.get(state,"AIM AT FLOOR")
 	for power: String in command_rows:
 		var row: Dictionary = command_rows[power]
 		var spec: Dictionary = TrialDirector.POWER_SPECS[power]
@@ -756,7 +759,9 @@ func _refresh_bindings() -> void:
 	for b in [pause_manual_button,manual_menu_button]:
 		b.clip_text = true
 	for i in 4:
-		echo_symbols[i].text = bindings.describe("choice_%d"%(i+1))+"   /   "+["I","II","III","IV"][i]
+		var code: String = bindings.describe("choice_%d"%(i+1))
+		echo_symbols[i].text = "%s    [ %s ]"%[["I","II","III","IV"][i],code]
+		echo_symbols[i].add_theme_font_size_override("font_size",clampi(211/echo_symbols[i].text.length(),11,17))
 		echo_symbols[i].clip_text = true
 	echo_replay_button.text = bindings.describe("reverse")+"   REPLAY"
 	echo_close_button.text = bindings.describe("interact")+" / "+bindings.describe("pause")+"   STEP AWAY"
@@ -1058,33 +1063,60 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _build_echo() -> void:
-	echo_panel = panel(root,Vector2(390,267),Vector2(660,326),Color(0.025,0.06,0.075,0.96),Color("a996c6"))
-	label(echo_panel,"TRIAL OF THE ECHOES",Vector2(30,23),Vector2(600,48),33,PAPER,title_font)
-	echo_text = label(echo_panel,"Watch the four symbols.",Vector2(30,81),Vector2(600,64),16,MUTED)
+	echo_panel = panel(root,Vector2(352,241),Vector2(736,418),Color("121614fa"),Color("aa8d64"))
+	label(echo_panel,"TRIAL OF THE ECHOES",Vector2(32,23),Vector2(545,54),36,PAPER,title_font)
+	var ticket := label(echo_panel,"T  05    /    04",Vector2(535,37),Vector2(166,28),16,GOLD,mono_font)
+	ticket.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	echo_text = label(echo_panel,"Watch the four signs.",Vector2(34,84),Vector2(668,60),20,PAPER)
 	echo_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	echo_text.set_deferred("size",Vector2(600,64))
-	var glyphs = ["1  /  I","2  /  II","3  /  III","4  /  IV"]
-	for i in range(4):
-		var b = button(echo_panel,glyphs[i],Vector2(30+i*151,162),Vector2(140,65))
+	echo_text.set_deferred("size",Vector2(668,60))
+	for i in 4:
+		var b := button(echo_panel,"",Vector2(32+i*171,156),Vector2(159,151))
 		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_override("font",mono_font)
 		b.pressed.connect(func(): echo_pressed.emit(i))
+		var stamp := Stamp.new()
+		stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stamp.size = Vector2(90,90)
+		stamp.position = Vector2(34.5,10)
+		stamp.sign_id = i
+		b.add_child(stamp)
 		echo_symbols.append(b)
-	echo_replay_button = button(echo_panel,"REPLAY",Vector2(30,250),Vector2(288,45))
-	echo_close_button = button(echo_panel,"STEP AWAY",Vector2(330,250),Vector2(297,45))
+		echo_stamps.append(stamp)
+	echo_replay_button = button(echo_panel,"REPLAY",Vector2(32,335),Vector2(330,51))
+	echo_close_button = button(echo_panel,"STEP AWAY",Vector2(374,335),Vector2(330,51))
 	echo_replay_button.focus_mode = Control.FOCUS_NONE
 	echo_close_button.focus_mode = Control.FOCUS_NONE
 	echo_replay_button.pressed.connect(func(): echo_replay_requested.emit())
 	echo_close_button.pressed.connect(func(): echo_close_requested.emit())
 
-func show_echo_step(index: int, text_value: String, interactive: bool) -> void:
+func show_echo_step(index: int, text_value: String, interactive: bool, fake := false) -> void:
+	echo_active = index
 	echo_text.text = bindings.prompt(text_value)
-	for i in range(4):
+	echo_text.add_theme_color_override("font_color",Color("ffb49a") if fake else PAPER)
+	for i in 4:
 		var b: Button = echo_symbols[i]
 		b.disabled = not interactive
-		b.modulate = Color("f6dfa6") if i == index else Color.WHITE
-		b.add_theme_stylebox_override("normal",style(Color("55685b") if i == index else Color("14272d"),GOLD if i == index else Color("405357")))
-		b.add_theme_stylebox_override("disabled",style(Color("55685b") if i == index else Color("14272d"),GOLD if i == index else Color("405357")))
-		b.add_theme_color_override("font_disabled_color",PAPER if i == index else MUTED)
+		var active := i==index
+		var fill := Color("1f2421")
+		var rim := Color("59594b")
+		if active:
+			fill = Color("552a22") if fake else Color("544426")
+			rim = Color("efa890") if fake else GOLD
+		var plate := style(fill,rim,3 if active else 1,2)
+		var raised := style(Color("3e3a2f"),GOLD,2,2)
+		for state: StyleBoxFlat in [plate,raised]:
+			state.content_margin_left = 4
+			state.content_margin_right = 4
+			state.content_margin_top = 92
+			state.content_margin_bottom = 4
+		b.add_theme_stylebox_override("hover",raised)
+		b.add_theme_stylebox_override("pressed",raised)
+		b.add_theme_stylebox_override("normal",plate)
+		b.add_theme_stylebox_override("disabled",plate)
+		b.add_theme_color_override("font_disabled_color",PAPER if active else Color("bfbbad"))
+		echo_stamps[i].display(active,fake)
+
 
 func _build_result() -> void:
 	result_panel = _full(root,Color(0.015,0.035,0.045,0.9))

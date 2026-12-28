@@ -79,6 +79,12 @@ func _schema() -> void:
 	for row in [[121.,0.,0.,0.,-1],[0.,INF,0.,0.,1],[1.,0.,2.,0.,0],[1.,0.,1.,4.,0],[1.,1.,1.,1.,3],{},[3.]]:
 		unsafe.own.meter = row
 		_check(not Shape.valid(unsafe,1,7),"reject invalid noise gauge")
+	unsafe = fixture.states[Fixture.BODY][1].duplicate(true)
+	unsafe.own.echo = [1,3,-2,0]
+	_check(Shape.valid(unsafe,1,7),"private crossed impression")
+	for row in [[0,0,1,1],[1,1,5,0],[1,0,-3,0],[1,-1.0,3,1],[1,2,4,0],[1,3,-1,0]]:
+		unsafe.own.echo = row
+		_check(not Shape.valid(unsafe,1,7),"valid typed beat and visible glyph required")
 	_check(Link.decode(PackedByteArray()).is_empty(),"empty datagram")
 	unsafe = {"s":"x".repeat(9000)}
 	_check(Link.encode(unsafe).is_empty(),"bounded uncompressed payload")
@@ -180,6 +186,8 @@ func _seat(peer: int) -> void:
 	_check(game.shadows[0].node.snare.armed and game.powers.dark_left>0 and game.traps[2].state=="active","live filament and sector")
 	if not eye:
 		_check(game.echo_open and game.ui.echo_panel.visible and game.echo_showing,"operator receives the current cue")
+		client._symbol([client.cue[0],3,-2,0])
+		_check(game.ui.echo_stamps[3].crossed and game.echo_showing and game.arena.workshop.lit==-1,"crossed cue on guest without a physical key")
 		count = wire.inputs.size()
 		game._echo_input(2)
 		_check(wire.inputs.size()==count,"no early answer")

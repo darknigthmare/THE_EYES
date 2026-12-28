@@ -64,6 +64,13 @@ func status(power: String, at: Vector3) -> String:
 	return "ready"
 
 
+func preview(power: String, at: Vector3) -> String:
+	var state := status(power,at)
+	if state=="ready" and power=="witness" and near_register(at):
+		return "register"
+	return state
+
+
 func issue(power: String, at: Vector3) -> bool:
 	if not is_inside_tree() or get_tree().paused or game.punishment or status(power,at)!="ready":
 		return false
@@ -77,10 +84,18 @@ func issue(power: String, at: Vector3) -> bool:
 		var role: String = EyesSurvivor.ARCHETYPES.keys()[index%4]
 		witness.appear(at,role,index>=4,LIFE,0.93+count*1.41)
 		count += 1
+		if near_register(at):
+			game.recital.plant(game.elapsed,LIFE,posmod(game.seed_value+count*3,4))
 		game.soundscape.play_at("witness",at,0.92,-13)
 	else:
 		warn(at)
 	return true
+
+
+func near_register(at: Vector3) -> bool:
+	return game.hall==null and not game.director.seals.echoes and game.director.trial_for_slot("echoes")=="echoes" and (
+		at.distance_to(EyesArena.STATIONS.echoes)<=game.Reel.REACH and
+		game.has_sight(at+Vector3.UP,EyesArena.STATIONS.echoes+Vector3.UP*2.15))
 
 
 func warn(at: Vector3) -> void:
@@ -113,6 +128,12 @@ func consider(observed: EyesSurvivor) -> bool:
 	if travel.length_squared()<0.5:
 		travel = -observed.global_basis.z
 	var step_out := 4.65 if power=="witness" else 2.0
+	# Aim from visible movement, with no access to private recital state.
+	if power=="witness" and near_register(center):
+		step_out = 1.65
+		travel = EyesArena.STATIONS.echoes-center
+		if travel.length_squared()<.2:
+			travel = Vector3.BACK
 	for turn in [0.24,-0.41,1.15,-1.43]:
 		var aim := center+travel.normalized().rotated(Vector3.UP,turn)*step_out
 		var floor_hit := get_world_3d().direct_space_state.intersect_ray(
@@ -130,7 +151,10 @@ func input(power: String) -> void:
 	var hit: Dictionary = game._aimed_floor()
 	var reason := "floor" if hit.is_empty() else status(power,hit.position)
 	if reason=="ready" and issue(power,hit.position):
-		game.ui.toast("False Witness    /    A shadowless double, 10s." if power=="witness" else "Blackout    /    Sector warned for 2.4s.",2.2)
+		if power=="witness" and near_register(hit.position):
+			game.ui.toast("False Witness    /    A crossed sign at the register.",2.2)
+		else:
+			game.ui.toast("False Witness    /    A shadowless double, 10s." if power=="witness" else "Blackout    /    Sector warned for 2.4s.",2.2)
 		return
 	var prompt: String = {"floor":"Aim at open ground.","protected":"The entrance and exit are protected.",
 		"blocked":"The floor is obstructed.","range":"Choose a sector within 48m.","locked":"This power is locked.",

@@ -83,6 +83,8 @@ var shadows: Array[Dictionary] = []
 var summon_kind := 0
 var motes_state: Array[int] = [0,0,0]
 var whispers := preload("res://scripts/whisper_route.gd").new()
+const Reel = preload("res://scripts/echo_reel.gd")
+var recital := Reel.new()
 var echo_open: bool = false
 var echo_showing: bool = false
 var echo_play_time: float = 0.0
@@ -338,6 +340,8 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	mode = "survivor" if session_mode in ["squad","practice"] else session_mode
 	seed_value = match_seed
 	elapsed = 0.0
+	recital = Reel.new()
+	echo_showing = false
 	summon_kind = 0
 	metrics = {"wounds":0,"traps_triggered":0,"shadows_called":0,"times_seen":0,"distance":0.0,"punishments_survived":0}
 	event_log.clear()
@@ -1580,37 +1584,45 @@ func _replay_echo() -> void:
 		return
 	if not echo_open or director.seals.echoes:
 		return
+	recital.begin(elapsed)
 	echo_showing = true
-	echo_play_time = -0.65
+	echo_play_time = -Reel.LEAD
 	echo_last_step = -1
-	ui.show_echo_step(-1,"Watch the sequence. No Eye or deadline in this exercise." if director.is_practice() else "Watch the sequence. The Eye is still watching you.",false)
+	arena.show_echo(-1)
+	ui.show_echo_step(-1,Reel.prompt(-1,director.echo_index),false)
+
 
 func _update_echo(delta: float) -> void:
 	if not echo_showing:
 		return
 	echo_play_time += delta
-	var index = int(floor(echo_play_time/0.9))
-	if index < 0:
+	var view := recital.sample(director.echo_sequence,echo_play_time)
+	var lit_changed: bool = view.x!=ui.echo_active
+	if view.y==echo_last_step and not lit_changed:
 		return
-	if index >= 4:
-		echo_showing = false
-		arena.show_echo(-1)
-		ui.show_echo_step(-1,"Repeat with 1–4. R replays. E steps away.",true)
-		return
-	var lit = fmod(echo_play_time,0.9) < 0.67
-	var symbol: int = director.echo_sequence[index] if lit else -1
-	ui.show_echo_step(symbol,"OBSERVE  %d / 4" % (index+1),false)
-	arena.show_echo(symbol)
-	if index != echo_last_step:
-		echo_last_step = index
-		soundscape.play("echo",1.0+director.echo_sequence[index]*0.16,-12)
-		soundscape.machine("treadle",director.echo_sequence[index])
+	_present_echo(view.x,view.y,director.echo_index)
+
+
+func _present_echo(symbol: int, index: int, progress: int) -> void:
+	echo_showing = index!=Reel.READY
+	echo_last_step = index
+	var fake := index==Reel.FALSE_BEAT
+	ui.show_echo_step(symbol,Reel.prompt(index,progress),not echo_showing,fake)
+	# A forgery leaves the real key motionless. Only the operator hears it.
+	arena.show_echo(-1 if fake else symbol)
+	if symbol>=0:
+		if fake:
+			soundscape.play("counterfeit",1.,-11)
+		else:
+			soundscape.play("echo",1.0+symbol*.16,-12)
+			soundscape.machine("treadle",symbol)
+
 
 func _echo_input(symbol: int) -> void:
 	if direct.replica!=null and director.phase!="ended":
 		direct.replica.echo("echo",symbol)
 		return
-	if get_tree().paused or not echo_open or echo_showing or director.phase == "ended" or player.eliminated or player.downed:
+	if get_tree().paused or not echo_open or echo_showing or director.phase == "ended" or player.eliminated or player.downed or symbol not in range(4):
 		return
 	var correct = director.input_echo(symbol)
 	arena.show_echo(symbol,0.31)
@@ -1631,6 +1643,7 @@ func _close_echo() -> void:
 		direct.replica.echo("leave")
 		return
 	controls.clear()
+	recital.stop()
 	echo_open = false
 	echo_showing = false
 	ui.echo_panel.hide()
@@ -1792,15 +1805,7 @@ func _update_bots(delta: float, integrate_relay: bool = true) -> float:
 				if _deliver(a):
 					data.think = 0
 			elif data.task == "echoes" and not director.seals.echoes:
-				if direct.active and (echo_open or direct.owns_echo()):
-					data.action_time = 0.0
-					continue
-				# Bots visibly observe before entering one symbol every 1.2 seconds.
-				if data.action_time > 5.0:
-					data.action_time = 3.8
-					var symbol: int = director.echo_sequence[director.echo_index]
-					arena.show_echo(symbol)
-					director.input_echo(symbol)
+				recital.listen(self,a.get_instance_id())
 			elif data.task == "relay" and not director.seals.relay:
 				relay_rate += 1.4 if a.archetype == "Tinker" else 1.0
 			elif data.task == "escape" and data.action_time >= 1.5:
@@ -2251,7 +2256,7 @@ func _update_hud() -> void:
 		eye_commands = {
 			"phase":director.phase, "cooldowns":director.cooldowns, "species":Hunter.KINDS[summon_kind],
 			"recovery":maxf(socket_warning_left,director.command_left),
-			"witness":powers.status("witness",floor_hit.position) if powers!=null and not floor_hit.is_empty() else "floor",
+			"witness":powers.preview("witness",floor_hit.position) if powers!=null and not floor_hit.is_empty() else "floor",
 			"blackout":powers.status("blackout",floor_hit.position) if powers!=null and not floor_hit.is_empty() else "floor",
 			"kind":hazards.types[trap] if trap>=0 else "",
 			"rewind":director.can_rewind(),

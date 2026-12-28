@@ -158,7 +158,11 @@ static func _survivor(team, own, count: int) -> bool:
 	var cue = own.get("echo")
 	if _row(cue,0):
 		return true
-	return _row(cue,4) and cue[0] is int and cue[1] in [-1,0,1,2,3] and cue[2] is int and _index(cue[3],5)
+	if not _row(cue,4) or not cue[0] is int or cue[0]<1 or not _index(cue[3],5):
+		return false
+	if not cue[1] is int or cue[1]<-1 or cue[1]>3 or not cue[2] is int or cue[2]<-2 or cue[2]>4:
+		return false
+	return cue[1]==-1 or cue[2] not in [-1,4]
 
 
 static func valid(data: Dictionary, slot: int, count: int) -> bool:

@@ -54,6 +54,10 @@ first usable view. Preparation begins together. A 45-second loading limit
 returns an unresponsive seat to AI. A rejoin during play leaves the other
 participants' clocks running. The client shows an approximate return
 countdown. Only the server can accept the ticket.
+After loading, each end waits for valid live traffic at least two seconds
+into play before shortening the ENet timeout. This avoids applying the
+shorter timeout retroactively to the first acknowledgements after a slow
+scene build. Action validation and lease expiry are active throughout.
 
 A survivor snapshot lists up to three available whispers with unique IDs.
 The Eye only gets loose glass within the current socket's sight cone and
@@ -85,7 +89,7 @@ unexpired action. The host checks both streams independently for stale or
 replayed packets and applies a **shared** maximum of five renewals per second
 per hold. A released key sends the reliable stop and removes the identifier
 from movement. Silence still expires the lease after 0.6 s. Builds must
-agree on the fourth revision of the First Observance protocol.
+use the same protocol string from `Room.VERSION`.
 Actual work is integrated once per host physics step across all contributors.
 If the host interrupts a dressing or the wheel while a guest still holds
 the control, the guest sees a notice and must explicitly start again.
@@ -95,6 +99,10 @@ cover, wounds and the current reservation again at every step. An interruption
 clears progress. A new helper must complete the full six seconds.
 
 An Echo attempt sends only the symbol currently on display to its operator.
+The step field uses −1 for the lead-in, −2 for a crossed stamp, 0 to 3
+for real signs and 4 when answers are accepted. A False Witness can add
+one beat. The host checks both the attempt ID and that attempt’s actual
+end time before accepting a sign. Replay preserves the accepted prefix.
 
 Movement, heartbeats and 12 Hz snapshots have separate ordered unreliable
 channels. Reliable launch, return and result state use the default channel.
@@ -129,6 +137,11 @@ a live host overlay, a remote signal and movement, an Eye power, AI takeover,
 return, a dressing and the shared result. The host checks horizontal travel
 and the client waits for the server to report 60 cm of movement before it
 releases the key. Both reject an incorrect invitation.
+
+For an asymmetric cold start, add `--cold` to `--scene`. The Eye stalls
+inside its scene build for 18 seconds, longer than the ordinary live
+timeout. The test still requires the remote socket purchase, the other
+guest’s return and restoration of the ordinary timeout on the host.
 
 The third test fills the room with eight live scenes. Two guests compete for
 a single whisper while two others try to revive the same downed survivor.

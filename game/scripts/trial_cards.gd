@@ -5,7 +5,7 @@ extends RefCounted
 const LABELS := ["GOAL","ACTION","RISK","TIP"]
 const NOTES := {
 	"silent":["Bring three motes northwest.","E   Take one, then deliver.","Running draws the Eye.","Crouch with cargo."],
-	"echoes":["Copy four shrine symbols.","E   Watch, then enter in order.","An error clears the sequence.","R   Replay before guessing."],
+	"echoes":["Copy four stamped signs.","E   Watch, then enter in order.","Skip a crossed stamp.","R   Replay before guessing."],
 	"relay":["Charge the southern wheel.","Hold E at the wheel.","Loose charge decays.","Rest at each third."],
 	"vault":["Fill four numbered cradles.","E   Read the desk, then fetch.","A mismatch keeps your hands full.","G   Return a wrong relic."],
 	"ritual":["Light five vessels in order.","E   Carry the ember and kindle.","A mistake costs unbanked fire.","Bank pairs. Stay in the final ring."],

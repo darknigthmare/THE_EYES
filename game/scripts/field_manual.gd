@@ -30,7 +30,7 @@ const GUIDE := [
 	["THE EYE","Watch a crossing",
 	"Change sockets with 1–4. Aim at a visible brass plate and use LMB for a delayed strike. Keep a survivor in sight and use RMB to mark them. R selects a hunter. Q summons one at a visible patch of floor. Check each cost and cooldown before committing.",true],
 	["THE EYE","Use the blind spots",
-	"In extended sessions, G changes a visible idle plate. F plants a False Witness and T cuts sector lighting. Cover still blocks your sight. Learn the controls safely in The Eye’s Apprenticeship in the Register.",true],
+	"G changes a visible idle plate. T cuts sector lighting. F plants a False Witness. Place it within 5 m of the Echoes to slip a crossed sign into one demonstration. Solid cover blocks this trick.",true],
 	["PRIVATE ROOM","Play with people you trust",
 	"Use a trusted local network. The host chooses the invitation and starts the First Observance. Join as a survivor or the Eye. Keep the invitation private. Reopen Private Room on the same client within 60 seconds to reclaim a disconnected seat. Only the host can order AI allies."],
 	["TIME & PAUSE","Read in safety",
@@ -42,7 +42,7 @@ const THREATS := [
 	["Reflection","Keep its mask in view to dispel it."],
 	["Seamstress","Duck under the filament or press E at a pin."],
 	["Usher","Stand still or crouch inside its circle."],
-	["False Witness","A false survivor has no map marker. L reveals the ash beneath its clothes."],
+	["False Witness","L reveals ash on the double. At the Echoes, skip its crossed stamp."],
 	["Blackout","Leave the dimmed sector or use L to light your path."]
 ]
 var ui

@@ -561,6 +561,21 @@ def generate_whispers():
     write("clapper", 2.317, clapper)
 
 
+def generate_register():
+    """A reverse intake through a reed, cut short by an off-centre stamp."""
+    mouth, body, lint = band(619, 138), band(254, 17), band(2371, 718)
+    nick, foot = band(1326, 12), band(132, 21)
+    def counterfeit(t, d, rng):
+        n = rng.uniform(-1., 1.)
+        reverse = pulse(d-t, .206, .475)**.64
+        contact = pulse(t, .476, .036) + .36*pulse(t, .532, .041)
+        rattle = .79 + .18*math.sin(163*t) + .03*math.sin(881*t)
+        rasp = .33*mouth(n*reverse*rattle) + .22*lint(n*reverse**2)
+        hit = .43*body(n*contact) + .29*nick(n*contact) + .49*foot(n*(contact+.3*reverse))
+        return .88*math.tanh(rasp+hit)*min(1., (d-t)*29)
+    write("counterfeit", .689, counterfeit)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -581,6 +596,7 @@ def main():
     generate_institution()
     generate_ward()
     generate_whispers()
+    generate_register()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 
