@@ -6,6 +6,8 @@ render_mode depth_draw_never, blend_mix;
 uniform sampler2D reflection : source_color, filter_linear, repeat_disable, hint_default_black;
 uniform bool reflecting = false;
 uniform bool still = false;
+uniform float rain = 0.;
+uniform float rain_time = 0.;
 uniform float wet_index = -1.;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform vec3 damp : source_color = vec3(0.048, 0.063, 0.064);
@@ -22,6 +24,19 @@ vec3 wake(vec2 point, vec3 hit, float speed) {
 	float wave = length(offset)-hit.z*speed;
 	float crest = sin(wave*87.)*(1.-smoothstep(.0,.175,abs(wave)))*(1.-hit.z);
 	return vec3(offset*crest,crest);
+}
+
+// Analytic rings at the two exposed catchments. Phase follows the
+// simulation clock, which stays still through a pause or accessibility cut.
+vec3 shower(vec2 at) {
+	vec2 uv = at*3.;
+	vec2 cell = floor(uv);
+	float phase = fract(dot(fract(cell*vec2(.7061,.4593)),vec2(17.191,11.73)));
+	float age = fract(phase+rain_time*1.478);
+	vec2 off = fract(uv)-.5+(vec2(phase,fract(phase*13.9))-.5)*.24;
+	float signed_range = length(off)-.37*age;
+	float height = (1.-age)*sin(signed_range*69.)*(1.-smoothstep(.0,.121,abs(signed_range)));
+	return vec3(off*3.,1.)*height*rain*.68;
 }
 
 void vertex() {
@@ -49,6 +64,7 @@ void fragment() {
 		float margin = length(p) + 0.52 * (cloud - 0.5) + 0.16 * (grit - 0.5);
 		float film = 1.0 - smoothstep(0.61, 0.65, margin);
 		vec3 rings = wake(local_point.xz,ripple,.58)+wake(local_point.xz,boot,1.19)+wake(local_point.xz,previous,1.19);
+		if (rain>.02 && !still) { rings += shower(local_point.xz); }
 		vec2 slope = rings.xy*.68 + vec2(grit-.5,fleck-.5)*.043;
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(slope.x, 0.0, slope.y, 0.0)).xyz);
 		float crest = rings.z;

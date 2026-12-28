@@ -135,6 +135,8 @@ jobs:
               images.append({'view': view, 'path': target.relative_to(output).as_posix(),
                   'sha256': hashlib.sha256(data).hexdigest()})
 
+          result = native('weather', 'test_weather.gd', resolution='640x400')
+          assert 'Weather: ' in result and 'assertions, 0 failures' in result
           result = native('silver', 'test_silver.gd', resolution='640x400')
           assert result.count('Mirror pixels ')==8 and 'checks, 0 failures' in result
           result = native('exposure', 'test_shutter.gd', resolution='640x400')
@@ -175,6 +177,7 @@ jobs:
                          for floor in ['loft','cellar','plate']] + ['boards','breach','ascent','descent','splash','tracks','cabinet','playbills','shields'],
               'hunters': ['stalk','windup','hollow','listener','reflection','seamstress','usher'],
               'portraits': ['survivors','alternates','vigil','alarm','guard'],
+              'weather': ['midnight','overcast','morning','noon','evening','rain','hall_midnight','hall_noon'],
               'immersion': ['title','settings','danger','economy'],
           }
           for scene, targets in staged.items():
@@ -191,7 +194,7 @@ jobs:
               assert f'THE_EYES_VISUAL_FIXTURE view={view} ' in result
               assert f'QA_CAPTURE {target} result=0' in result
               record(view, target)
-          assert len(images) == 69 and len({r['path'] for r in images}) == 69
+          assert len(images) == 77 and len({r['path'] for r in images}) == 77
           (output / 'VISUAL_PROVENANCE.json').write_text(json.dumps({
               'schema_version': 1, 'source_commit': os.environ['GITHUB_SHA'],
               'workflow_run': os.environ['GITHUB_RUN_ID'], 'engine': '4.7.2',

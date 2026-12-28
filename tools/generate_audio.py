@@ -998,6 +998,36 @@ def generate_silvering():
         return .55*cavity(x*drag)+.16*sibilant(x*pulse(t,.27,.68))+.34*air(x*drag)
     write("double",1.363,hollowness)
 
+def generate_precipitation():
+    '''Seamless open-air wash plus a resonant impact inside a metal scupper.'''
+    wind, hiss, sheet = band(187.,165.), band(3701.,2116.), band(1335.,841.)
+    rng = random.Random(43912)
+    total, join = 6*RATE, RATE//2
+    bed = []
+    for frame in range(total+join):
+        x = rng.uniform(-1.,1.)
+        force = .69+.109*math.sin(3.*frame/RATE)+.076*math.cos(7.5*frame/RATE)
+        bed.append(force*(.17*wind(x)+.29*sheet(x)+.17*hiss(x)))
+    for i in range(923):
+        start = rng.randrange(0,len(bed)-780)
+        tone = rng.uniform(736.,5639.)*math.tau/RATE
+        drop = rng.uniform(.018,.138)
+        for j in range(771):
+            bed[start+j] += drop*math.sin(tone*j)*math.exp(-j*.0098)*min(1.,j*.27)
+    for i in range(join):
+        phase = .5*math.pi*i/join
+        bed[total+i] = math.cos(phase)*bed[total+i]+math.sin(phase)*bed[i]
+    write("squall",6.,lambda t,d,r: bed[join+round(t*RATE)])
+
+    pipe, knee, spray = band(338.,35.), band(873.,71.), band(2279.,1184.)
+    def release(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        burst = sum(g*pulse(t,s,w) for s,w,g in (
+            (.01,.117,.24),(.22,.072,.46),(.293,.063,.39),(.49,.374,1.),(.86,.119,.75),(1.33,.174,.47)))
+        pressure = pulse(t,.011,1.52)
+        return .39*pipe(x*burst)+.21*knee(x*burst)+.17*spray(x*pressure)
+    write("gutter",1.723,release)
+
 def main():
     WRITTEN.clear()
     DEST.mkdir(parents=True, exist_ok=True)
@@ -1031,6 +1061,7 @@ def main():
     generate_masks()
     generate_towing()
     generate_silvering()
+    generate_precipitation()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

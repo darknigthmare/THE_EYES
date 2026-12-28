@@ -227,3 +227,7 @@ Use `BPI_TrialInteraction` for a targeted action. Bind a widget to its own `OnSn
 | Presentation | Record engine version, device, graphics driver, frame time percentiles, accessibility settings and representative observer, survivor and Eye captures. |
 
 A successful source check covers the first gate. The others require real Unreal content and editor runs.
+
+## Weather over the observatory
+
+Read `DT_Weather` by local quality and the `weather` rows in `DT_ObservatoryAnchors`. Use server match seconds and seed with the two periodic functions in `weather.gd`. Keep the sky clock cosmetic on each client. Match the first orbit against the five times in `capture_weather.gd`. Feed a Sky Atmosphere, one movable directional sun, exponential height fog, a cubemap made from `winter.exr` and a local Volumetric Cloud layer. Project the three shafts from the skylight rows. Configure one Niagara GPU system per rain row, with the per-quality cap, fixed bounds, world gravity and the wetness scalar on the floor material. Use a single rain loop on the ambience submix and spatial drain impacts. Check muted, night, reduced motion, paused, sealed and late join states.

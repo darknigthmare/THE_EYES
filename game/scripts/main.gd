@@ -617,6 +617,7 @@ func _return_to_menu() -> void:
 	arena.eyes[0].show()
 	arena.set_socket(0)
 	ui.show_menu()
+	arena.weather.advance(0,0.,false,true)
 	menu_camera.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 

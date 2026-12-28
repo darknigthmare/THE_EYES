@@ -61,6 +61,7 @@ func _initialize() -> void:
 	_equipment()
 	_controls()
 	_sounds()
+	_weather()
 	if failures>0:
 		quit(1)
 		return
@@ -323,6 +324,15 @@ func _controls() -> void:
 			pad = "Gamepad_LeftY" if id in ["move_forward","move_back"] else "Gamepad_LeftX"
 		var policy := "Continuous" if Inputs.AXES.has(id) else ("PressRelease" if id in Inputs.TOGGLES or id in ["jump","tool"] else "Press")
 		_add("Controls",[id,row[0],row[1],key,pad,"Eyes_"+id,policy])
+
+
+func _weather() -> void:
+	const Weather = preload("res://scripts/weather.gd")
+	_places("weather","skylight",Weather.SHAFTS)
+	_places("weather","rain",Weather.WELLS)
+	_table("Weather","Weather","Level:i OrbitSeconds:f FrontSeconds:f CloudBaseCm:f VolumeSteps:i DropsPerWell:i")
+	for i in Weather.STEPS.size():
+		_add("Weather",["quality_%d"%i,i,Weather.CYCLE,Weather.FRONT,Weather.CLOUD_BASE*100.,Weather.STEPS[i],Weather.DROPS[i]])
 
 
 func _sounds() -> void:

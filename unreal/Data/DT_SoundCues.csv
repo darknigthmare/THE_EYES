@@ -125,4 +125,6 @@ groove,groove.wav,1,0,1500,False,Nail on glass
 sash,sash.wav,1,0,2700,False,Mirror lifting
 knuckle,knuckle.wav,1,0,2800,False,Knocking behind glass
 double,double.wav,1,0,1700,False,A second breath
+squall,squall.wav,1,0,2400,False,Rain on the canopy
+gutter,gutter.wav,1,0,1900,False,Water in the drain
 ambience,ambience.wav,1,0,0,False,

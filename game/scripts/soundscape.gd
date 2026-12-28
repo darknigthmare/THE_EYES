@@ -18,9 +18,11 @@ const CUES = [
 	"intake","portcullis",
 	"strap","craquelure","throat",
 	"towpin","twist","haulback","shuttle",
-	"groove","sash","knuckle","double"
+	"groove","sash","knuckle","double",
+	"squall","gutter"
 ]
-const DECAY_RANGE = {"groove":15.,"sash":27.,"knuckle":28.,"double":17.,
+const DECAY_RANGE = {"squall":24.,"gutter":19.,
+	"groove":15.,"sash":27.,"knuckle":28.,"double":17.,
 	"towpin":17.,"twist":24.,"haulback":18.,"shuttle":28.,
 	"strap":12.,"craquelure":24.,"throat":32.,
 	"intake":33.,"portcullis":38.,
@@ -30,7 +32,8 @@ const PLATE_FINISH := {"carnival":"ratchet","archive":"escapement","dollhouse":"
 const VOICES = {"exchange":2,"shuffle":2,"echo":4, "pickup":2, "warning":2, "seal":3, "deposit":2, "splash":3, "lunge":2, "inhale":2, "rattle":2}
 const COOLDOWN_MS = {"potsherd":150,"meshing":115,"treadle":70,"iris":5500,"shutter":115,"typewheel":90,"paper":320,"gauze":420,"capacitor":2000,"pickup":80, "hurt":120, "fail":120, "warning":100}
 const FOREGROUND = ["counterfeit","crazing","clapper","arm","press","chain","cinder","resonance","reversal","siphon","thread","switchgear","inhale","rattle","lunge","warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
-const INTERACTIONS = ["groove","sash","knuckle","double",
+const INTERACTIONS = [
+	"groove","sash","knuckle","double",
 	"towpin","twist","haulback","shuttle",
 	"strap","craquelure","throat",
 	"intake","portcullis",
@@ -73,6 +76,7 @@ var _priorities := {}
 
 var enabled: bool = true
 var ambience: AudioStreamPlayer
+var _rain_slot := -1
 var sounds: Dictionary = {}
 var _voices: Dictionary = {}
 var _last_played: Dictionary = {}
@@ -106,6 +110,9 @@ func _load_palette() -> void:
 	_create_room_buses()
 	for key in CUES:
 		sounds[key] = load("res://assets/audio/"+key+".wav")
+	var wash: AudioStreamWAV = sounds.squall
+	wash.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wash.loop_end = roundi(wash.mix_rate*wash.get_length())
 	ambience = AudioStreamPlayer.new()
 	ambience.stream = load("res://assets/audio/ambience.wav")
 	if ambience.stream is AudioStreamWAV:
@@ -218,9 +225,33 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_UNPAUSED:
 		_mute_room(not enabled or what == NOTIFICATION_PAUSED)
 
+func rainfall(amount: float, seconds: float, point: Vector3) -> void:
+	if not is_inside_tree() or get_tree().paused:
+		return
+	var slot := floori(seconds/12.)
+	if amount<=.005 or _hall:
+		if _rain_slot>=0:
+			_rain_slot = -1
+			for channel in ["squall","gutter_world"]:
+				for voice in _voices.get(channel,[]):
+					voice.stop()
+		return
+	var level := -21.+linear_to_db(clampf(amount,.005,1.))
+	if _rain_slot<0 or (enabled and sounds.has("squall") and (not _voices.has("squall") or not _voices.squall[0].playing)):
+		play("squall",1.,level)
+	elif slot==_rain_slot+1 and amount>.36 and not foreground_active():
+		play_at("gutter",point,.92+.037*posmod(slot,5),level+5.)
+	_rain_slot = slot
+	for voice in _voices.get("squall",[]):
+		_bed_levels[voice] = level
+		voice.volume_db = level+_duck_db+_ambience_db
+
+
 func set_hall(active: bool) -> void:
 	if active != _hall:
 		_hall = active
+		if active:
+			rainfall(0.,0.,Vector3.ZERO)
 		for key in ROOM_SOUNDS:
 			for voice in _voices.get(key + "_world",[]):
 				voice.stop()
@@ -460,7 +491,7 @@ func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
 		# Route the first transient immediately on the physics thread.
 		if camera != null and Engine.is_in_physics_frame():
 			_route_source(voice,camera.global_position,camera.get_world_3d().direct_space_state)
-	elif steps or key in ["splash","cut","checkpoint","deposit","drop","exit"]:
+	elif steps or key in ["squall","splash","cut","checkpoint","deposit","drop","exit"]:
 		voice.bus = _room_bus
 	else:
 		if voice not in _dry:
@@ -496,6 +527,7 @@ func clear_effects() -> void:
 	_reset_voices()
 
 func _reset_voices() -> void:
+	_rain_slot = -1
 	for pool in _voices.values():
 		for voice in pool:
 			voice.stop()

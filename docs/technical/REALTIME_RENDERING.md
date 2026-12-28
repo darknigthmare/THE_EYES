@@ -24,3 +24,20 @@ Run `test_silver.gd` headless and with a native renderer. The latter compares re
 **Motion blur** in the pause menu is opt-in. Reduce motion overrides it while retaining the choice. The camera controller mounts one quad in the first-person layer only when the camera moves. The shader reprojects visible room pixels from scene depth into the previous view. Exposure is 1/120 s, capped at twice the measured frame time. Taps crossing a depth boundary lose weight. The four profiles cap the span at 3, 5, 8 and 10 scene pixels and use at most 3, 5, 7 and 9 samples. The main canvas and subsequent transparent cues stay sharp.
 
 Same-pose frames cost no screen readback pass. The first frame after a transfer, resize, FOV change, menu, reprieve or hitch starts a fresh history. Large rotations and movements over 1.3 m in one frame count as cuts. This is a camera effect. Separately moving characters do not write per-object motion vectors. Use `test_shutter.gd` at 640×400 with a native renderer to measure near and far movement, turns, UI preservation and a dead stop. Pass an absolute output folder after `--` to keep the four frames.
+
+## Open roof and weather
+
+`weather.gd` samples an unscaled, deterministic orbit (720 game seconds) and a separate front (125 seconds). Supply the match seed and host-clock estimate. Pauses hold both. The sky clock never draws from the match RNG. The indoor annex uses a fixed nocturnal key. The sky disc drives Rayleigh and Mie scattering, while a second directional light handles shadows. They share directions above the low-angle handoff. The three shafts stay attached to their apertures. The sky, moon, ambient, mist, floor roughness and cloud parameters refresh at most once per 420 ms. The rain rings take the presentation clock every step.
+
+| Quality | Slab samples per pixel | GPU drops per opening |
+| --- | ---: | ---: |
+| 0 | 0 | 0 |
+| 1 | 5 | 124 |
+| 2 | 10 | 320 |
+| 3 | 16 | 584 |
+
+The cloud shader integrates extinction and forward scattering through a 19 m layer above the roof. It samples a tiled density field twice per step and toward the light for occupied cells. The plane locates the base in world space so the mirror and direct view agree. This is a local layer over the observatory. `tools/bake_weather.gd` writes the 64³ noise field and an original linear 2048 × 1024 half-float night panorama. Rebuild on a native renderer with `godot --path game --rendering-method gl_compatibility --script ../tools/bake_weather.gd`. Run an editor import afterwards. Keep mipmaps enabled on the EXR. The headless dummy renderer cannot read the 3D texture back.
+
+New openings use `Weather.expose(position, half_extents)`, in room metres. For permanent ones add a point in `WELLS` and regenerate the UE tables. Keep wells away from solid ceilings and routes that rely on a sharp silhouette. The fixed particle seed, finite bounds and level budgets apply automatically. Reduced motion holds the cloud drift, stops streaks and removes animated rain rings. Changes in lighting, wet surfaces, subtitles and the ambience mix remain available. The six-second rain recording loops on the room bus, with listener distance, obstruction on the spatial drain, and ducking under danger cues.
+
+Run `test_weather.gd` to verify the two clocks, room transitions, presets, extra apertures and shaft alignment. Native runs also measure HDR values and read all 64 slices. Use `capture_weather.gd` with an output folder after `--` for the eight fixed reference views. `test_soundscape.gd` checks routing, volume, interruptions, muting and reset.

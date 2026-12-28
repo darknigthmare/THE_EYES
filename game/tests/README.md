@@ -29,6 +29,7 @@ single 18-second stall during cold import and live timeout recovery.
 | `test_effort.gd` | Role caps, sprint and recovery over four tick rates, exhaustion, outgoing and incoming rescue, interruption, resting and accessible work dial |
 | `test_indices.gd` | Four T01 plans, three crossings, 576 grid paths, sight, physical clearance, cabinet text, early warning and late occupancy |
 | `test_masks.gd` | T22 mask fitting, close and distant operator changes, wall-clock independent fracture/expiry, three deposits, harmless introduction, later bites, actual Eye aim and a single charge. |
+| `test_weather.gd` | Two deterministic clocks, rain, shafts, closed rooms, motion settings and GPU budgets. Native runs verify 64 cloud slices and linear HDR. |
 | `test_shutter.gd` | Per-preset samples, high frame rates, camera changes, hitch and pause. Native runs compare two rendered combs at 3 and 12 metres against a fixed UI swatch. |
 | `test_silver.gd` | Mirror and water camera. Plane clip, asymmetric projection, culling, budget and native red/green pixel readback from four observer poses. `capture_silver.gd` checks the live pool, vessel and shutdown. |
 | `test_spray.gd` | Spray emitter limits, local inclined floor, wood and spark response and distance bounds. Native GL and Vulkan runs compare the image before and after emission and check that all emitters retire. |
@@ -68,7 +69,7 @@ single 18-second stall during cold import and live timeout recovery.
 | `test_soundscape.gd` | Audio buses, wall occlusion, breath, ducking, profile changes and lifecycle |
 | `test_binaural.gd` | Stereo impulse readback, timing, lateral attenuation, head turn and filtered voice limits |
 | `test_benchmark.gd` | Two fixed reference cameras, held input and focus loss, 24 paired realm runs, independent medians and file isolation |
-| `test_blueprint_tables.gd` | Compares 26 UE5 DataTable import sources and schemas to playable Godot rules and catalogue IDs. Requires the source checkout. |
+| `test_blueprint_tables.gd` | Compares all UE5 DataTable import sources and schemas to playable Godot rules and catalogue IDs. Requires the source checkout. |
 | `test_controls.gd` | Physical keys, mouse buttons, synthetic gamepad navigation and axes, trigger hysteresis, swaps, backup recovery, input routing, toggles, signals and assisted Workshop attempts |
 | `test_settings.gd` | Graphics profiles, independent trims, frame limits, captions, light recycling, config migration and 720p HUD bounds across all 25 trial titles |
 | `test_hunters.gd` | Five species, sound, occlusion, cooldowns, joint lengths, admission and counterplay |
@@ -227,7 +228,7 @@ Four staged fixtures add 37 images. Portraits records the two casts, a
 resting pose, the first gasp and the shielding gesture. Hunters records the line-up and all five individual
 forms. Depths covers eight gallery landings, four pressure plates and nine details. Immersion
 compares the title, controls, hazard response and scaled frame. The Linux
-workflow saves 69 PNGs with SHA-256 digests in VISUAL_PROVENANCE.json.
+workflow includes eight weather views and saves 77 PNGs with SHA-256 digests in VISUAL_PROVENANCE.json.
 
 The two [Dollhouse Squad views](../../docs/qa/beneath/README.md#picture-and-sound)
 use the normal starting camera in separate Linux processes. Start with an

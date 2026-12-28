@@ -3,6 +3,7 @@ extends RefCounted
 ## Only an acoustic event can supply the point. No name, range, hidden trial
 ## answer or entity handle can be learned by toggling captions.
 const LABELS := {
+	"squall":"Rain on the canopy","gutter":"Water in the drain",
 	"groove":"Nail on glass","sash":"Mirror lifting","knuckle":"Knocking behind glass","double":"A second breath",
 	"towpin":"Tow catch clicking","twist":"Cord under strain","haulback":"Return winch","shuttle":"Shuttle sweeping",
 	"strap":"Mask fastening","craquelure":"Porcelain splitting","throat":"Phantom exhaling",

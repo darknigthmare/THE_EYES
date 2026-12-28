@@ -1,0 +1,5 @@
+Name,Level,OrbitSeconds,FrontSeconds,CloudBaseCm,VolumeSteps,DropsPerWell
+quality_0,0,720,125,3100,0,0
+quality_1,1,720,125,3100,5,124
+quality_2,2,720,125,3100,10,320
+quality_3,3,720,125,3100,16,584

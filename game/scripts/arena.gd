@@ -2,6 +2,7 @@ class_name EyesArena
 extends Node3D
 ## Physical observatory and its shared inspection-hall materials.
 
+const Forecast = preload("res://scripts/weather.gd")
 const Ocular = preload("res://scripts/eye_anatomy.gd")
 const Ward = preload("res://scripts/ward.gd")
 const SOCKETS: Array[Vector3] = [Vector3(0,8,-21),Vector3(23,8,0),Vector3(0,8,21),Vector3(-23,8,0)]
@@ -43,6 +44,7 @@ var station_subtitles: Dictionary = {}
 var observance_mark: Label3D
 var echo_meshes: Array[MeshInstance3D] = []
 var slot_trials: Dictionary = {"silent":"silent","echoes":"echoes","relay":"relay"}
+var weather := Forecast.new()
 var environment: Environment
 var moon: DirectionalLight3D
 var eye_beam: MeshInstance3D
@@ -60,6 +62,8 @@ func _ready() -> void:
 	_build_motes()
 	lift.build(self)
 	preload("res://scripts/service_works.gd").build(self,self,Vector2(26.0,23.0))
+	add_child(weather)
+	weather.build(self)
 	set_socket(0)
 
 func _materials() -> void:
@@ -235,7 +239,7 @@ func _moonshafts() -> void:
 	# Local Y points back at the moon through the three gaps in the brass ribs.
 	var axis := moon.basis.z
 	var half_length := 6.0 / axis.y
-	for aperture: Vector3 in [Vector3(-11.5,12,2), Vector3(0.5,12,11.3), Vector3(10.4,12,4.6)]:
+	for aperture: Vector3 in Forecast.SHAFTS:
 		var beam := MeshInstance3D.new()
 		beam.mesh = volume
 		beam.basis = Basis(moon.basis.x * 2.3, axis * half_length, -moon.basis.y * 1.45)

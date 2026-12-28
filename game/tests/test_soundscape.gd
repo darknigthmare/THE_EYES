@@ -157,6 +157,33 @@ func _run() -> void:
 	_check(audio._voices.step.size() == 1 and audio._voices.step_world.size() == 1,"same channels reused between rooms")
 
 	cases += 1
+	audio.configure_mix(audio.SPEAKERS,100.,100.)
+	var drain := Vector3(1.,2.,-3.)
+	audio.rainfall(1.,60.,drain)
+	var wash: AudioStreamPlayer = audio._voices.squall[0]
+	_check(wash.playing and wash.stream.loop_end==264600 and wash.bus==audio._room_bus,"seamless six-second rainfall")
+	audio.rainfall(.5,72.,drain)
+	_check(audio._voices.gutter_world[0].global_position.is_equal_approx(drain),"drain location")
+	_check(is_equal_approx(wash.volume_db,-21.+linear_to_db(.5)),"proximity")
+	audio.configure_mix(audio.SPEAKERS,100.,25.)
+	audio.play("warning")
+	audio._physics_process(.22)
+	_check(audio._duck_db<0 and is_equal_approx(wash.volume_db,-21.+linear_to_db(.125)+audio._duck_db),"warning and ambience mix")
+	audio.set_hall(true)
+	_check(not wash.playing and not audio._voices.gutter_world[0].playing,"sealed beyond the threshold")
+	audio.set_hall(false)
+	audio.rainfall(.58,90.,drain)
+	_check(wash.playing and audio._voices.squall.size()==1,"one voice reused")
+	audio.set_enabled(false)
+	audio.rainfall(.66,91.,drain)
+	_check(not wash.playing,"muted")
+	audio.set_enabled(true)
+	audio.rainfall(.66,92.,drain)
+	_check(wash.playing,"unmute mid-shower")
+	audio.clear_effects()
+	_check(not wash.playing and audio._rain_slot==-1,"match reset")
+
+	cases += 1
 	audio.stop_all()
 	audio.stop_all()
 	_check(AudioServer.bus_count == original_buses, "idempotent shutdown releases only owned buses")

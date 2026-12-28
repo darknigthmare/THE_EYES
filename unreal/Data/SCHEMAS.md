@@ -126,7 +126,7 @@ Create **ST_RecordRow** for 8 rows.
 
 ## [DT_ObservatoryAnchors](DT_ObservatoryAnchors.csv)
 
-Create **ST_ObservatoryAnchorRow** for 74 rows.
+Create **ST_ObservatoryAnchorRow** for 82 rows.
 
 | Member | Blueprint type |
 | --- | --- |
@@ -630,7 +630,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 127 rows.
+Create **ST_SoundCueRow** for 129 rows.
 
 | Member | Blueprint type |
 | --- | --- |
@@ -640,3 +640,16 @@ Create **ST_SoundCueRow** for 127 rows.
 | DistanceCm | Float |
 | Foreground | Boolean |
 | Caption | String |
+
+## [DT_Weather](DT_Weather.csv)
+
+Create **ST_WeatherRow** for 4 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| Level | Integer |
+| OrbitSeconds | Float |
+| FrontSeconds | Float |
+| CloudBaseCm | Float |
+| VolumeSteps | Integer |
+| DropsPerWell | Integer |

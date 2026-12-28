@@ -31,6 +31,7 @@ func apply(game, settings: Dictionary) -> void:
 	view.scaling_3d_scale = settings.scale_3d * 0.01
 	shutter.configure(settings.motion_blur,settings.reduced_motion,level)
 	silver.configure(level,settings.reduced_motion)
+	game.arena.weather.configure(level,settings.reduced_motion)
 	view.msaa_3d = SAMPLES[level]
 	game.arena.emissions.tier = level
 	view.positional_shadow_atlas_size = ATLAS[level]
@@ -82,6 +83,7 @@ func begin(game) -> void:
 			game.add_child(lamp)
 			lights.append(lamp)
 	rescan(game)
+	game.arena.weather.advance(game.seed_value,game.elapsed,game.hall!=null,true)
 
 
 # New room assemblies attach their own practical lamps. Discard old light,
@@ -194,9 +196,12 @@ func _spill(slot: int, point: Vector3, color: Color, energy: float) -> void:
 
 
 func step(game, delta := 1.0/60.0) -> void:
+	game.arena.weather.advance(game.seed_value,game.elapsed,game.hall!=null)
+	var camera: Camera3D = game.get_viewport().get_camera_3d()
+	if camera!=null:
+		game.arena.weather.listen(game.soundscape,camera.global_position,game.elapsed,game.punishment)
 	if not enabled:
 		return
-	var camera: Camera3D = game.get_viewport().get_camera_3d()
 	if camera == null or game.punishment:
 		_repair()
 		bounce.reset()
