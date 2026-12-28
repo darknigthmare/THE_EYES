@@ -1,0 +1,2 @@
+Name,CycleSeconds,RestSeconds,PreviewBeatSeconds,AlarmRepeatSeconds,RailRangeCm,ClearanceCm,RailWarningSeconds,TravelSeconds
+observatory,120,4,0.78,20,240,131,2.4,1.35

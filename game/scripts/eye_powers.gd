@@ -76,6 +76,10 @@ func preview(power: String, at: Vector3) -> String:
 			return "shake"
 	if power=="witness" and near_register(at):
 		return "register"
+	if power=="witness" and bell_rail(at)>=0:
+		return "rail"
+	if power=="blackout" and near_score(at):
+		return "mute"
 	return state
 
 
@@ -96,10 +100,31 @@ func issue(power: String, at: Vector3) -> bool:
 			game.director.trial_set.third.rattle()
 		elif near_register(at):
 			game.recital.plant(game.elapsed,LIFE,posmod(game.seed_value+count*3,4))
+		var rail := bell_rail(at)
+		if rail>=0:
+			game.director.trial_set.third.mark_rail(rail)
 		game.soundscape.play_at("witness",at,0.92,-13)
 	else:
 		warn(at)
 	return true
+
+
+func _chimes() -> bool:
+	return game.hall==null and not game.director.seals.relay and game.director.trial_for_slot("relay")=="chimes"
+
+
+func bell_rail(at: Vector3) -> int:
+	if not _chimes() or game.director.trial_set.third.chimes_phrase!=0:
+		return -1
+	var index: int = game.director.trial_set.third.bells.at_rail(at)
+	if index<0 or not game.has_sight(at+Vector3.UP,EyesThirdApparatus.BELL_POSITIONS[index]+Vector3.UP*1.77):
+		return -1
+	return index
+
+
+func near_score(at: Vector3) -> bool:
+	var anchor := EyesThirdApparatus.CHIMES_DESK
+	return _chimes() and at.distance_to(anchor)<=RIGGING_REACH and game.has_sight(at+Vector3.UP,anchor+Vector3.UP*2.03)
 
 
 func near_rigging(at: Vector3) -> bool:
@@ -165,9 +190,13 @@ func consider(observed: EyesSurvivor) -> bool:
 
 func input(power: String) -> void:
 	var hit: Dictionary = game._aimed_floor()
-	var reason := "floor" if hit.is_empty() else status(power,hit.position)
-	if reason=="ready" and issue(power,hit.position):
-		if power=="witness" and near_rigging(hit.position) and game.director.trial_set.third.shake_warning>0.:
+	var reason := "floor" if hit.is_empty() else preview(power,hit.position)
+	if not hit.is_empty() and issue(power,hit.position):
+		if reason=="rail":
+			return # The strike handler posts the marked rail to both roles.
+		elif reason=="mute":
+			game.ui.toast("Blackout    /    The score will fall silent. Numbers stay visible.",2.2)
+		elif power=="witness" and near_rigging(hit.position) and game.director.trial_set.third.shake_warning>0.:
 			game.ui.toast("False Witness    /    Cage jolt in 2.4s.",2.2)
 		elif power=="blackout" and near_rigging(hit.position):
 			game.ui.toast("Blackout    /    The desk shutter will fall.",2.2)
@@ -209,6 +238,8 @@ func _lower() -> void:
 			fixtures[candidate] = candidate.light_energy
 	if near_rigging(zone):
 		game.director.trial_set.third.clue_cover = ThirdTrials.SHUTTER_TIME
+	if near_score(zone):
+		game.director.trial_set.third.bells.muted = OUTAGE
 	dark_left = OUTAGE
 	rim.material_override = game.arena.mats.brass
 	game.soundscape.play_at("switchgear",zone,0.97,-9)
@@ -219,6 +250,8 @@ func _restore() -> void:
 		if is_instance_valid(light):
 			light.light_energy = fixtures[light]
 	fixtures.clear()
+	if game.director!=null and _chimes():
+		game.director.trial_set.third.bells.muted = 0.
 	dark_left = 0.0
 	warned = 0.0
 	amount = 0.0

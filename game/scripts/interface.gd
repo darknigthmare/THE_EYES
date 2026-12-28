@@ -604,8 +604,8 @@ func _update_commands(aim: Dictionary, energy: float) -> void:
 		targets.trap = "LIVE"
 	for key: String in ["witness","blackout"]:
 		var state: String = aim.get(key,"floor")
-		valid[key] = state in ["ready","register","shake","shutter"]
-		targets[key] = {"ready":"AIM OK","register":"FALSE ECHO","shake":"CAGE JOLT","shutter":"SHUT CLUE","opening":"REOPENING","protected":"PROTECTED","blocked":"BLOCKED","range":"OUT OF RANGE","busy":"IN EFFECT"}.get(state,"AIM AT FLOOR")
+		valid[key] = state in ["ready","register","shake","shutter","rail","mute"]
+		targets[key] = {"ready":"AIM OK","register":"FALSE ECHO","shake":"CAGE JOLT","shutter":"SHUT CLUE","rail":"ARM RAIL","mute":"MUTE SCORE","opening":"REOPENING","protected":"PROTECTED","blocked":"BLOCKED","range":"OUT OF RANGE","busy":"IN EFFECT"}.get(state,"AIM AT FLOOR")
 	for power: String in command_rows:
 		var row: Dictionary = command_rows[power]
 		var spec: Dictionary = TrialDirector.POWER_SPECS[power]
@@ -1414,6 +1414,10 @@ func update_hud(info: Dictionary) -> void:
 	kit_panel.visible = not kit_label.text.is_empty() and not minimap.visible
 	guidance_label.text = bindings.prompt(info.get("guidance",""),is_eye_mode)
 	guidance_panel.visible = not guidance_label.text.is_empty() and not minimap.visible
+	var detail_width := 312. if info.get("score",false) else 488.
+	if objective_detail_panel.size.x!=detail_width:
+		objective_detail_panel.size.x = detail_width
+		objective_label.size.x = detail_width-32.
 	objective_label.text = bindings.prompt(info.objective,is_eye_mode)
 	hint_label.text = bindings.prompt(info.hint,is_eye_mode)
 	var charged: bool = info.get("charged",false) and not recovering

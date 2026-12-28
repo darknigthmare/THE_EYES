@@ -12,7 +12,7 @@ const NOTES := {
 	"clock":["Match all three target hands.","E   Turn or submit at centre.","Each turn moves two hands.","R   Reverse the same lever."],
 	"light":["Power three numbered lamps.","Hold E still at a matching lamp.","Cold can give you away.","Refuges refill both lamps."],
 	"strings":["Cut three ropes by their tags.","R marks. Hold E still to cut.","A wrong cut jams it for 3s.","Check both side and shape."],
-	"chimes":["Play two four-note phrases.","E   Strike the numbered bells.","A wrong note restarts the phrase.","R   Dampen the next bell."],
+	"chimes":["Play two four-note phrases.","E   Preview or strike a bell.","Errors attract a Listener.","R   Dampen the next bell."],
 	"labyrinth":["Lock three crossings, then exit.","E   Pull each far lever.","Closed lanes reject you.","Watch the six-second shift."],
 	"threads":["Tow the sled to three anchors.","E   Attach, then secure both ends.","Too much strain snaps the line.","Stop to let the sled catch up."],
 	"illusions":["Secure three real spans.","E   Probe a marked support.","Hollow tiles fracture.","Stand still on a safe tile for 1s."],
@@ -36,7 +36,6 @@ const STATIONS := {
 	"light":EyesThirdApparatus.CELL_POSITIONS+EyesThirdApparatus.LAMP_POSITIONS,
 	"ritual":EyesTrialApparatus.VESSEL_POSITIONS,
 	"strings":EyesThirdApparatus.ROPE_POSITIONS,
-	"chimes":EyesThirdApparatus.BELL_POSITIONS,
 	"clock":EyesTrialApparatus.CLOCK_LEVERS
 }
 
@@ -122,6 +121,11 @@ func _nearby(game) -> String:
 			for i in 3:
 				if game.motes_state[i]==0 and here.distance_squared_to(game._mote_position(i))<=3.5*3.5:
 					return id
+		if id=="chimes":
+			for bell in 4:
+				if here.distance_squared_to(game.director.trial_set.third.bells.position(bell))<=3.5*3.5:
+					return id
+			continue
 		for point: Vector3 in STATIONS.get(id,[]):
 			if here.distance_squared_to(point)<=3.5*3.5:
 				return id
@@ -155,6 +159,8 @@ func _readable(game) -> bool:
 	# A suppressed card only counts as read when it was actually on screen.
 	var advice: bool = ui.guidance_panel.visible and not ui.guidance_label.text.begins_with("GUIDED")
 	if game.echo_open or game.direct.overlay or ui.minimap.visible or ui.help_panel.visible or ui.pause_panel.visible or ui.shortcuts.layer.visible or advice or ui.hunt_panel.visible or ui.trap_alert_panel.visible or game.player_seen or game.player.gaze>10 or game.player.invulnerability>0.0 or game.player.aiding:
+		return false
+	if current=="chimes" and not pinned and game.trial_world.third.keeper.seen==game.director.trial_set.third.chimes_phrase:
 		return false
 	if not pinned and ui.bindings.options.quiet_hud:
 		return false

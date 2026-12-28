@@ -249,3 +249,15 @@ from 3.64 to 2.49 m. Do not put an angled brace over the front or rear
 enamel. The occupied part of the desk is below both travel stops. The
 rope material filters both thread frequencies at distance. Compare
 `capture_rigging.gd` at rest, mid-travel and with the shutter closed.
+
+## Southern foundry
+
+Rebuild `bell0 bell1 bell2 bell3 tongue cheek runner truck score key0 key1
+key2 key3` with `belfry.py`. The swept section returns on the inside of
+each lip. The clapper hangs on its own pin 361 mm below a 3.42 m axle.
+Match `SHELLS` to the radius and drop arrays in `belfry.gd`. The pads
+pivot toward opposite faces so the lower enamel stays readable. The
+rails point along local +X. Rotate the left pair half a turn. The lower
+switchboard origin is 1.425 m above the floor. Every key has one numeral,
+a small relief of its turned profile and a stamped name. Check the same
+reading order from both sides with `capture_belfry.gd`.

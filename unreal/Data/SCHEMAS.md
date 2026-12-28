@@ -126,7 +126,7 @@ Create **ST_RecordRow** for 8 rows.
 
 ## [DT_ObservatoryAnchors](DT_ObservatoryAnchors.csv)
 
-Create **ST_ObservatoryAnchorRow** for 62 rows.
+Create **ST_ObservatoryAnchorRow** for 72 rows.
 
 | Member | Blueprint type |
 | --- | --- |
@@ -260,6 +260,38 @@ Create **ST_RiggingDefaultsRow** for 1 rows.
 | HighCm | Float |
 | LowCm | Float |
 | TravelSeconds | Float |
+
+## [DT_ChimeDefaults](DT_ChimeDefaults.csv)
+
+Create **ST_ChimeDefaultsRow** for 1 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| CycleSeconds | Float |
+| RestSeconds | Float |
+| PreviewBeatSeconds | Float |
+| AlarmRepeatSeconds | Float |
+| RailRangeCm | Float |
+| ClearanceCm | Float |
+| RailWarningSeconds | Float |
+| TravelSeconds | Float |
+
+## [DT_BellCarriages](DT_BellCarriages.csv)
+
+Create **ST_BellCarriageRow** for 4 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| Ordinal | Integer |
+| DisplayNumber | Integer |
+| AnchorId | Name |
+| EndId | Name |
+| OpenSound | Name |
+| FeltSound | Name |
+| AxleCm | Float |
+| DropCm | Float |
+| RadiusCm | Float |
+| SwingRadPerSec | Float |
 
 ## [DT_SquadDefaults](DT_SquadDefaults.csv)
 
@@ -416,7 +448,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 90 rows.
+Create **ST_SoundCueRow** for 100 rows.
 
 | Member | Blueprint type |
 | --- | --- |

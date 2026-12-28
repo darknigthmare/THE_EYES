@@ -21,6 +21,7 @@ const EXTRA_TIME := 20.
 const SHUTTER_TIME := 6.
 const SHAKE_NOTICE := 2.4
 const SHAKE_TIME := .75
+const Bells = preload("res://scripts/bell_service.gd")
 const CHIMES_COMMAND_SECONDS: float = 0.45
 const DAMPER_COMMAND_SECONDS: float = 0.5
 const SHAPE_NAMES: Array[String] = ["Circle", "Crescent", "Triangle", "Diamond"]
@@ -52,6 +53,7 @@ var strings_half: int = 0
 var strings_curved: bool = true
 var strings_cooldown: float = 0.0
 var strings_holds: Dictionary = {}
+var bells := Bells.new()
 var chimes_phrase: int = 0
 var chimes_index: int = 0
 var chimes_sequences: Array = []
@@ -106,6 +108,7 @@ func configure(seed_value: int, mapping: Dictionary) -> void:
 				layout.append(curved[half])
 		_strings_rounds.append({"layout": layout, "half": strings_rng.randi_range(0, 1), "curved": strings_rng.randi_range(0, 1) == 1})
 	_load_strings_round()
+	bells = Bells.new()
 	chimes_phrase = 0
 	chimes_index = 0
 	chimes_cooldown = 0.0
@@ -142,6 +145,9 @@ func step(delta: float) -> void:
 		_step_rigging(delta)
 	chimes_cooldown = maxf(0.0, chimes_cooldown - delta)
 	damper_cooldown = maxf(0.0, damper_cooldown - delta)
+	if _can_act("relay","chimes") and bells.tick(delta):
+		chimes_index = 0
+		event_raised.emit("chime_timeout",{"phrase":chimes_phrase})
 
 
 func progress_for_slot(slot: String) -> float:
@@ -357,9 +363,24 @@ func update_strings_hold(actor_id: int, rope: int, delta: float, valid: bool) ->
 	return true
 
 
-func strike_bell(actor_id: int, bell: int) -> bool:
-	if not _can_act("relay", "chimes") or actor_id <= 0 or bell < 0 or bell >= 4 or chimes_cooldown > EPSILON:
+func mark_rail(index: int) -> bool:
+	if not _can_act("relay","chimes") or index<0 or index>=4 or chimes_phrase!=0 or bells.mark>=0:
 		return false
+	bells.mark = index
+	event_raised.emit("chime_warn",{"bell":index})
+	return true
+
+
+func strike_bell(actor_id: int, bell: int) -> bool:
+	if not _can_act("relay", "chimes") or actor_id <= 0 or bell < 0 or bell >= 4 or chimes_cooldown > EPSILON or bells.locked():
+		return false
+	if bells.automatic and damper!=bell:
+		if damper_cooldown>EPSILON:
+			return false
+		damper = bell
+		damper_cooldown = DAMPER_COMMAND_SECONDS
+	bells.start()
+	bells.cancel_preview()
 	chimes_cooldown = CHIMES_COMMAND_SECONDS
 	var phrase: int = chimes_phrase
 	if bell != int(chimes_sequences[chimes_phrase][chimes_index]):
@@ -371,6 +392,8 @@ func strike_bell(actor_id: int, bell: int) -> bool:
 	if banked:
 		chimes_phrase += 1
 		chimes_index = 0
+		if chimes_phrase==1:
+			bells.bank()
 	event_raised.emit("chime_strike", {"actor_id": actor_id, "bell": bell, "phrase": phrase, "next_phrase": chimes_phrase, "index": chimes_index, "banked": banked, "noise": 1.0 if damper == bell else 6.0, "damped": damper == bell})
 	if chimes_phrase >= 2:
 		_complete("relay", "chimes")
@@ -378,8 +401,9 @@ func strike_bell(actor_id: int, bell: int) -> bool:
 
 
 func toggle_damper(actor_id: int, bell: int) -> bool:
-	if not _can_act("relay", "chimes") or actor_id <= 0 or bell < 0 or bell >= 4 or damper_cooldown > EPSILON:
+	if not _can_act("relay", "chimes") or actor_id <= 0 or bell < 0 or bell >= 4 or damper_cooldown > EPSILON or bells.locked():
 		return false
+	bells.automatic = false
 	damper = -1 if damper == bell else bell
 	damper_cooldown = DAMPER_COMMAND_SECONDS
 	event_raised.emit("damper", {"actor_id": actor_id, "bell": bell, "damper": damper})

@@ -120,7 +120,7 @@ Noise is an event from the actual struck bell, routed into the existing Eye perc
 
 Bots spend **two seconds** at the score desk before using the score, then physically travel to bells and use the same damper/strike commands. Shared state is rechecked after another actor advances the phrase, so an old target cannot be accepted as a new arbitrary note.
 
-The prototype does not add sound-sensitive minion species, moving bell carriages, automatic solo shutters or a new Eye power. Those ideas remain in the full T17 catalogue design. Existing shadows and the Eye's ordinary approximate noise memory provide pressure in this local subset.
+The v0.4 boundary ended here. The [current T17 contract](06_TRIAL_CATALOGUE.md#t17--chimes-of-doom) adds the two-sided mechanical demonstration, Listener, single moving carriage, automatic practice shutters and two applications of existing Eye powers. The short note and damper command intervals still apply. In particular automatic pads changing bells respect the longer half-second interval.
 
 ## Common life, pause and team rules
 

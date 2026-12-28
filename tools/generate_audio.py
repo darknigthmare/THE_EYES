@@ -705,6 +705,53 @@ def generate_rigging():
     write("jolt", .914, jolt)
 
 
+def generate_bells():
+    """Four struck castings. Excite split non-harmonic modes, then damp the
+    metal at the rim for the felt versions. Each file contains one impact."""
+    for name, fundamental, lip, split, weight in (
+            ("crown", 213.8, 2.67, 1.18, 1.05), ("spire", 384.1, 3.28, 4.77, .77),
+            ("halo", 299.0, 2.85, 2.94, .94), ("vessel", 165.3, 2.43, .95, 1.23)):
+        modes = ((.518, .072, 1.3), (1, .196, 1.88), (1.194, .118, 2.67),
+                 (1.972, .109, 2.8), (lip, .093, 3.77), (4.356, .053, 6.35),
+                 (5.723, .048, 8.82), (7.945, .036, 11.6), (11.325, .028, 17.9))
+        for felt in (False, True):
+            def hit(t, d, rng):
+                phase = math.tau*t
+                wood = .188*math.sin(phase*111/weight)*math.exp(-72*t)
+                grain = rng.uniform(-.135, .135)*math.exp(-153*t)
+                metal = 0.
+                for ratio, gain, rate in modes:
+                    ring = phase*ratio*fundamental
+                    beating = .69*math.sin(ring)+.31*math.sin(ring+phase*split*ratio)
+                    decay = rate/weight + (10+ratio*2.7 if felt else 0)
+                    metal += gain*math.exp(-decay*t)*beating
+                return min(1., t*1150, (d-t)*12)*(wood+grain+metal)
+            write(name+("_felt" if felt else ""), .47 if felt else 2.48*weight, hit)
+
+    def buckle(t, d, rng):
+        v = 0.
+        for start, freq, gain in ((0., 481, .17), (.056, 372, .18), (.142, 106, .36)):
+            x = t-start
+            if x>0:
+                v += gain*math.exp(-37*x)*(math.sin(math.tau*freq*x)+rng.uniform(-.77, .77))
+        return v*min(1., t*892, (d-t)*47)
+    write("buckle", .363, buckle)
+
+    def runner(t, d, rng):
+        u = t/d
+        lift = math.sin(math.pi*u)
+        skid = .052*math.sin(731*t+177*u*lift)+.082*math.sin(1297*t+494*lift)
+        rail = .077*math.sin(math.tau*37*t)+rng.uniform(-.126, .126)
+        rumble = (.69+.31*math.sin(67*t-21*lift))*rail
+        clank = 0.
+        for start in (.013, .127, .411, .735, .988, 1.176, 1.31):
+            x = t-start
+            if x>0:
+                clank += .29*math.exp(-37*x)*(math.sin(319*x)+.43*math.sin(1657*x))
+        return ((skid+rumble)*lift+clank)*min(1., (d-t)*29)
+    write("runner", 1.526, runner)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -729,6 +776,7 @@ def main():
     generate_relay()
     generate_lamps()
     generate_rigging()
+    generate_bells()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

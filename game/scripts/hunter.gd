@@ -14,6 +14,8 @@ const WARNING := {"Hollow":"LEAVE THE RING","Listener":"CROUCH","Reflection":"LO
 	"Seamstress":"CROUCH OR CUT","Usher":"STAND STILL OR CROUCH"}
 
 var game
+var demonstration := false
+var called_by_bell := false
 var kind: String
 var form := Form.new()
 var anchor: MeshInstance3D
@@ -109,7 +111,7 @@ func hear(point: Vector3, loudness: float) -> void:
 	if distance > reach or (distance > reach*0.62 and not game.has_sight(global_position+Vector3.UP,point)):
 		return
 	evidence = point
-	memory = 4.1
+	memory = 4.1+(warmup if called_by_bell or demonstration else 0.)
 	hearing = 2.5
 	if kind == "Listener" and state in ["watch","ambush"]:
 		_enter("listen",0.67)
@@ -158,6 +160,8 @@ func _claim(actor: EyesSurvivor) -> String:
 
 
 func _perceive() -> EyesSurvivor:
+	if demonstration:
+		return null
 	var nearest := 14.0
 	var reserve: EyesSurvivor
 	var reserve_distance := 14.0
@@ -365,6 +369,8 @@ func _stalk(delta: float) -> Vector3:
 	var move: Vector3 = game._path_direction(global_position,route)
 	_face(global_position+move,delta)
 	var pace: float = SPEED[kind]*(0.72 if state == "search" else 1.0)
+	if demonstration:
+		pace *= .62
 	steps += delta*pace
 	if steps > 2.35:
 		steps = 0.0
@@ -374,6 +380,10 @@ func _stalk(delta: float) -> Vector3:
 
 
 func advance(delta: float) -> bool:
+	# A timed-out phrase releases the Listener it attracted. Paid summons
+	# remain independent, including their windup and contact checks.
+	if called_by_bell and game.director.trial_set.third.bells.rest>0. and state!="dissolve":
+		_enter("dissolve",.45)
 	clock += delta
 	left = maxf(0.0,left-delta)
 	think -= delta

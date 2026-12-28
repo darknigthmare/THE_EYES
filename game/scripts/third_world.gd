@@ -20,6 +20,7 @@ var state
 var apparatus: Props
 var strings_operator: int = 0
 var evidence_stage := -1
+var keeper := preload("res://scripts/bell_keeper.gd").new()
 var chimes_operator: int = 0
 var bot_holds: Dictionary = {}
 
@@ -31,6 +32,8 @@ func configure(p_host, p_apparatus: Props) -> void:
 	state = selection.third
 	state.timed_descent = game.director.extended
 	apparatus = p_apparatus
+	if selection.trial_for_slot("relay")=="chimes":
+		keeper.setup(game,state)
 
 
 func _valid(actor: EyesSurvivor) -> bool:
@@ -115,10 +118,18 @@ func options(actor: EyesSurvivor) -> Array[Dictionary]:
 				message = "Release E before the next cut."
 			result.append(host._command("strings_cut", index, Props.ROPE_POSITIONS[index], INTERACTION_RADIUS, message))
 	if _active("relay", "chimes"):
-		result.append(host._command("chimes_read", 0, Props.CHIMES_DESK, 2.7, "[ E ]  Read the score / two banked phrases / physical bells 1–4"))
-		for index: int in range(4):
-			var damping: String = "DAMPED" if state.damper == index else "LOUD"
-			result.append(host._command("chimes_strike", index, Props.BELL_POSITIONS[index], INTERACTION_RADIUS, "[ E ]  Strike bell %d  /  [ R ]  Toggle damper  /  %s" % [index + 1, damping]))
+		var read := "[ E ]  Hear and read the score"
+		if state.bells.muted>0.:
+			read = "[ E ]  Read the score   /   Sound cut"
+		if game.director.is_practice():
+			read += "   /   [ R ]  Auto damper %s"%("ON" if state.bells.automatic else "OFF")
+		result.append(host._command("chimes_read",0,Props.CHIMES_DESK,2.7,read))
+		for index in 4:
+			var damping := "DAMPED" if state.damper==index else "LOUD"
+			if state.bells.automatic:
+				damping = "AUTO"
+			result.append(host._command("chimes_strike",index,state.bells.position(index),INTERACTION_RADIUS,
+				"[ E ]  Bell %d · %s    /    [ R ]  Damper    /    %s"%[index+1,Props.BELL_NAMES[index],damping]))
 	return result
 
 
@@ -172,28 +183,17 @@ func perform(actor: EyesSurvivor, kind: String, index: int = 0) -> bool:
 			return _active("echoes","strings") and index>=0 and index<4 and _within(actor,Props.ROPE_POSITIONS[index]) and state.mark_rope(id,index)
 		"strings_cut":
 			return _active("echoes", "strings") and index >= 0 and index < 4 and _within(actor, Props.ROPE_POSITIONS[index])
-		"chimes_read":
-			if not _active("relay", "chimes") or not _within(actor, Props.CHIMES_DESK, 2.7):
+		"chimes_read","chimes_auto":
+			if not _active("relay","chimes") or not _within(actor,Props.CHIMES_DESK,2.7):
 				return false
-			if actor == game.player:
-				game.ui.toast("PHRASE %d / %s / walk to each bell; R dampens it before E strikes." % [state.chimes_phrase + 1, score_text()], 6.0)
-			return true
+			return keeper.read(actor==game.player,kind=="chimes_auto")
 		"chimes_damp", "chimes_strike":
-			if not _active("relay", "chimes") or index < 0 or index >= 4 or not _within(actor, Props.BELL_POSITIONS[index]):
+			if not _active("relay", "chimes") or index < 0 or index >= 4 or not _within(actor, state.bells.position(index)):
 				return false
 			if kind == "chimes_damp":
 				return state.toggle_damper(id, index)
 			return state.strike_bell(id, index)
 	return false
-
-
-func score_text() -> String:
-	if state.chimes_phrase >= 2:
-		return "TWO PHRASES LOCKED"
-	var values: Array[String] = []
-	for bell: int in state.chimes_sequences[state.chimes_phrase]:
-		values.append(str(bell + 1))
-	return " → ".join(values)
 
 
 func _still(actor: EyesSurvivor) -> bool:
@@ -264,6 +264,8 @@ func _bot_hold(actor: EyesSurvivor) -> Dictionary:
 func step(delta: float) -> void:
 	if not is_finite(delta) or delta <= 0.0 or not selection.live or game.get_tree().paused:
 		return
+	if _active("relay","chimes"):
+		keeper.step(delta)
 	for actor: EyesSurvivor in game.actors:
 		var id: int = actor.get_instance_id()
 		if not _valid(actor):
@@ -314,6 +316,8 @@ func hint(actor: EyesSurvivor) -> String:
 	var id: int = actor.get_instance_id()
 	var option: Dictionary = host.nearest(actor)
 	var kind: String = str(option.get("kind", ""))
+	if kind.begins_with("chimes_") and state.bells.locked():
+		return keeper.hold_text()
 	if kind == "light_align" and state.light_holds.has(id):
 		return "ALIGNING REFUGE %d / %.1f of 2 seconds / lantern %.0f%%" % [int(option.index) + 1, float(state.light_holds[id].get("progress", 0.0)), state.charge_for(id)]
 	if kind=="strings_cut" and state.shake_warning>0.:
@@ -392,12 +396,14 @@ func assign_slot(data: Dictionary, slot: String) -> bool:
 			if not _operator_available(id, chimes_operator):
 				return false
 			chimes_operator = id
+			if state.bells.locked():
+				return host._assign(data,"chimes_observe",Props.CHIMES_DESK+Vector3.BACK*2.2)
 			if int(data.get("chimes_seen_phrase", -1)) != state.chimes_phrase:
 				return host._assign(data, "chimes_observe", Props.CHIMES_DESK + Vector3(0, 0, 2.2))
 			if state.chimes_phrase < 2:
 				var bell: int = state.chimes_sequences[state.chimes_phrase][state.chimes_index]
 				var task: String = "chimes_strike" if state.damper == bell else "chimes_damp"
-				return host._assign(data, task, Props.BELL_POSITIONS[bell] + Vector3(0, 0, 0.85), bell)
+				return host._assign(data, task, state.bells.position(bell) + Vector3(0, 0, 0.85), bell)
 	return false
 
 
@@ -452,7 +458,7 @@ func bot_arrived(data: Dictionary, _delta: float) -> void:
 func event_position(payload: Dictionary) -> Vector3:
 	var bell: int = int(payload.get("bell", -1))
 	if bell >= 0 and bell < 4:
-		return Props.BELL_POSITIONS[bell]
+		return state.bells.position(bell)
 	var id: int = int(payload.get("actor_id", 0))
 	for actor: EyesSurvivor in game.actors:
 		if actor.get_instance_id() == id:

@@ -9,14 +9,13 @@ const LAMP_POSITIONS: Array[Vector3] = [Vector3(-23, 0, -10), Vector3(-23, 0, 2)
 const STRINGS_DESK: Vector3 = Vector3(17, 0, -13)
 const ROPE_POSITIONS: Array[Vector3] = [Vector3(13.5, 0, -10), Vector3(15.8, 0, -9), Vector3(18.2, 0, -9), Vector3(20.5, 0, -10)]
 const CHIMES_DESK: Vector3 = Vector3(0, 0, 14)
-const BELL_POSITIONS: Array[Vector3] = [Vector3(-4.5, 0, 14), Vector3(-2, 0, 18), Vector3(2, 0, 18), Vector3(4.5, 0, 14)]
+const BELL_POSITIONS = ThirdTrials.Bells.ORIGINS
 const TAG_NAMES: Array[String] = ["CIRCLE", "CRESCENT", "TRIANGLE", "DIAMOND"]
-const BELL_NAMES: Array[String] = ["CROWN", "SPIRE", "HALO", "VESSEL"]
+const BELL_NAMES = ThirdTrials.Bells.NAMES
 
 var arena: EyesArena
 var state
 var selection
-var age: float = 0.0
 var cell_nodes: Array[Node3D] = []
 var lamp_cores: Array[MeshInstance3D] = []
 var lamp_rings: Array[MultiMeshInstance3D] = []
@@ -35,7 +34,7 @@ var catches: Array[MeshInstance3D] = []
 var chimes_board: Label3D
 var bell_pivots: Array[Node3D] = []
 var bell_shutters: Array[Node3D] = []
-var bell_labels: Array[Label3D] = []
+var belfry := preload("res://scripts/belfry.gd").new()
 var bell_swing: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var carry_nodes: Dictionary = {}
 
@@ -50,7 +49,7 @@ func configure(p_arena: EyesArena, p_selection) -> void:
 	if selection.trial_for_slot("echoes") == "strings":
 		rigging.build(self)
 	if selection.trial_for_slot("relay") == "chimes":
-		_build_chimes()
+		belfry.build(self)
 
 
 func _root(point: Vector3, label_name: String = "") -> Node3D:
@@ -60,13 +59,6 @@ func _root(point: Vector3, label_name: String = "") -> Node3D:
 		node.name = label_name
 	add_child(node)
 	return node
-
-
-func _label(value: String, point: Vector3, color: Color, size_value: int, parent: Node3D) -> Label3D:
-	var label: Label3D = arena.inscription(value, point, color, size_value, parent)
-	label.pixel_size = 0.009
-	label.outline_size = 3
-	return label
 
 
 func _chimney(parent: Node3D, portable: bool) -> MeshInstance3D:
@@ -178,63 +170,10 @@ func _show_light() -> void:
 			word.modulate = Color("c2edd4") if lit else Color("f0dfc0")
 
 
-func _shape_tag(index: int, parent: Node3D) -> Node3D:
-	var tag: Node3D = Node3D.new()
-	parent.add_child(tag)
-	match index:
-		0:
-			var ring: MeshInstance3D = arena.ring(Vector3.ZERO, 0.19, 0.28, arena.mats.bone, tag)
-			ring.rotation_degrees.x = 90
-		1:
-			for side: int in range(12):
-				var angle: float = (-135.0 + side * 22.5) * PI / 180.0
-				var bar: MeshInstance3D = arena.box(Vector3(sin(angle) * 0.23, cos(angle) * 0.23, 0), Vector3(0.07, 0.12, 0.07), arena.mats.bone, false, tag)
-				bar.rotation.z = -angle + PI / 2
-		2:
-			for side: int in range(3):
-				var bar: MeshInstance3D = arena.box(Vector3.ZERO, Vector3(0.07, 0.52, 0.07), arena.mats.bone, false, tag)
-				bar.position = Vector3(sin(side * TAU / 3.0) * 0.16, cos(side * TAU / 3.0) * 0.16, 0)
-				bar.rotation.z = -side * TAU / 3.0 + PI / 2
-		3:
-			for side: int in range(4):
-				var bar: MeshInstance3D = arena.box(Vector3.ZERO, Vector3(0.07, 0.46, 0.07), arena.mats.bone, false, tag)
-				bar.position = Vector3(sin(side * TAU / 4.0) * 0.23, cos(side * TAU / 4.0) * 0.23, 0)
-				bar.rotation.z = -side * TAU / 4.0 + PI / 2
-			tag.rotation.z = PI / 4
-	return tag
-
-
-func _build_chimes() -> void:
-	var console: Node3D = _root(CHIMES_DESK, "ChimesScore")
-	chimes_board = _label("", Vector3(0, 3.7, 0.2), Color("e7d2ae"), 19, console)
-	for index: int in range(4):
-		var root_node: Node3D = _root(BELL_POSITIONS[index], "Bell%d" % [index + 1])
-		for x: float in [-0.65, 0.65]:
-			arena.box(Vector3(x, 1.65, 0), Vector3(0.13, 3.3, 0.16), arena.mats.brass, false, root_node)
-		arena.box(Vector3(0, 3.25, 0), Vector3(1.5, 0.15, 0.25), arena.mats.brass, false, root_node)
-		var pivot: Node3D = Node3D.new()
-		pivot.position = Vector3(0, 2.8, 0)
-		root_node.add_child(pivot)
-		bell_pivots.append(pivot)
-		var bell: MeshInstance3D = arena.cylinder(Vector3(0, -0.45, 0), 0.47, 0.8, arena.mats.brass, pivot)
-		(bell.mesh as CylinderMesh).top_radius = 0.18 + index * 0.035
-		arena.ring(Vector3(0, -0.85, 0), 0.42, 0.52, arena.mats.bone, pivot)
-		arena.sphere(Vector3(0, -0.9, 0), 0.1, arena.mats.dark, pivot)
-		var icon: Node3D = _shape_tag(index, root_node)
-		icon.position = Vector3(0, 1.5, 0.3)
-		var shutter: Node3D = Node3D.new()
-		shutter.position = Vector3(0, 2.4, -0.1)
-		root_node.add_child(shutter)
-		arena.box(Vector3(-0.62, 0, 0), Vector3(0.16, 1.15, 0.85), arena.mats.dark, false, shutter)
-		arena.box(Vector3(0.62, 0, 0), Vector3(0.16, 1.15, 0.85), arena.mats.dark, false, shutter)
-		arena.box(Vector3(0, 0, -0.42), Vector3(1.4, 1.15, 0.15), arena.mats.dark, false, shutter)
-		bell_shutters.append(shutter)
-		bell_labels.append(_label("", Vector3(0, 3.75, 0), Color("edddbe"), 15, root_node))
-
-
-func strike(index: int) -> void:
+func strike(index: int, felt := false) -> void:
 	if index >= 0 and index < 4:
 		bell_swing[index] = 1.0
+		belfry.soft[index] = felt
 
 
 func show_carry(actor: EyesSurvivor, cell: int) -> void:
@@ -263,21 +202,9 @@ func show_carry(actor: EyesSurvivor, cell: int) -> void:
 
 
 func refresh(delta: float) -> void:
-	age += maxf(0.0, delta)
 	if light_board != null:
 		_show_light()
 	if strings_board != null:
 		rigging.read(self,delta)
 	if chimes_board != null:
-		if state.chimes_phrase >= 2:
-			chimes_board.text = "TWO PHRASES LOCKED\nTHE CHIMES FALL SILENT"
-		else:
-			var notes: Array[String] = []
-			for bell: int in state.chimes_sequences[state.chimes_phrase]:
-				notes.append(str(bell + 1))
-			chimes_board.text = "PHRASE %d / %s\n%d OF 4 NOTES / FIRST PHRASE BANKS\nE STRIKES / R DAMPENS ONE BELL" % [state.chimes_phrase + 1, " → ".join(notes), state.chimes_index]
-	for index: int in range(bell_pivots.size()):
-		bell_swing[index] = maxf(0.0, bell_swing[index] - delta * 1.8)
-		bell_pivots[index].rotation.z = sin(age * 18.0) * bell_swing[index] * 0.22
-		bell_shutters[index].visible = state.damper == index
-		bell_labels[index].text = "BELL %d / %s\n%s" % [index + 1, BELL_NAMES[index], "DAMPED" if state.damper == index else "LOUD"]
+		belfry.read(self,delta)

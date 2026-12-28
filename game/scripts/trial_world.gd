@@ -122,6 +122,8 @@ func interact(actor: EyesSurvivor, direction: int = 1, reset: bool = false) -> b
 	if direction < 0 and option.kind == "strings_cut":
 		perform(actor,"strings_mark",option.index)
 		return true
+	if direction < 0 and option.kind == "chimes_read" and game.director.is_practice():
+		return perform(actor,"chimes_auto")
 	if direction < 0 and option.kind == "chimes_strike":
 		perform(actor,"chimes_damp",option.index)
 		return true

@@ -88,4 +88,14 @@ chalk,chalk.wav,1,0,1200,False,Chalk scratches
 shears,shears.wav,1,0,1600,False,Rope parts
 carriage,carriage.wav,1,0,3100,False,Cage descends
 jolt,jolt.wav,1,0,3500,False,The carriage jolts
+crown,crown.wav,1,0,6500,False,Bell 1 · Crown
+spire,spire.wav,1,0,6500,False,Bell 2 · Spire
+halo,halo.wav,1,0,6500,False,Bell 3 · Halo
+vessel,vessel.wav,1,0,6500,False,Bell 4 · Vessel
+crown_felt,crown_felt.wav,1,0,1000,False,Bell 1 · Crown (felt)
+spire_felt,spire_felt.wav,1,0,1000,False,Bell 2 · Spire (felt)
+halo_felt,halo_felt.wav,1,0,1000,False,Bell 3 · Halo (felt)
+vessel_felt,vessel_felt.wav,1,0,1000,False,Bell 4 · Vessel (felt)
+buckle,buckle.wav,1,0,1100,False,Damper buckle
+runner,runner.wav,1,0,2700,False,Bell wheels scrape
 ambience,ambience.wav,1,0,0,False,

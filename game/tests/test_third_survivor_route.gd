@@ -380,10 +380,13 @@ func _chimes_step() -> void:
 	var phrase: int = state.chimes_phrase
 	var note_index: int = state.chimes_index
 	var bell: int = seen_chimes_score[note_index]
-	if await _walk_to(ThirdProps.BELL_POSITIONS[bell] + Vector3(0,0,0.9)):
+	if state.bells.locked():
+		await _frame()
+		return
+	if await _walk_to(state.bells.position(bell) + Vector3(0,0,0.9)):
 		if state.chimes_phrase != phrase or state.chimes_index != note_index:
 			return
-		if state.damper != bell:
+		if not state.bells.automatic and state.damper != bell:
 			await _tap("reverse")
 		if state.chimes_phrase != phrase or state.chimes_index != note_index:
 			return

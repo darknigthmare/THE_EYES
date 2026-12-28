@@ -315,6 +315,11 @@ func _anchors() -> void:
 	_places("strings","rope",EyesThirdApparatus.ROPE_POSITIONS)
 	_places("chimes","desk",[EyesThirdApparatus.CHIMES_DESK])
 	_places("chimes","bell",EyesThirdApparatus.BELL_POSITIONS)
+	var ends: Array[Vector3] = []
+	for i in ThirdTrials.Bells.ORIGINS.size():
+		ends.append(ThirdTrials.Bells.end(i))
+	_places("chimes","stop",ends)
+	_places("chimes","approach",preload("res://scripts/bell_keeper.gd").APPROACHES)
 
 
 func _places(owner: String, kind: String, places: Array) -> void:
@@ -360,6 +365,17 @@ func _legacy() -> void:
 	_table("RiggingDefaults","RiggingDefaults","CycleSeconds:f MarkAssistSeconds:f ShutterSeconds:f JoltWarningSeconds:f JoltLockSeconds:f CastRadiusCm:f HighCm:f LowCm:f TravelSeconds:f")
 	_add("RiggingDefaults",["observatory",ThirdTrials.DESCENT_CLOCK,ThirdTrials.EXTRA_TIME,ThirdTrials.SHUTTER_TIME,
 		ThirdTrials.SHAKE_NOTICE,ThirdTrials.SHAKE_TIME,100*preload("res://scripts/eye_powers.gd").RIGGING_REACH,100*rig.HIGH,100*rig.LOW,rig.FALL])
+	var bells = ThirdTrials.Bells
+	var frame = preload("res://scripts/belfry.gd")
+	_table("ChimeDefaults","ChimeDefaults","CycleSeconds:f RestSeconds:f PreviewBeatSeconds:f AlarmRepeatSeconds:f RailRangeCm:f ClearanceCm:f RailWarningSeconds:f TravelSeconds:f")
+	_add("ChimeDefaults",["observatory",bells.BUDGET,bells.REST,bells.BEAT,bells.ALARM,100*bells.REACH,
+		100*bells.CLEARANCE,bells.WARNING,bells.TRAVEL])
+	_table("BellCarriages","BellCarriage","Ordinal:i DisplayNumber:i AnchorId:n EndId:n OpenSound:n FeltSound:n AxleCm:f DropCm:f RadiusCm:f SwingRadPerSec:f")
+	for i in bells.ORIGINS.size():
+		var id: String = bells.NAMES[i].to_lower()
+		_verify(id in EyesSoundscape.CUES and id+"_felt" in EyesSoundscape.CUES,"bell sounds "+id)
+		_add("BellCarriages",[id,i,i+1,"chimes_bell_%02d"%i,"chimes_stop_%02d"%i,id,id+"_felt",
+			100*frame.AXLE,100*frame.DROP[i],100*frame.RADIUS[i],frame.PACE[i]])
 	_table("SquadDefaults","SquadDefaults","HumanSurvivors:i BotSurvivors:i BleedoutSeconds:f RescueSeconds:f RescueHealth:f ProtectionSeconds:f RescueRangeCm:f KeeperRangeCm:f KeeperHealAmount:f KeeperCooldownSeconds:f KeeperIncludesSelf:b KeeperSelfWinsEqualHealth:b RelayCombinedRateMaximum:f RecoveriesPerMember:i")
 	_add("SquadDefaults",["prototype_0_3",1,4,EyesSquadState.BLEED_SECONDS,EyesSquadState.REVIVE_SECONDS,
 		EyesSquadState.REVIVE_HEALTH,EyesSquadState.REVIVE_PROTECTION,100*EyesSquadWorld.RESCUE_RADIUS,100*EyesSquadWorld.HEAL_RADIUS,

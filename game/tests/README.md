@@ -375,3 +375,13 @@ cut edge, visible mark, paired desk, ally approach, paid Witness and
 Blackout commands, inactive and Workshop rules. `capture_rigging.gd`
 stages both desk faces, a closed front shutter, the four silhouette tags,
 a marked candidate, a partial cut and the three released cages.
+
+### Southern foundry
+
+`test_belfry.gd` checks both score faces and the timed demonstration, the
+two real Eye commands, powered and braked rail travel, a late arrival on
+the track, relocated ranges and sound sources, both types of Listener and
+the alarm cap. `capture_belfry.gd` shows the stage with and without the
+HUD, both scores, all identities, the suspended tongue and the rail.
+The live third and practice routes also use the current carriage and
+the shutter policy of the selected mode.

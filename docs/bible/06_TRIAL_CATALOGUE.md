@@ -290,17 +290,17 @@ Solo practice uses persistent clutches; team mode requires brief overlapping ope
 
 ## T17 — Chimes of Doom
 
-**Implementation boundary:** the local Godot v0.4 observatory subset is implemented; see [The Third Observance](14_THIRD_OBSERVANCE.md) and its [verification report](../qa/V0_4_VERIFICATION.md). The complete realm-specific design below remains broader than that subset.
+**Status and realm.** Playable in the southern observatory. A full outdoor Twisted Carnival venue remains planned. The skill is remembering a phrase under pursuit. The team must ring four bells in order twice. The first phrase is a permanent checkpoint.
 
-**Status / realm:** prototype subset implemented; production realm Twisted Carnival remains planned. **Skill:** sequence learning and sound management. **Goal:** ring four marked bells in the required order while controlling their noise consequences.
+The double-sided desk shows four keys in reading order on either face. Each matches one turned casting by silhouette, number and name. Reading the desk plays its four impacts on felt, raising each key in turn. The nearby player retains the observed order in the HUD until the phrase changes. A real strike interrupts the preview. Neither a preview nor its captions make a sound detectable by hunters. A second press cannot repeatedly restart it.
 
-Each bell has a unique shape, numeral, pitch, and strike animation. A demonstration plays the sequence and displays the corresponding symbols. Ringing the correct bell advances a visible score. Ringing a wrong bell resets only the current phrase and emits a loud noise event that attracts a sound-sensitive minion after its spawn warning.
+At a bell, the secondary control moves the one shared pair of pads to that bell or releases it. The primary control rings it. Correct strikes give six seconds of Eye memory or one if damped. Only the open strike also calls the attention of nearby hunters. An error is always loud, gives ten seconds of noise memory and restarts the current phrase. None of these events supplies a hidden actor's current position.
 
-The room provides shutters that can damp one bell's sound at a time. Teams decide whether to spend time dampening a bell or accept the pursuit risk. Two phrases complete the trial, with a baseline budget of 120 seconds. The first phrase is a checkpoint; it cannot be erased by a mistake in the second.
+A mistake can attract one Listener from an open approach at least 5.8 m from the bell and four metres from every survivor. It announces itself for two seconds and follows the last loud sound. A player can distract it and another can operate the damper. Crouch or stand still to break the trail. The alarm respects the two-creature cap, cannot duplicate a living Listener and has a twenty-second recovery. With no valid entrance the strike still makes noise.
 
-The Eye can move an unoccupied bell carriage along a visible rail between phrases, silence an optional audio preview, or place a phantom near the direct route. It cannot swap bell identities during a phrase. Captions and symbols always preserve the sequence, so hearing is helpful but not mandatory.
+In the Register the 120-second clock begins with the first reading or strike. Expiry preserves the first bank, gives four seconds of rest and dismisses a Listener drawn by this alarm. An independent paid summon keeps its own rules. Quick matches retain their original common clock. In the Workshop the clock is off and the slower Listener follows sound without attacking. Pads operate automatically until the player takes manual control. Use the secondary action at the desk to toggle assistance.
 
-Solo practice provides automatic shutters and a slower minion. Team mode lets a runner lure the minion while another player rings. A minion responds to actual noise events and loses track when no new sound is heard; it does not know the carrier's hidden position. Failure gives a short refuge interval before the next attempt.
+A paid False Witness near a visible rail can arm that carriage once in phrase one. The amber signal and nameplate identify it. At the checkpoint a 2.4-second warning precedes a 1.35-second slide of up to 2.5 m. A body on the track, including a downed survivor, stops the carriage. The second phrase uses the actual stopping point and the original identity. Blackout near the desk can mute the demonstration for seven seconds after its normal warning. Numbers, raised keys and the written score remain legible.
 
 **Unreal hookup:** bell actors publish stable IDs and noise events; the trial controller accepts sequence inputs; minion perception consumes the same event stream as other systems.
 

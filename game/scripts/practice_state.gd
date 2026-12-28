@@ -157,13 +157,13 @@ static func catalogue() -> Array[Dictionary]:
 			"trial_id": "chimes", "slot_id": "relay", "title": "Chimes of Doom",
 			"summary": "Read and play two four-note phrases on the southern numbered bells.",
 			"instructions": [
-				"Visit the southern score and read the current four-note phrase. Its numbers match the four bells.",
+				"Press E at the south desk to hear and see four bells. Each number matches a different shape.",
 				"Walk to each required bell and press E to strike it in order. Respect the short delay between strikes.",
-				"R toggles the shared damper on the nearby bell. A correct damped strike is quieter; a wrong strike is always loud.",
-				"A wrong note resets only the current phrase. Finish both phrases to complete the trial.",
+				"R on a bell takes manual control of one damper. At the desk R restores automatic damping in practice.",
+				"A mistake restarts this phrase. Crouch to lose the harmless practice Listener. It follows loud sounds.",
 			],
 			"checkpoints": "The first phrase stays banked while you practise the second.",
-			"controls": "E strike bell · R toggle damper · Read score nearby",
+			"controls": "E preview or strike · R damper · R at desk for auto",
 		},
 	]
 	entries.append_array(TrialSetRules.Annex.catalogue())

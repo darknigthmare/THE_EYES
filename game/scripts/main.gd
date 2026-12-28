@@ -80,6 +80,7 @@ var socket_warning_left: float:
 var mote_notice_left: float = 0.0
 var traps: Array[Dictionary] = []
 var shadows: Array[Dictionary] = []
+var hunter_serial := 0
 var summon_kind := 0
 var motes_state: Array[int] = [0,0,0]
 var whispers := preload("res://scripts/whisper_route.gd").new()
@@ -595,6 +596,7 @@ func _cleanup_match() -> void:
 		if is_instance_valid(s.node):
 			s.node.queue_free()
 	shadows.clear()
+	hunter_serial = 0
 	recovery_room = null
 	if is_instance_valid(punishment_room):
 		punishment_room.queue_free()
@@ -1221,6 +1223,8 @@ func _report_step(actor: EyesSurvivor, loudness: float) -> void:
 func _report_noise(point: Vector3, loudness: float) -> void:
 	for shadow in shadows:
 		shadow.node.hear(point,loudness)
+	if trial_world!=null and trial_world.third.keeper.lesson!=null:
+		trial_world.third.keeper.lesson.hear(point,loudness)
 
 func _ally_step(loudness: float, actor: EyesSurvivor) -> void:
 	if not actor.is_on_floor() or actor.downed or actor.eliminated:
@@ -1394,13 +1398,18 @@ func _summon_status(point: Vector3, preview: bool) -> String:
 func _summon(point: Vector3) -> bool:
 	if _summon_status(point,false) != "ready" or not director.try_use("summon"):
 		return false
+	_place_hunter(point,Hunter.KINDS[summon_kind])
+	metrics.shadows_called += 1
+	return true
+
+func _place_hunter(point: Vector3, kind: String, by_bell := false) -> void:
+	hunter_serial += 1
 	var hunter := Hunter.new()
 	add_child(hunter)
-	hunter.setup(self,point,Hunter.KINDS[summon_kind])
-	shadows.append({"cast":metrics.shadows_called+1,"node":hunter,"anchor":hunter.anchor,"arrival":hunter.arrival,"warmup":hunter.warmup})
-	metrics.shadows_called += 1
+	hunter.called_by_bell = by_bell
+	hunter.setup(self,point,kind)
+	shadows.append({"cast":hunter_serial,"node":hunter,"anchor":hunter.anchor,"arrival":hunter.arrival,"warmup":hunter.warmup})
 	soundscape.play_at("shadow",point,1.0,-12)
-	return true
 
 func _update_shadows(delta: float) -> void:
 	for i in range(shadows.size()-1,-1,-1):
@@ -2091,7 +2100,7 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 			if actor.get_instance_id() == int(payload.get("actor_id",0)):
 				last_noise = actor.global_position
 				noise_memory = 6.0
-	elif kind in ["light_pickup","light_deposit","light_depleted","light_released","light_shiver","strings_cut","strings_error","strings_mark","strings_warn","strings_shake","strings_timeout","chime_strike","chime_error","damper"]:
+	elif kind in ["light_pickup","light_deposit","light_depleted","light_released","light_shiver","strings_cut","strings_error","strings_mark","strings_warn","strings_shake","strings_timeout","chime_strike","chime_error","chime_warn","chime_stop","chime_timeout","damper"]:
 		_third_trial_feedback(kind,payload)
 	elif kind == "result":
 		_end_match(payload)
@@ -2147,16 +2156,8 @@ func _third_trial_feedback(kind: String, payload: Dictionary) -> void:
 			apparatus.third.rigging.strike(payload.rope)
 			soundscape.play_at("jolt",EyesThirdApparatus.ROPE_POSITIONS[payload.rope]+Vector3.UP,0.86,-9)
 			ui.toast("SAFETY CATCH / Three seconds. Earlier stages remain locked; read both clues.",4)
-		"chime_strike", "chime_error":
-			var bell: int = int(payload.bell)
-			apparatus.third.strike(bell)
-			soundscape.play("echo",[0.75,1.0,1.25,1.5][bell],-24 if kind == "chime_strike" and bool(payload.get("damped",false)) else -10)
-			if kind == "chime_error":
-				ui.toast("WRONG NOTE / This phrase restarts. The first completed phrase stays banked.",4)
-			elif bool(payload.get("banked",false)):
-				ui.toast("PHRASE %d BANKED / Read the next score at the central stand." % [int(payload.phrase)+1],3.5)
-		"damper":
-			soundscape.play("blink",0.8,-20)
+		"chime_strike","chime_error","chime_warn","chime_stop","chime_timeout","damper":
+			trial_world.third.keeper.feedback(kind,payload)
 
 func _end_practice(payload: Dictionary) -> void:
 	if track!=null:
@@ -2266,6 +2267,11 @@ func _update_hud() -> void:
 	var cell: int = director.trial_set.third.carried_cell(player.get_instance_id())
 	if cell >= 0:
 		objective = "CELL %d / LANTERN %d%%\nHold E at refuge %d. Lit refuges recharge; G returns cargo." % [cell+1,ceili(director.trial_set.third.charge_for(player.get_instance_id())),cell+1]
+	var score_view := false
+	if not eye_mode and director.trial_for_slot("relay")=="chimes" and not director.seals.relay and player.carrying<0 and not trial_world.has_cargo(player):
+		if trial_world.third.keeper.nearby(player):
+			score_view = true
+			objective = trial_world.third.keeper.score()
 	if not eye_mode and director.trial_for_slot("echoes")=="strings" and player.carrying<0 and not trial_world.has_cargo(player):
 		var evidence: String = trial_world.third.evidence(player)
 		if not evidence.is_empty():
@@ -2432,7 +2438,7 @@ func _update_hud() -> void:
 		"health":director.energy if eye_mode else hud_actor.health,
 		"stamina":100 if eye_mode else hud_actor.stamina/hud_actor.params.stamina*100,
 		"gaze":director.terror if eye_mode else hud_actor.gaze, "gaze_text":gaze_text,
-		"ability":ability, "objective":objective, "hint":hint, "socket":director.eye_socket, "compass":direction,
+		"ability":ability, "objective":objective, "score":score_view, "hint":hint, "socket":director.eye_socket, "compass":direction,
 		"socket_warning":socket_warning_left,"charged":iris_heavy and elapsed-iris_at<EyesArena.Ocular.CHARGE,
 		"seals":director.seals, "progress":{"silent":director.progress_for_slot("silent"),"echoes":director.progress_for_slot("echoes"),"relay":director.progress_for_slot("relay")},
 		"position":hall.to_local(socket_points[director.eye_socket] if eye_mode else hud_actor.global_position) if hall != null else hud_actor.global_position,"bots":bot_positions,

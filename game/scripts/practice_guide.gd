@@ -61,7 +61,7 @@ static func snapshot(game, records: Dictionary) -> Dictionary:
 			text_value = "At the northeast desk, read the current side and shape-family clues. R marks a rope. Find the one satisfying both clues. Hold E still for two seconds. Read again after each stage. A wrong cut locks the catch for three seconds.\nBanked stages: %d / 3." % state.third.strings_stage
 		"chimes":
 			heading = "READ THE CURRENT PHRASE"
-			text_value = "Read the south score, then walk between the numbered bells. E strikes; R moves or removes the shared damper. Wrong notes restart only the current phrase. In a match, the Eye hears these sounds.\nBanked phrases: %d / 2; notes in this phrase: %d / 4." % [state.third.chimes_phrase,state.third.chimes_index]
+			text_value = "E previews the south score or strikes a bell. R at a bell controls the damper. R at the desk toggles auto. Errors call a harmless Listener. Stop or crouch to lose it.\nBanked phrases: %d / 2; notes in this phrase: %d / 4." % [state.third.chimes_phrase,state.third.chimes_index]
 	if session.completed:
 		heading = "DRILL COMPLETE"
 		text_value = "You completed the selected trial through its normal interactions. Retry the same seed to compare your route, choose another seed or move to the next drill."

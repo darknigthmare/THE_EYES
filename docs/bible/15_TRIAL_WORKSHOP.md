@@ -115,7 +115,7 @@ A successful cut banks one of three cage stages and introduces the next clue. A 
 
 **Learn:** read an ordered score, travel between stable instrument identities and understand a shared damper.
 
-Read the current four-note phrase and approach each numbered bell in order. E strikes a nearby bell. R moves or removes the one shared damper at that bell. The command intervals and note validation remain the normal trial rules.
+Read the current four-note phrase and approach each numbered bell in order. E strikes a nearby bell. R moves or removes the one shared damper at that bell. The command intervals and note validation remain the normal trial rules. On the current branch the desk also demonstrates both sound and raised keys. Pads start in automatic mode. R at the bell takes manual control and R at the desk toggles auto. A wrong strike can bring a slow demonstration Listener into the room. It follows actual noise, has no target acquisition or damage, and stays outside the roster of summoned shadows.
 
 The first completed phrase is a permanent checkpoint. A wrong note resets only the current phrase. A correct damped strike produces less noise memory than an ordinary correct strike; a wrong note remains loud. The Workshop can teach these cues and the control sequence, but with no active Eye it cannot measure the tactical benefit of quieter play. Both completed phrases finish the drill.
 

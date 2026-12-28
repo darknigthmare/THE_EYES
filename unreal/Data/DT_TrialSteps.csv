@@ -31,10 +31,10 @@ strings_1,strings,1,Read the current clue in the north-east bay: it names the le
 strings_2,strings,2,Circle and Crescent are curved. Triangle and Diamond are angular. R marks a rope or clears your mark.
 strings_3,strings,3,Stand still within reach of the matching rope and hold E for two continuous seconds to cut it.
 strings_4,strings,4,Release E before each new cut. A wrong rope causes a three-second catch; correctly completed stages stay banked.
-chimes_1,chimes,1,Visit the southern score and read the current four-note phrase. Its numbers match the four bells.
+chimes_1,chimes,1,Press E at the south desk to hear and see four bells. Each number matches a different shape.
 chimes_2,chimes,2,Walk to each required bell and press E to strike it in order. Respect the short delay between strikes.
-chimes_3,chimes,3,R toggles the shared damper on the nearby bell. A correct damped strike is quieter; a wrong strike is always loud.
-chimes_4,chimes,4,A wrong note resets only the current phrase. Finish both phrases to complete the trial.
+chimes_3,chimes,3,R on a bell takes manual control of one damper. At the desk R restores automatic damping in practice.
+chimes_4,chimes,4,A mistake restarts this phrase. Crouch to lose the harmless practice Listener. It follows loud sounds.
 labyrinth_1,labyrinth,1,Read the open lane and the six-second shift clock.
 labyrinth_2,labyrinth,2,"Walk through the open frame, then use the index lever beyond it."
 labyrinth_3,labyrinth,3,A red lane rejects the crossing. Wait for it to reopen or change lanes.

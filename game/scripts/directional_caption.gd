@@ -18,11 +18,15 @@ const LABELS := {
 	"crazing":"Glass under strain", "clapper":"The basin sounds", "counterfeit":"A stamp sucks in air",
 	"clutch":"Clutch engages", "blind":"Steel slats roll",
 	"kindle":"Refuge pilot ignites", "uncouple":"A lamp leaves its socket", "shiver":"Teeth chattering",
-	"chalk":"Chalk scratches", "shears":"Rope parts", "carriage":"Cage descends", "jolt":"The carriage jolts"
+	"chalk":"Chalk scratches", "shears":"Rope parts", "carriage":"Cage descends", "jolt":"The carriage jolts",
+	"crown":"Bell 1 · Crown", "spire":"Bell 2 · Spire", "halo":"Bell 3 · Halo", "vessel":"Bell 4 · Vessel",
+	"crown_felt":"Bell 1 · Crown (felt)", "spire_felt":"Bell 2 · Spire (felt)",
+	"halo_felt":"Bell 3 · Halo (felt)", "vessel_felt":"Bell 4 · Vessel (felt)",
+	"buckle":"Damper buckle", "runner":"Bell wheels scrape"
 }
 const DIRECTIONS := ["AHEAD","FRONT RIGHT","RIGHT","BEHIND RIGHT","BEHIND","BEHIND LEFT","LEFT","FRONT LEFT"]
 const URGENT := ["tension","shadow","rattle","inhale","switchgear","hoist"]
-const CLOSE := ["chalk","shears","shiver","uncouple","pane","float","pawl","treadle","paper","clamp","stamp","cut","witness","locate","lunge"]
+const CLOSE := ["buckle","crown_felt","spire_felt","halo_felt","vessel_felt","chalk","shears","shiver","uncouple","pane","float","pawl","treadle","paper","clamp","stamp","cut","witness","locate","lunge"]
 var enabled := true
 var remaining := 0.0
 var key := ""
