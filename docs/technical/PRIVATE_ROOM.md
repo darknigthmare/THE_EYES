@@ -61,7 +61,11 @@ clear of cover. Socket transit gives it an empty list. A client cannot
 identify a carrier from an absent entry. Placement and reach use the same
 base position and cradle or floor height on both peers. A lost capsule
 waits two game seconds before it returns to its numbered cradle.
-The room requires a matching protocol version on all peers.
+An owner's meter carries cycle time, their own strain and warning, the
+shared ringing interval and any recalled index. A public strike carries
+only its event number and a six-metre sector centre or the basin origin.
+A repeated snapshot cannot sound the same strike twice. The room requires
+a matching protocol version on all peers.
 
 The entrance station is shared. Each invited survivor has their own lamp,
 battery, bandages and utility choice. Guest tools use the same local game

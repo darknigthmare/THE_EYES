@@ -528,6 +528,39 @@ def generate_ward():
     write("pawl", .461, pawl)
 
 
+def generate_whispers():
+    """The carrier alone hears stress cracks. The room hears the strike."""
+    # Dry irregular impacts, small glass fragments and a low scrape. The
+    # last tick ends within the carrier's 1.2 second grace period.
+    jar, grit, rim = band(651, 19), band(2384, 420), band(3265, 65)
+    def crazing(t, d, rng):
+        n = rng.uniform(-1, 1)
+        hits = 0.
+        for at, force in ((0., .72), (.058, .4), (.089, .25), (.272, .83),
+                          (.377, .47), (.401, .21), (.512, .16)):
+            x = t - at
+            if x > 0.:
+                hits += force * min(1., x*1340)*math.exp(-87*x)
+        rub = .25*pulse(t, .062, .218) + .18*pulse(t, .34, .29)
+        return (.58*jar(n*(rub+hits)) + .29*rim(n*hits)
+                + .19*grit(n*(.43*hits+rub)))*min(1., (d-t)*32)
+    write("crazing", .755, crazing)
+
+    # A sprung hammer strikes a hollow steel receiver. Inharmonic noise
+    # resonators ring out over a displaced rush of air and the return catch.
+    iron, hoop, slag = band(176, 6), band(419, 3.2), band(1289, 8)
+    air, hammer, bolt = band(93, 18), band(687, 112), band(3046, 490)
+    def clapper(t, d, rng):
+        n = rng.uniform(-1., 1.)
+        impact = pulse(t, .013, .056) + .34*pulse(t, .086, .061)
+        flip = pulse(t, .391, .037) + .41*pulse(t, .466, .06)
+        surge = pulse(t, .031, 1.18)*(.84+.16*math.cos(38*t))
+        ring = .81*iron(n*impact) + .61*hoop(n*impact) + .35*slag(n*impact)
+        thud = .36*hammer(n*(impact+.27*flip)) + .18*bolt(n*flip)
+        return .78*math.tanh(ring + thud + .31*air(n*surge))*min(1., (d-t)*9)
+    write("clapper", 2.317, clapper)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -547,6 +580,7 @@ def main():
     generate_return_plates()
     generate_institution()
     generate_ward()
+    generate_whispers()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

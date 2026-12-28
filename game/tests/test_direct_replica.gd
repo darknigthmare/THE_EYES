@@ -59,6 +59,20 @@ func _schema() -> void:
 			_check(Shape.valid(unsafe,slot,7)==rows.is_empty(),"validate unique in-bounds floor objects per role")
 		view.erase("motes")
 		_check(not Shape.valid(unsafe,slot,7),"no stale objects on missing data")
+	for peer in fixture.states:
+		var slot: int = fixture.room.slot_of(peer)
+		unsafe = fixture.states[peer][1].duplicate(true)
+		unsafe.effects.bell = [1,Vector3(24,1.2,-6)]
+		_check(Shape.valid(unsafe,slot,7),"legitimate sound sector")
+		unsafe.effects.bell = [2,EyesArena.STATIONS.silent+Vector3.UP*1.6]
+		_check(Shape.valid(unsafe,slot,7),"legitimate basin toll")
+		for bell in [[1,Vector3(-11.21,1.2,0)],[1,Vector3.INF],[],[-1,Vector3(0,1.2,0)],[4,Vector3(42,1.2,0)]]:
+			unsafe.effects.bell = bell
+			_check(not Shape.valid(unsafe,slot,7),"reject invalid acoustic origin")
+	unsafe = fixture.states[Fixture.BODY][1].duplicate(true)
+	for row in [[121.,0.,0.,0.,-1],[0.,INF,0.,0.,1],[1.,0.,2.,0.,0],[1.,0.,1.,4.,0],[1.,1.,1.,1.,3],{},[3.]]:
+		unsafe.own.meter = row
+		_check(not Shape.valid(unsafe,1,7),"reject invalid noise gauge")
 	_check(Link.decode(PackedByteArray()).is_empty(),"empty datagram")
 	unsafe = {"s":"x".repeat(9000)}
 	_check(Link.encode(unsafe).is_empty(),"bounded uncompressed payload")
@@ -81,14 +95,46 @@ func _seat(peer: int) -> void:
 	_check(game.shadows.size()==1 and game.shadows[0].node.snare!=null and not game.shadows[0].node.snare.armed,"remote hunter with unarmed pins")
 	_check(game.powers.warned>0 and game.powers.witness!=null and game.traps[2].state=="warning","warning and double")
 	_check(fixture.show(game,peer,0) and game.director.phase=="hunt","ignore older state")
+	var frame: Dictionary = client.last.duplicate(true)
+	frame.rev += 1
+	if not eye:
+		frame.own.cargo = 0
+		frame.own.meter = [83.,0.9,0.8,0.,-1]
+		game.soundscape.captions.clear()
+		_check(client.apply(frame) and game.soundscape.captions.key=="crazing","private warning comes from a permitted snapshot")
+		client.hud()
+		_check(game.ui.whisper_meter.visible and "STOP" in game.ui.whisper_meter.condition.text,"server needle reaches the local HUD")
+		frame = frame.duplicate(true)
+		frame.rev += 1
+		frame.own.meter = [82.,0.,0.,3.45,-1]
+	var centre: Vector3 = game.get_viewport().get_camera_3d().global_position
+	var origin := Vector3(snappedf(centre.x,6.),1.2,snappedf(centre.z,6.))
+	frame.effects.bell = [1,origin]
+	game.soundscape.captions.clear()
+	_check(client.apply(frame) and game.soundscape.captions.key=="clapper","strike audible for both roles")
+	game.soundscape.captions.clear()
+	frame = frame.duplicate(true)
+	frame.rev += 1
+	_check(client.apply(frame) and game.soundscape.captions.key.is_empty(),"repeated views do not restart the bell")
+	# Resume the canned sequence, which has its own monotonically increasing IDs.
+	for index in range(2,fixture.states[peer].size()):
+		fixture.states[peer][index].rev += 6
 	var point := Vector3(1,0,18)
 	client.stage._motes([[1,point]])
 	_check(game.arena.motes[1].visible and not game.arena.motes[0].visible and game._mote_position(1)==point,"each peer sees only advertised glass")
 	_check(game.arena.mote_heights[1]<0.4 and game.arena.cradles[1].position==EyesArena.MOTE_POSITIONS[1],"dropped glass without migrating stand")
 	client.stage._motes([])
 	_check(not game.arena.motes[1].visible,"no afterimage on removal")
+	game.ui.minimap.show()
+	client.hud()
+	_check(game.ui.map_whispers.is_empty(),"no stale floor markers on a client")
+	game.ui.minimap.hide()
 	client.stage._motes([[1,EyesArena.MOTE_POSITIONS[1]]])
 	_check(game.arena.motes[1].visible and game.arena.mote_heights[1]>1.4,"recovered capsule returns to holder height")
+	game.ui.minimap.show()
+	client.hud()
+	_check(game.ui.map_whispers.size()==(0 if eye else 1),"whisper recovery map is survivor-only")
+	game.ui.minimap.hide()
 	game._pause()
 	_check(game.ui.pause_panel.visible and not paused and game.direct.overlay and "CONTINUES" in game.ui.pause_notice.text,"private pause is local")
 	var count := wire.inputs.size()

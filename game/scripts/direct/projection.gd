@@ -57,7 +57,7 @@ func _self(slot: int, now: float) -> Dictionary:
 	var gear := {"light":tools.beam.visible,"battery":tools.battery,"supply":tools.bandages,"dressing":tools.dressing,
 		"utility":Kit.TOOLS.keys().find(tools.utility),"ready":tools.thrower.ready_left,"flying":tools.thrower.flying,
 		"mask":actor.mask_left,"recharge":tools.recharge}
-	var state := {"gear":gear,"seen":game.director.is_live() and actor.respawn_shield<=0.0 and game.socket_warning_left<=0.0 and game.eye_sees(actor.target_point()),
+	var state := {"meter":game.whispers.clock.view(actor.carrying),"gear":gear,"seen":game.director.is_live() and actor.respawn_shield<=0.0 and game.socket_warning_left<=0.0 and game.eye_sees(actor.target_point()),
 		"hp":actor.health,"stamina":actor.stamina,"gaze":actor.gaze,"cargo":actor.carrying,
 		"ability":actor.ability_cooldown,"power":actor.ability_left,"protected":actor.respawn_shield,
 		"siphon":actor.siphon_left,"thread":actor.thread_left,
@@ -115,6 +115,8 @@ func _hunters() -> Array:
 func _illusions() -> Dictionary:
 	var powers = game.powers
 	var effects := {}
+	if game.whispers.clock.ringing>0.0:
+		effects.bell = game.whispers.clock.pulse()
 	if powers.witness!=null:
 		var puppet = powers.witness
 		effects.witness = [puppet.global_position,puppet.rotation.y,puppet.age,puppet.life,puppet.identity]

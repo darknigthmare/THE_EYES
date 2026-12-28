@@ -7,6 +7,8 @@ const REACH := 2.8
 const RETURN_TIME := 2.0
 const FLOOR_LIMIT := Vector2(26.5,23.5)
 
+const Clock = preload("res://scripts/whisper_clock.gd")
+var clock := Clock.new()
 var owner := PackedInt64Array([0,0,0])
 var delay := PackedFloat32Array([0.,0.,0.])
 var approach: Array[Vector3] = []
@@ -14,6 +16,7 @@ var piece := SphereShape3D.new()
 
 
 func reset(game) -> void:
+	clock.reset()
 	piece.radius = 0.281
 	owner.fill(0)
 	delay.fill(0.0)
@@ -41,6 +44,8 @@ func take(game, actor: EyesSurvivor, index: int) -> bool:
 	owner[index] = actor.get_instance_id()
 	game.motes_state[index] = CARRIED
 	game.arena.motes[index].hide()
+	if game.director.extended and clock.remaining<=0.0:
+		clock.remaining = Clock.CYCLE
 	game.soundscape.play("pickup",1.15,-12)
 	return true
 
@@ -59,6 +64,9 @@ func deliver(game, actor: EyesSurvivor) -> bool:
 	owner[index] = 0
 	game.motes_state[index] = DELIVERED
 	if game.director.deliver_mote():
+		clock.release(index)
+		if game.director.seals.silent:
+			clock.reset()
 		return true
 	actor.carrying = index
 	owner[index] = actor.get_instance_id()
@@ -119,6 +127,7 @@ func drop(game, actor: EyesSurvivor) -> void:
 		return
 	var index := actor.carrying
 	game.ledger.drops += 1
+	clock.release(index)
 	actor.carrying = -1
 	owner[index] = 0
 	var point := _landing(game,index,actor.global_position)
@@ -156,3 +165,53 @@ func step(game, delta: float) -> void:
 					game.ui.toast("Whisper %02d returned to its cradle."%(i+1),2.6)
 					game.soundscape.play_at("drop",point+Vector3.UP*1.49,0.87,-13)
 					game.arena.spray(point+Vector3.UP*1.49,Color("98cbbd"),0.26)
+	if clock.remaining>0.0:
+		var trigger := clock.advance(delta)
+		if trigger!=Clock.NONE:
+			_ring(game,trigger)
+
+
+func footstep(game, actor: EyesSurvivor, loudness: float) -> void:
+	if actor.carrying<0 or clock.remaining<=0.0 or not _held(game,actor) or not game.trial_world._valid(actor):
+		return
+	if clock.footstep(actor.carrying,loudness) and actor==game.player:
+		game.soundscape.play("crazing",1.0,-7.0)
+
+
+func _ring(game, trigger: int) -> void:
+	var source: Vector3 = EyesArena.STATIONS.silent+Vector3.UP*1.6
+	if trigger!=Clock.TIMEOUT:
+		# A loud carrier creates an acoustic clue, never an exact transform,
+		# actor handle, damage event or line-of-sight exemption.
+		var actor := instance_from_id(owner[trigger]) as EyesSurvivor
+		if actor==null or not _held(game,actor):
+			clock.release(trigger)
+			return
+		var point := actor.global_position
+		source = Vector3(snappedf(point.x,6.),1.2,snappedf(point.z,6.))
+	clock.strike(source)
+	game.last_noise = source
+	game.noise_memory = maxf(game.noise_memory,clock.RING)
+	game._report_noise(source,1.0)
+	game.soundscape.play_at("clapper",source,1.0,-6.0)
+	# At most one loose capsule returns. An undisturbed cradle and an
+	# object already in a survivor's hands are always safe.
+	var nearest := INF
+	for i in 3:
+		if game.motes_state[i]!=AVAILABLE or game.arena.mote_heights[i]>0.4:
+			continue
+		var offset: float = game._mote_position(i).distance_squared_to(source)
+		if offset<nearest:
+			nearest = offset
+			clock.recalled = i
+	if clock.recalled>=0:
+		_recall(game,clock.recalled)
+	if game.mode=="survivor":
+		notify(game,clock.recalled)
+
+
+func notify(game, index: int) -> void:
+	if index>=0:
+		game.ui.toast("The basin rang. Whisper %02d is returning."%(index+1),2.0)
+	else:
+		game.ui.toast("The basin rang. Leave the sound behind.",2.6)

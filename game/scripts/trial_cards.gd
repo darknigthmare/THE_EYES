@@ -32,7 +32,6 @@ const NOTES := {
 }
 const DURATION := 9.0
 const STATIONS := {
-	"silent":EyesArena.MOTE_POSITIONS,
 	"vault":EyesTrialApparatus.RELIC_POSITIONS,
 	"light":EyesThirdApparatus.CELL_POSITIONS+EyesThirdApparatus.LAMP_POSITIONS,
 	"ritual":EyesTrialApparatus.VESSEL_POSITIONS,
@@ -119,6 +118,10 @@ func _nearby(game) -> String:
 		var id: String = game.director.trial_for_slot(slot)
 		if here.distance_squared_to(EyesArena.STATIONS[slot])<=6.5*6.5:
 			return id
+		if id=="silent":
+			for i in 3:
+				if game.motes_state[i]==0 and here.distance_squared_to(game._mote_position(i))<=3.5*3.5:
+					return id
 		for point: Vector3 in STATIONS.get(id,[]):
 			if here.distance_squared_to(point)<=3.5*3.5:
 				return id

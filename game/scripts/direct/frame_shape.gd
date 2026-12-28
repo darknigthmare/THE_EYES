@@ -1,5 +1,6 @@
 extends RefCounted
 ## Check bounded server data before indexing client-side arrays or updating transforms.
+const Clock = preload("res://scripts/whisper_clock.gd")
 const Room = preload("res://scripts/direct/room.gd")
 const Views = preload("res://scripts/direct/projection.gd")
 const Kit = preload("res://scripts/field_kit.gd")
@@ -45,6 +46,16 @@ static func _world(data: Dictionary) -> bool:
 			return false
 	if not data.effects is Dictionary:
 		return false
+	if data.effects.has("bell"):
+		var bell = data.effects.bell
+		if not _row(bell,2) or not _index(bell[0],1000000) or not _point(bell[1]):
+			return false
+		var at: Vector3 = bell[1]
+		if at!=EyesArena.STATIONS.silent+Vector3.UP*1.6:
+			if absf(at.x)>24.0 or absf(at.z)>24.0 or not is_equal_approx(at.y,1.2):
+				return false
+			if fmod(at.x,6.)!=0.0 or fmod(at.z,6.)!=0.0:
+				return false
 	if data.effects.has("dark"):
 		var cut = data.effects.dark
 		if not _row(cut,3) or not _point(cut[0]) or not _num(cut[1]) or not _num(cut[2]):
@@ -95,6 +106,18 @@ static func _eye(view) -> bool:
 	return (cmd.kind=="" or cmd.kind in Views.Hazard.ORDER) and cmd.trap is String and cmd.summon is String
 
 
+static func _meter(row) -> bool:
+	if _row(row,0):
+		return true
+	if not _row(row,5) or not row[4] is int or row[4] not in [-1,0,1,2]:
+		return false
+	const LIMITS := [Clock.CYCLE,1.0,Clock.GRACE,Clock.RING]
+	for i in 4:
+		if not _num(row[i]) or row[i]<0.0 or row[i]>LIMITS[i]+0.00001:
+			return false
+	return true
+
+
 static func _survivor(team, own, count: int) -> bool:
 	if not team is Dictionary or not own is Dictionary or team.get("order") not in ["follow","work","hold"] or not _index(team.get("humans"),128):
 		return false
@@ -105,6 +128,8 @@ static func _survivor(team, own, count: int) -> bool:
 	for row in team.weights:
 		if not _row(row,3) or not _index(row[0],count) or not _point(row[1]) or not row[2] is bool:
 			return false
+	if not _meter(own.get("meter")):
+		return false
 	var gear = own.get("gear")
 	if not gear is Dictionary or not _index(gear.get("utility"),Kit.TOOLS.size()) or not _index(gear.get("supply"),3):
 		return false

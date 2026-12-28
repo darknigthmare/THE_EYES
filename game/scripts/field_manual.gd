@@ -15,6 +15,8 @@ const GUIDE := [
 	"Quick Actions offers optional instruments during training. In the Workshop, dashed circles show interaction range. Blue rings mark places where a cell can recharge. During Eye lessons the aim trace ends at a visible target or solid cover. These guides do not change the rules."],
 	["OBSERVANCES","Three families of apparatus",
 	"The First asks for three motes in the northwest, a four-symbol memory in the northeast and a wheel in the south. The Second uses relics, fire and clock hands. The Third uses lamps, ropes and bells. Seeded Mix chooses one device for each bay."],
+	["SILENT COUNTDOWN","Listen for the glass",
+	"Take one numbered whisper with E. Bring it to the northwest basin and press E again. G puts it down. Tab marks loose glass. In Register and private matches the first pickup starts a two-minute bell. At 70 strain, stop or crouch. If you keep running, the Eye hears your sector. A bell can recall one dropped whisper. Every deposit is permanent."],
 	["THE INSPECTION","Reach the next chamber",
 	"One operator works through three trials in sequence. Follow the north plate, cross the loft or cellar and return via the south plate. Tab traces the way. After the first plate, E opens a noisy shortcut through loose boards. Changing operator costs the unfinished checkpoint."],
 	["THE REGISTER","The Missing Names",

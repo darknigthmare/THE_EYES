@@ -1186,13 +1186,14 @@ func _player_step(loudness: float) -> void:
 		# Noise gives the AI a temporary location clue, never damage through walls.
 		last_noise = player.target_point()+Vector3(sin(elapsed),0,cos(elapsed))
 		noise_memory = 6.0
-		if mote_notice_left <= 0:
+		if mote_notice_left <= 0 and not director.extended:
 			mote_notice_left = 5.0
 			ui.toast("The whisper mote rings when you sprint.",1.8)
 
 func _report_step(actor: EyesSurvivor, loudness: float) -> void:
 	if actor.crouching or (actor.archetype == "Veil" and actor.ability_left > 0):
 		return
+	whispers.footstep(self,actor,loudness)
 	_report_noise(actor.target_point(),loudness)
 
 func _report_noise(point: Vector3, loudness: float) -> void:
@@ -2292,7 +2293,17 @@ func _update_hud() -> void:
 	var anomaly := powers.view(hud_actor,eye_mode) if powers!=null else {}
 	if not anomaly.is_empty() and not eye_mode and not punishment:
 		hazards.feedback(hud_actor,anomaly)
+	var meter := []
+	if not eye_mode and not punishment and not player.eliminated and not director.seals.silent:
+		meter = direct.replica.last.own.meter if direct.replica!=null else whispers.clock.view(player.carrying)
+	var loose := []
+	if ui.minimap.visible and not eye_mode and hall==null and not punishment and not director.seals.silent and director.trial_for_slot("silent")=="silent":
+		for i in 3:
+			if motes_state[i]==whispers.AVAILABLE:
+				loose.append([i,_mote_position(i),arena.mote_heights[i]<0.4])
 	ui.update_hud({
+		"loose":loose,
+		"meter":meter,"cargo":player.carrying,"banked":director.motes_delivered,
 		"recovery":punishment, "stamps":punishment_hits,
 		"anomaly":anomaly,
 		"caption":soundscape.captions.read(get_viewport().get_camera_3d()),

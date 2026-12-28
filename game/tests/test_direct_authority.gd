@@ -188,6 +188,22 @@ func _trials() -> void:
 		_check(_send(BODY,"use")==Referee.SUCCESS and body.carrying==i,"pick up mote at its world position")
 		if i==0:
 			body.health = 42.0
+			var other: EyesSurvivor = game.player
+			var source: Vector3 = body.global_position
+			for turn in 3:
+				game._report_step(body,0.95)
+				game.whispers.step(game,0.25)
+			var meter: Array = views.for_peer(BODY).own.meter
+			_check(meter.size()==5 and meter[2]>0 and meter[0]<120.,"only the remote carrier sees their needle")
+			var spectator := views.for_peer(EYE)
+			_check(not spectator.eye.has("meter") and not spectator.effects.has("bell"),"no private audio or pressure in Eye view")
+			_check(game.whispers.clock.view(other.carrying)[1]==0.,"no personal needle leak to the host")
+			for turn in 5:
+				game._report_step(body,0.95)
+				game.whispers.step(game,0.25)
+			var signal_data: Array = views.for_peer(EYE).effects.bell
+			_check(signal_data.size()==2 and signal_data[0]==1 and signal_data[1]!=source and signal_data[1]!=body.target_point(),"a single public approximate sound with no ID")
+			_check(signal_data==views.for_peer(BODY).effects.bell,"the same source for both roles")
 			var ticket: String = room.welcome(BODY).ticket
 			referee.disconnect_seat(room.leave(BODY,game.elapsed))
 			_check(not body.remote and body.carrying==-1 and game.motes_state[i]==0,"carrier disconnect releases cargo before AI takeover")

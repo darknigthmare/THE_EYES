@@ -28,15 +28,15 @@ Touching a plate produces a one-second warning before a bounded spike burst. A w
 
 ## T02 — The Silent Countdown
 
-**Status / realm:** prototype core; Labyrinth of Shadows. **Skill:** controlled movement and carrying. **Goal:** deliver three whisper motes to a resonant basin.
+**Status / realm:** playable observatory contract, timed Register variant and private room. The full Labyrinth of Shadows placement remains a production goal. **Skill:** controlled movement and carrying. **Goal:** deliver three whisper motes to a resonant basin.
 
-Three clearly numbered motes rest in separate cradles. A survivor carries one at a time and deposits it through an explicit interaction. Each accepted deposit consumes a unique mote and permanently increments the basin. The prototype requires exactly three. Production variants can change route geometry, but the HUD always shows the current total and remaining work.
+Three numbered motes rest in separate cradles. A survivor carries one at a time and deposits it through an explicit interaction. Each accepted deposit consumes a unique mote and permanently increments the basin. Three carriers may operate in parallel. In the Workshop and quick match, movement noise, gaze feedback and temporary AI noise memory remain the primary pressure. Practice keeps all three deliveries.
 
-The production version adds a sound-threshold needle and an accessible caption meter. The prototype uses movement noise, gaze feedback, and temporary AI noise memory: walking is safer than sprinting, and crouching is quieter still. The Eye may investigate from a socket. Production noise-triggered hazards and a dedicated trial countdown are extensions; delivered prototype motes remain banked.
+In a Register match with this apparatus, including a private First Observance, the team's first pickup starts a 120-second cycle. The seal row counts deposits and shows the remaining time. A carrier sees a needle, a numeric strain reading and a plain-language response on the objective panel. The scale runs to 100 and trips at 70. Walking allows strain to dissipate. Crouching and Quiet Step add none. Only movement inside the game counts. No microphone is used.
 
-Production timing begins at 120 seconds for a compact route. Noise above the threshold creates a short pressure event and may return an undelivered dropped mote to its cradle. A carrier who falls or disconnects releases the mote to a reachable recovery point. The Eye can threaten the direct return lane, forcing a choice between speed and cover.
+A cracking sound gives the carrier 1.2 seconds to respond. Stop, walk or crouch for 0.52 seconds within this window to avert the strike. Continuing to sprint rings a bell in the carrier's approximate six-metre sector. The Eye and listening creatures can investigate. There is no automatic damage or free mark. At zero, a scheduled bell sounds at the basin and the cycle restarts. Simultaneous alarms share a 3.5-second interval.
 
-With a full team, three carriers can work in parallel while others distract or prepare safe routes. Solo practice keeps all three deliveries but shortens travel. No microphone input is required; “silence” refers to game actions, so players can communicate and use accessibility devices normally.
+A bell can recall the nearest loose whisper. A held or delivered whisper is safe. Falling, dropping or leaving the session puts the glass on nearby reachable floor. If placement fails or the glass goes out of bounds, it returns to its own cradle after two seconds. Survivors see numbered map markers with square frames for dropped glass. The Eye receives neither this map nor private warnings. See [the network contract](../technical/PRIVATE_ROOM.md) for role visibility.
 
 **Unreal hookup:** `BP_Trial_SilentCountdown` owns consumed mote IDs; pickup and deposit are server-validated transactions. Audio events publish approximate locations through the perception system.
 

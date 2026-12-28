@@ -14,7 +14,8 @@ const LABELS := {
 	"witness":"A rustle of cloth", "stamp":"Stamp strikes paper", "capacitor":"Energy restored",
 	"clamp":"A latch closes", "cut":"Wire cut",
 	"pane":"Fingers against glass", "float":"Air bubbles in glass", "treadle":"A key depresses",
-	"pawl":"A ratchet catches", "tumbler":"The lift opens"
+	"pawl":"A ratchet catches", "tumbler":"The lift opens",
+	"crazing":"Glass under strain", "clapper":"The basin sounds"
 }
 const DIRECTIONS := ["AHEAD","FRONT RIGHT","RIGHT","BEHIND RIGHT","BEHIND","BEHIND LEFT","LEFT","FRONT LEFT"]
 const URGENT := ["tension","shadow","rattle","inhale","switchgear","hoist"]

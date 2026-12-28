@@ -152,6 +152,13 @@ func apply(data: Dictionary) -> bool:
 	if not eye:
 		_own(data.own,first)
 		_symbol(data.own.echo)
+	if not first and data.effects.has("bell") and data.effects.bell!=last.effects.get("bell",[]):
+		game.soundscape.play_at("clapper",data.effects.bell[1],1.0,-6.0)
+		if not eye and not data.own.meter.is_empty():
+			game.whispers.notify(game,data.own.meter[4])
+	if not first and not eye and not data.own.meter.is_empty() and data.own.meter[2]>0.0:
+		if last.own.meter.is_empty() or last.own.meter[2]<=0.0:
+			game.soundscape.play("crazing",1.0,-7.0)
 	stage.apply(data,bodies)
 	last = data
 	_clock()

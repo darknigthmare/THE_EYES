@@ -89,6 +89,7 @@ var subtitle: Label
 var guidance_panel: Panel
 var guidance_label: Label
 var objective_detail_panel: Panel
+var whisper_meter := preload("res://scripts/whisper_meter.gd").new()
 var hint_label: Label
 var notification: Label
 var notification_panel: Panel
@@ -126,6 +127,7 @@ var map_stations: Array = []
 var map_cover: Array = []
 var map_plates: Array = []
 var map_hazards: Array = []
+var map_whispers: Array = []
 var is_eye_mode: bool = false
 var squad_size := 5
 var squad_enabled: bool = false
@@ -480,6 +482,7 @@ func _build_hud() -> void:
 	objective_label = label(objective_detail_panel,"",Vector2(16,12),Vector2(456,74),15,MUTED)
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	objective_label.set_deferred("size",Vector2(456,74))
+	whisper_meter.build(self)
 	kit_panel = panel(hud,Vector2(36,673),Vector2(334,65),Color("0d1718e3"),Color("435650"))
 	kit_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	kit_label = label(kit_panel,"",Vector2(14,7),Vector2(308,52),12,MINT,mono_font)
@@ -1387,6 +1390,15 @@ func update_hud(info: Dictionary) -> void:
 		seal_status[key].text = "BROKEN" if info.seals[key] else "%d%%" % mini(99,floori(info.progress[key]*100.0))
 		seal_status[key].add_theme_color_override("font_color",MINT if info.seals[key] else MUTED)
 		seal_bars[key].value = info.progress[key]*100.0
+	var meter: Array = info.get("meter",[])
+	whisper_meter.apply(self,meter,info.get("cargo",-1),info.get("banked",0))
+	if trial_mapping.get("silent")=="silent":
+		if meter.is_empty():
+			seal_labels.silent.text = "I    "+trial_name("silent")
+		else:
+			var left := ceili(meter[0])
+			seal_labels.silent.text = "I    WHISPERS    %02d:%02d"%[left/60,left%60]
+			seal_status.silent.text = "%d/3"%info.banked
 	overlay_material.set_shader_parameter("danger",info.gaze/100.0)
 	overlay_material.set_shader_parameter("strength",0.12 if settings.reduced_motion else 0.7)
 	var blink := 0.0
@@ -1400,6 +1412,7 @@ func update_hud(info: Dictionary) -> void:
 	map_cover = info.get("cover",[])
 	map_plates = info.get("plates",[])
 	map_hazards = info.get("hazards",[])
+	map_whispers = info.get("loose",[])
 	map_actor = info.position
 	map_positions = info.bots
 	map_eye = info.socket
@@ -1450,12 +1463,15 @@ func _draw_map() -> void:
 		minimap.draw_string(mono_font,Vector2(20,336),"NORTH ↑   ○ TRAP   □ STATION   ● YOU   "+bindings.describe("map")+" Hide" if not map_plates.is_empty() else "NORTH ↑    □ STATION    ● YOU    "+bindings.describe("map")+"  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,11,MUTED)
 		return
 	var origin = Vector2(172,191)
-	var sc = 5.2
+	var sc := 5.2
 	minimap.draw_rect(Rect2(origin+Vector2(-27,-24)*sc,Vector2(54,48)*sc),Color("40545b"),false,1)
 	minimap.draw_rect(Rect2(origin+Vector2(-2.65,-2.65)*sc,Vector2(5.3,5.3)*sc),Color("7c8e8e"))
 	for x in [-9,9]:
 		for z in [-6.5,6.5]:
 			minimap.draw_rect(Rect2(origin+Vector2(x-3.6,z-0.4)*sc,Vector2(7.2,0.8)*sc),Color("7c8e8e"))
+	for cover: Vector3 in EyesArena.Ward.LOW:
+		var footprint := Vector2(2.5,1.3)*sc
+		minimap.draw_rect(Rect2(origin+Vector2(cover.x,cover.z)*sc-footprint*0.5,footprint),Color("5c7370"))
 	for key in EyesArena.STATIONS:
 		if practice_enabled and str(trial_mapping.get(key,"")).is_empty():
 			continue
@@ -1486,12 +1502,44 @@ func _draw_map() -> void:
 			minimap.draw_string(mono_font,Vector2(origin.x-30,54),"EXIT",HORIZONTAL_ALIGNMENT_CENTER,60,12,GOLD)
 		var ep: Vector3 = EyesArena.SOCKETS[map_eye]
 		minimap.draw_circle(origin+Vector2(ep.x,ep.z)*sc,6,ROSE)
+	if not is_eye_mode and not map_whispers.is_empty():
+		_draw_whispers(origin,sc)
 	study.draw_map(minimap,origin,sc)
 	if not is_eye_mode:
 		minimap.draw_circle(origin+Vector2(map_actor.x,map_actor.z)*sc,5,PAPER)
 	for p in map_positions:
 		minimap.draw_circle(origin+Vector2(p.x,p.z)*sc,4,MINT)
 	minimap.draw_string(mono_font,Vector2(20,329),"NORTH ↑    "+bindings.describe("map")+"  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
+
+func _draw_whispers(origin: Vector2, scale_value: float) -> void:
+	var placed: Array[Vector2] = []
+	var dropped := false
+	for row in map_whispers:
+		var base: Vector3 = row[1]
+		var point := origin+Vector2(base.x,base.z)*scale_value
+		var ink: Color = GOLD if row[2] else MINT
+		dropped = dropped or row[2]
+		var centre := point
+		# Labels can share a cell with a body or another drop. Keep the
+		# actual point fixed and move only the number on a short leader.
+		for shift: Vector2 in [Vector2(0,-17),Vector2(17,0),Vector2(-17,0),Vector2(0,17),Vector2(14,14),Vector2(-14,14)]:
+			centre = point+shift
+			if placed.all(func(p: Vector2): return p.distance_squared_to(centre)>21*21):
+				break
+		placed.append(centre)
+		minimap.draw_line(point,centre,ink,1.4,true)
+		minimap.draw_circle(point,3,ink)
+		minimap.draw_circle(centre,10,Color("141c1b"))
+		if row[2]:
+			minimap.draw_rect(Rect2(centre-Vector2(9,9),Vector2(18,18)),ink,false,1.5)
+		else:
+			minimap.draw_circle(centre,10,ink,false,1.5,true)
+		minimap.draw_string(mono_font,centre+Vector2(-9,4),str(row[0]+1),HORIZONTAL_ALIGNMENT_CENTER,18,13,PAPER)
+	minimap.draw_string(mono_font,Vector2(191,29),"WHISPERS",HORIZONTAL_ALIGNMENT_LEFT,-1,12,MINT)
+	if dropped:
+		minimap.draw_rect(Rect2(177,321,9,9),GOLD,false,1.5)
+		minimap.draw_string(mono_font,Vector2(194,330),"ON THE FLOOR",HORIZONTAL_ALIGNMENT_LEFT,-1,11,GOLD)
+
 
 func show_result(won: bool, text_value: String, stats: String) -> void:
 	study.reset()

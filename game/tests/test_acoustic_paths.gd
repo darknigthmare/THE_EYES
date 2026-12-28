@@ -54,7 +54,7 @@ func _run() -> void:
 	bank.set_physics_process(false)
 	await process_frame
 	bank.ambience.stop()
-	_check(bank.sounds.size()==77 and bank.sounds.size()==bank.CUES.size(),"all 77 effects plus ambience")
+	_check(bank.sounds.size()==bank.CUES.size() and bank.sounds.size()>=79 and bank.ambience.stream!=null,"all registered effects plus ambience")
 	for id in bank.sounds:
 		var clip := bank.sounds[id] as AudioStreamWAV
 		_check(clip!=null and not clip.stereo and clip.mix_rate==44100 and clip.get_length()>0.05,id+" finite positional source")
@@ -112,6 +112,10 @@ func _run() -> void:
 		bank.machine(id,3)
 		var emitted: AudioStreamPlayer3D = bank._voices[id+"_world"][0]
 		_check(emitted.stream==bank.sounds[id] and emitted.global_position.is_equal_approx(fixed[id]),id+" at the mechanism")
+	bank.play_at("clapper",SOURCE)
+	bank.play("crazing")
+	_check(bank._voices.clapper_world[0].global_position==SOURCE,"the strike has a world location")
+	_check(bank._voices.crazing[0].stream==bank.sounds.crazing and bank._voices.crazing[0].playing,"private stress fracture")
 	bank.play_at("pane",SOURCE)
 	var pane: AudioStreamPlayer3D = bank._voices.pane_world[0]
 	_check(pane.max_distance==19 and bank._bed_levels.has(pane),"glass contacts are local ambience")
@@ -124,7 +128,7 @@ func _run() -> void:
 	# The dummy mixer runs in wall time even with --fixed-fps. Its live
 	# playbacks can outlast the entire physics test on a fast CI runner.
 	var sources: Array[WeakRef] = [weakref(bank.ambience.stream)]
-	for id in ["witness","rattle","hoist","press","cinder","siphon","thread","bridge","tumbler","float","pawl","treadle","pane"]:
+	for id in ["witness","rattle","hoist","press","cinder","siphon","thread","bridge","tumbler","float","pawl","treadle","pane","clapper","crazing"]:
 		sources.append(weakref(bank.sounds[id]))
 	bank.stop_all()
 	scene.queue_free()
