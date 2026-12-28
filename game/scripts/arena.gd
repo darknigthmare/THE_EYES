@@ -29,6 +29,7 @@ var reduced_motion := false
 var portal: MeshInstance3D
 var portal_material: StandardMaterial3D
 var relay_wheel: Node3D
+var workshop := preload("res://scripts/workshop.gd").new()
 var echo_lights: Array[StandardMaterial3D] = []
 var beacon_lights: Dictionary = {}
 var station_titles: Dictionary = {}
@@ -84,7 +85,14 @@ func _materials() -> void:
 		_weather(m,false)
 	for m: StandardMaterial3D in [mats.iron,mats.brass]:
 		_weather(m,true)
-	mats.floor.uv1_scale = Vector3.ONE*0.34
+	# Six metre courses. The three maps share the same chipped edge field.
+	mats.floor.albedo_texture = preload("res://assets/materials/pavers_base.png")
+	mats.floor.normal_texture = preload("res://assets/materials/pavers_normal.png")
+	mats.floor.ao_texture = preload("res://assets/materials/pavers_orm.png")
+	mats.floor.roughness_texture = mats.floor.ao_texture
+	mats.floor.uv1_scale = Vector3.ONE/6.0
+	mats.floor.normal_scale = 0.81
+	mats.floor.roughness = 0.97
 	mats.dark.uv1_scale = Vector3.ONE*0.17
 	mats.stone.metallic_specular = 0.31
 	mats.dark.metallic_specular = 0.24
@@ -95,7 +103,7 @@ func _materials() -> void:
 
 
 func _weather(m: StandardMaterial3D, metal: bool) -> void:
-	# Two shared, seamless sets. World coordinates keep adjoining panels continuous.
+	# Shared, seamless sets. World coordinates keep adjoining panels continuous.
 	var orm := preload("res://assets/materials/oxide_orm.png") if metal else preload("res://assets/materials/concrete_orm.png")
 	m.albedo_texture = preload("res://assets/materials/oxide_base.png") if metal else preload("res://assets/materials/concrete_base.png")
 	m.normal_texture = preload("res://assets/materials/oxide_normal.png") if metal else preload("res://assets/materials/concrete_normal.png")
@@ -174,8 +182,22 @@ func _environment() -> void:
 	moon.directional_shadow_max_distance = 58.0
 	add_child(moon)
 	_moonshafts()
-	for p in [Vector3(-17,4,-13),Vector3(17,4,-13),Vector3(0,4,14)]:
-		light(p,Color("8caa99"),2.4,12).add_to_group("Practical")
+	for p: Vector3 in STATIONS.values():
+		var lamp := SpotLight3D.new()
+		lamp.name = "TaskLight"
+		lamp.position = p+Vector3(-1.32,5.75,1.95)
+		lamp.light_color = Color("ffe6c1")
+		lamp.spot_range = 10.1
+		lamp.spot_angle = 37
+		lamp.spot_angle_attenuation = 0.94
+		lamp.shadow_bias = 0.045
+		lamp.light_energy = 4.65
+		lamp.light_specular = 0.76
+		add_child(lamp,true)
+		lamp.look_at(p+Vector3.UP*1.3)
+		lamp.add_to_group("Practical")
+		lamp.add_to_group("BenchKey")
+		light(p+Vector3(1.7,3.8,-1.7),Color("8fa4a2"),1.3,10)
 	light(Vector3(0,7,0),Color("ce8351"),1.8,19)
 
 func _moonshafts() -> void:
@@ -406,32 +428,19 @@ func _build_stations() -> void:
 		s.position = p
 		add_child(s)
 		stations[key] = s
-		cylinder(Vector3(0,0.18,0),2.15,0.36,mats.dark,s)
-		ring(Vector3(0,0.4,0),1.9,2.02,colors[key],s)
-		box(Vector3(0,0.65,0),Vector3(1.3,1.3,1.1),mats.stone,true,s)
-		box(Vector3(0,1.35,0),Vector3(1.7,0.15,1.4),mats.brass,false,s)
-		var sigil = ring(Vector3(0,2.5,0),0.65,0.8,colors[key],s)
-		sigil.rotation_degrees.x = 90
-		beacon_lights[key] = sigil
-		station_titles[key] = inscription(titles[key],Vector3(0,3.8,0),Color("e9e1ce"),32,s)
+		# The body under the casting retains the original navigation footprint.
+		box(Vector3(0,0.65,0),Vector3(1.3,1.3,1.1),mats.stone,true,s).hide()
+		var lens := sphere(Vector3(0,0.901,0.618),0.081,colors[key],s)
+		(lens.mesh as SphereMesh).radial_segments = 24
+		(lens.mesh as SphereMesh).rings = 14
+		lens.scale.z = 0.51
+		beacon_lights[key] = lens
+		station_titles[key] = inscription(titles[key],Vector3(0,0.563,0.604),Color("e9e1ce"),42,s)
 		var subtitle = {"silent":"DELIVER THREE WHISPER MOTES","echoes":"OBSERVE. REMEMBER. REPEAT.","relay":"HOLD THE WHEEL. BREAK THE GAZE."}
-		station_subtitles[key] = inscription(subtitle[key],Vector3(0,3.25,0),Color("9cbbb8"),18,s)
-	var e: Node3D = stations.echoes
-	for i in range(3):
-		receivers.append(sphere(Vector3((i-1)*0.46,1.56,0),0.105,mats.brass,stations.silent))
-	for i in range(4):
-		var em = material(Color("716485"),0.3,0.3,0.2)
-		echo_lights.append(em)
-		echo_meshes.append(box(Vector3(-0.62+i*0.41,1.55,0),Vector3(0.28,0.12,0.8),em,false,e))
-	relay_wheel = Node3D.new()
-	relay_wheel.position = Vector3(0,2,0)
-	stations.relay.add_child(relay_wheel)
-	var wheel = ring(Vector3.ZERO,0.78,0.98,mats.brass,relay_wheel)
-	wheel.rotation_degrees.x = 90
-	for i in range(8):
-		var spoke = box(Vector3.ZERO,Vector3(0.07,1.8,0.08),mats.brass,false,relay_wheel)
-		spoke.rotation.z = i*PI/4
-	sphere(Vector3.ZERO,0.2,mats.amber,relay_wheel)
+		station_subtitles[key] = inscription(subtitle[key],Vector3(0,0.474,0.604),Color("9cbbb8"),34,s)
+		workshop.plaque(station_titles[key])
+		workshop.plaque(station_subtitles[key])
+	workshop.build(self)
 
 func _build_motes() -> void:
 	for i in range(MOTE_POSITIONS.size()):
@@ -542,15 +551,15 @@ func configure_trials(mapping: Dictionary, names: Dictionary) -> void:
 		var trial: String = mapping[slot]
 		station_titles[slot].text = "%s   /   %s" % [["I","II","III"][index],names.get(trial,"INACTIVE BAY")]
 		station_subtitles[slot].text = subtitles.get(trial,"NO TASK IN THIS PRACTICE SESSION")
-		# The original stations have a raised brass ring beneath the instruction.
-		var title_height: float = {"clock":6.6,"vault":5.5,"ritual":5.5,"light":5.3,"strings":6.2,"chimes":5.5}.get(trial,4.2)
-		station_titles[slot].position.y = title_height
-		station_subtitles[slot].position.y = title_height-0.55
-		beacon_lights[slot].visible = not trial.is_empty() and trial not in ["clock","strings","chimes"]
+		workshop.plaque(station_titles[slot])
+		workshop.plaque(station_subtitles[slot])
+		beacon_lights[slot].visible = not trial.is_empty()
 		index += 1
 	for mesh in echo_meshes:
 		mesh.visible = mapping.echoes == "echoes"
+	workshop.configure(mapping)
 	relay_wheel.visible = mapping.relay == "relay"
+	relay_wheel.rotation.z = 0.0
 	# The distant monument inscription otherwise sits inside the Clock's face.
 	observance_mark.visible = mapping.relay not in ["clock","chimes"]
 	observance_mark.text = "THE FIRST\nOBSERVANCE" if mapping.silent == "silent" and mapping.echoes == "echoes" else "THE\nOBSERVANCE"
@@ -558,6 +567,7 @@ func configure_trials(mapping: Dictionary, names: Dictionary) -> void:
 		mote.get_parent().visible = mapping.silent == "silent"
 	for receiver in receivers:
 		receiver.visible = mapping.silent == "silent"
+		receiver.position.y = 1.827
 		receiver.material_override = mats.brass
 
 func set_socket(index: int) -> void:
@@ -579,12 +589,14 @@ func set_seal(key: String, completed: bool) -> void:
 	if beacon_lights.has(key):
 		door_seals[key].material_override = mats.cyan if completed else mats.amber
 		beacon_lights[key].material_override = mats.cyan if completed else {"silent":mats.cyan,"echoes":mats.violet,"relay":mats.amber}[key]
-		beacon_lights[key].scale = Vector3.ONE* (1.18 if completed else 1.0)
+		beacon_lights[key].scale = Vector3(1,1,0.51)*(1.18 if completed else 1.0)
 
-func show_echo(index: int) -> void:
+func show_echo(index: int, duration := 0.0) -> void:
+	workshop.release_left = duration
+	workshop.lit = index
 	for i in range(echo_lights.size()):
 		echo_lights[i].emission_enabled = true
-		echo_lights[i].emission = Color("c4aef1")
+		echo_lights[i].emission = Color("a688b9")
 		echo_lights[i].emission_energy_multiplier = 3.0 if i == index else 0.1
 
 func set_trap(index: int, state: String) -> void:
@@ -652,6 +664,8 @@ func spray(at: Vector3, tint: Color, radius: float = 0.25, debris: bool = false)
 	sparks.emitting = true
 
 func _process(delta: float) -> void:
+	if visible:
+		workshop.step(self,delta)
 	for eye in eyes:
 		if eye.visible:
 			eye.animate(delta,reduced_motion)

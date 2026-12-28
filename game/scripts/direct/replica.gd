@@ -130,8 +130,7 @@ func apply(data: Dictionary) -> bool:
 				game.arena.spray(EyesArena.STATIONS[id]+Vector3.UP*2,Color("89d8c5"),0.65)
 		d.seals[id] = done
 	if first or data.progress[0]!=last.progress[0]:
-		for i in d.motes_delivered:
-			game.arena.receivers[i].material_override = game.arena.mats.cyan
+		game.arena.workshop.deposit(game.arena,d.motes_delivered,first)
 		if not first:
 			game.soundscape.play("deposit",1.0,-12)
 	if not first and data.progress[2]>last.progress[2]:
@@ -409,6 +408,8 @@ func release() -> void:
 func echo(action: String, glyph := 0) -> void:
 	if cue.is_empty() or game.direct.overlay or (game.echo_showing and action=="echo") or idle>2.0:
 		return
+	if action=="echo":
+		game.arena.show_echo(glyph,0.31)
 	link.send_action(action,glyph,cue[0])
 
 

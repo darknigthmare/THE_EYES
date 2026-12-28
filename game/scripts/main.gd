@@ -902,12 +902,11 @@ func _process(delta: float) -> void:
 			menu_elapsed += delta
 		_frame_title()
 	elif director != null:
-		if hall!=null:
-			var view := get_viewport().get_camera_3d()
-			if view!=null:
-				picture.update_view(view)
-				if hall.passage!=null:
-					hall.passage.update_visibility(view.global_position,view)
+		var view := get_viewport().get_camera_3d()
+		if view!=null:
+			picture.update_view(view)
+			if hall!=null and hall.passage!=null:
+				hall.passage.update_visibility(view.global_position,view)
 		if direct.replica!=null:
 			direct.replica.hud()
 		else:
@@ -1607,6 +1606,7 @@ func _echo_input(symbol: int) -> void:
 	if get_tree().paused or not echo_open or echo_showing or director.phase == "ended" or player.eliminated or player.downed:
 		return
 	var correct = director.input_echo(symbol)
+	arena.show_echo(symbol,0.31)
 	if director.seals.echoes:
 		_close_echo()
 	elif correct:
@@ -2004,7 +2004,7 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 		arena.spray((inspection.exit_point if inspection != null else EyesArena.STATIONS[payload.seal])+Vector3.UP*2.0,Color("89d8c5"),0.65)
 	elif kind == "delivery":
 		ui.toast("Whisper delivered  /  %d of 3" % payload.delivered,3)
-		arena.receivers[int(payload.delivered)-1].material_override = arena.mats.cyan
+		arena.workshop.deposit(arena,payload.delivered)
 		soundscape.play("deposit",1.0,-12)
 	elif kind == "relay_checkpoint":
 		soundscape.play("checkpoint",1.0,-12)
@@ -2137,6 +2137,7 @@ func _end_match(payload: Dictionary) -> void:
 	ui.show_ledger(report)
 
 func _update_hud() -> void:
+	arena.workshop.pressure(director.relay_progress)
 	var eye_mode = mode == "eye"
 	var hud_actor: EyesSurvivor = _spectator_actor() if squad_world != null and player.eliminated else player
 	if hud_actor == null:

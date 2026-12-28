@@ -77,7 +77,7 @@ func begin(game) -> void:
 	for lamp in game.get_tree().get_nodes_in_group("Practical"):
 		if room.is_ancestor_of(lamp):
 			fixtures.append(lamp)
-			if lamp.is_in_group("RecordKey"):
+			if lamp.is_in_group("RecordKey") or lamp.is_in_group("BenchKey"):
 				keys.append(lamp)
 	for shade in game.get_tree().get_nodes_in_group("Diffusers"):
 		if room.is_ancestor_of(shade):
@@ -111,13 +111,13 @@ func update_view(camera: Camera3D) -> void:
 		glass.refresh()
 	if not local_shadows or keys.is_empty():
 		return
-	# At most one shadowed task light in the records. The hall maintains
+	# At most one shadowed task light in the records or bays. The hall maintains
 	# its own key. Do not allocate an atlas pass for rooms beyond the wall.
 	var nearest: SpotLight3D
 	var cost := 9.4*9.4
 	for key in keys:
 		var room = key.get_parent()
-		if not room.in_area(camera.global_position,4.2):
+		if key.is_in_group("RecordKey") and not room.in_area(camera.global_position,4.2):
 			continue
 		var distance := key.global_position.distance_squared_to(camera.global_position)
 		if key==shadow:

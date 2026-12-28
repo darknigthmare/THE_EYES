@@ -31,7 +31,7 @@ func build(parent: Node3D, arena: EyesArena) -> void:
 	shade.mesh = surface.commit()
 	var mat := ShaderMaterial.new()
 	mat.shader = SKIN
-	mat.set_shader_parameter("wear",arena.mats.floor.ao_texture)
+	mat.set_shader_parameter("wear",arena.mats.stone.ao_texture)
 	mat.set_shader_parameter("strength",0.51 if RenderingServer.get_current_rendering_method()=="forward_plus" else 0.77)
 	shade.material_override = mat
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

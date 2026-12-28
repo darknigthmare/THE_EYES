@@ -1,0 +1,11 @@
+"""Rebuild one or more original instrument castings. See README.md."""
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import instruments
+
+items = {**instruments.PARTS}
+directory, *keys = sys.argv[sys.argv.index("--")+1:]
+for key in keys or items:
+    items[key]().save(Path(directory)/(key+".bin"))
