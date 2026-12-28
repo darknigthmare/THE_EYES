@@ -132,7 +132,7 @@ func confirm() -> bool:
 	var near := _nearest()
 	if near<0 or near != sequence[game.punishment_hits]:
 		return false
-	game.soundscape.play_at("ratchet",marks[near],0.81,-12)
+	game.soundscape.play_at("stamp" if kind==2 else "ratchet",marks[near],0.92,-9)
 	return true
 
 

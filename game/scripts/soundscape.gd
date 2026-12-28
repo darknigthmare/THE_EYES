@@ -8,15 +8,18 @@ const CUES = [
 	"cut","exit","sight","hidden","hurt","recover","victory","defeat",
 	"rumble","duct","creak","breath","drip","apparition","scrape","hollow","wings",
 	"splinter","splash","drag","locate","inhale","rattle","lunge","short",
-	"ratchet","escapement","porcelain","slate"
+	"ratchet","escapement","porcelain","slate",
+	"arm","bridge","capacitor","chain","cinder","clamp","gauze","gimbal","hoist","iris",
+	"paper","pebble","press","probe","resonance","reversal","shutter","siphon","stamp",
+	"switchgear","thread","typewheel","witness"
 ]
 const DECAY_RANGE = {"drip":22.0, "apparition":33.0, "scrape":42.0, "hollow":42.0, "wings":16.0}
 const STEP_FINISH := {"carnival":"board","archive":"tile","dollhouse":"parquet","void":"flagstone"}
 const PLATE_FINISH := {"carnival":"ratchet","archive":"escapement","dollhouse":"porcelain","void":"slate"}
 const VOICES = {"echo":4, "pickup":2, "warning":2, "seal":3, "deposit":2, "splash":3, "lunge":2, "inhale":2, "rattle":2}
-const COOLDOWN_MS = {"pickup":80, "hurt":120, "fail":120, "warning":100}
-const FOREGROUND = ["inhale","rattle","lunge","warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
-const INTERACTIONS = ["splinter","splash","short","fail","hidden","checkpoint","deposit","cut","retract","recover","pickup","drop","blink"]
+const COOLDOWN_MS = {"iris":5500,"shutter":115,"typewheel":90,"paper":320,"gauze":420,"capacitor":2000,"pickup":80, "hurt":120, "fail":120, "warning":100}
+const FOREGROUND = ["arm","press","chain","cinder","resonance","reversal","siphon","thread","switchgear","inhale","rattle","lunge","warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
+const INTERACTIONS = ["switchgear","bridge","clamp","gauze","gimbal","hoist","paper","shutter","pebble","probe","typewheel","stamp","splinter","splash","short","fail","hidden","checkpoint","deposit","cut","retract","recover","pickup","drop","blink"]
 const ROOM_SOUNDS = {
 	"rumble": {"interval":Vector2(12,21), "gain":-18.0},
 	"duct": {"interval":Vector2(9,16), "gain":-19.0},
@@ -28,6 +31,16 @@ const VENTS = [Vector3(-9,3.2,22.5), Vector3(9,3.2,-22.5), Vector3(-9,3.2,-22.5)
 const HALL_CENTER := Vector3(96,0,0)
 const HALL_VENTS = [Vector3(-10.6,5.4,8.82), Vector3(10.6,5.4,-8.82), Vector3(-10.6,5.4,-8.82), Vector3(10.6,5.4,8.82)]
 const PROBE_BUDGET := 5
+const Paths = preload("res://scripts/acoustic_paths.gd")
+const Realm = preload("res://scripts/realm_plan.gd")
+const FINISH_WET := {"carnival":0.132,"archive":0.195,"dollhouse":0.11,"void":0.219}
+var paths := Paths.new()
+var captions := preload("res://scripts/directional_caption.gd").new()
+var _wall_bus: StringName
+var _deep_bus: StringName
+var _realm := ""
+var _side_room := false
+var rays_used := 0
 const SPEAKERS := 0
 const HEADPHONES := 1
 const NIGHT := 2
@@ -121,14 +134,36 @@ func _create_room_buses() -> void:
 	_reverb.wet = 0.17
 	set_hall(_hall)
 	AudioServer.add_bus_effect(room,_reverb)
-	AudioServer.add_bus()
-	AudioServer.set_bus_name(room+1,_blocked_bus)
-	AudioServer.set_bus_send(room+1,_room_bus)
-	AudioServer.set_bus_volume_db(room+1,-4.0)
-	var low_pass := AudioEffectLowPassFilter.new()
-	low_pass.cutoff_hz = 2200
-	AudioServer.add_bus_effect(room+1,low_pass)
+	_wall_bus = "EyesWall_%d"%get_instance_id()
+	_deep_bus = "EyesDeep_%d"%get_instance_id()
+	_barrier(_blocked_bus,2200.0,-4.0,6.7,13.2)
+	_barrier(_wall_bus,1490.0,-6.5,10.5,23.7)
+	_barrier(_deep_bus,895.0,-10.0,15.2,32.4)
 	_mute_room(not enabled or get_tree().paused)
+
+
+func _barrier(bus: StringName, cutoff: float, gain: float, first: float, second: float) -> void:
+	var index := AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(index,bus)
+	AudioServer.set_bus_send(index,_room_bus)
+	AudioServer.set_bus_volume_db(index,gain)
+	var filter := AudioEffectLowPassFilter.new()
+	filter.cutoff_hz = cutoff
+	AudioServer.add_bus_effect(index,filter)
+	# Two low-level early reflections, fed forward only. The original
+	# filtered onset stays on time so a cue cannot shift a warning window.
+	var bounce := AudioEffectDelay.new()
+	bounce.dry = 1.0
+	bounce.feedback_active = false
+	bounce.tap1_delay_ms = first
+	bounce.tap2_delay_ms = second
+	bounce.tap1_level_db = -15.0
+	bounce.tap2_level_db = -21.0
+	bounce.tap1_pan = 0.19
+	bounce.tap2_pan = -0.25
+	AudioServer.add_bus_effect(index,bounce)
+
 
 func _trim(percent: float) -> float:
 	return -100.0 if percent <= 0.0 else linear_to_db(clampf(percent*0.01,0.00001,1.0))
@@ -174,13 +209,23 @@ func set_hall(active: bool) -> void:
 			for voice in _voices.get(key + "_world",[]):
 				voice.stop()
 		_room_timers = FIRST_SOUND.duplicate()
-	if _reverb != null:
-		_reverb.room_size = 0.56 if active else 0.78
-		_reverb.predelay_msec = 18.0 if active else 36.0
+	_tune_room(false)
+
+
+func _tune_room(side: bool) -> void:
+	_side_room = side
+	if _reverb==null:
+		return
+	_reverb.room_size = 0.39 if side else (0.56 if _hall else 0.78)
+	_reverb.predelay_msec = 11.0 if side else (18.0 if _hall else 36.0)
+	_reverb.wet = float(FINISH_WET.get(_realm,0.17))*(0.78 if side else 1.0)
+	_reverb.damping = 0.79 if _realm in ["carnival","dollhouse"] else 0.63
 
 # The room owns its visuals even when playback is disabled. Switching rooms
 # also cuts off the previous impact and apparition without touching the result cue.
 func set_room(room: Node3D, realm: String = "") -> void:
+	_realm = realm
+	_tune_room(false)
 	_step_cue = STEP_FINISH.get(realm,"step")
 	if is_instance_valid(_decay):
 		_decay.activate(null)
@@ -243,7 +288,7 @@ func track_illusion(key: String, point: Vector3, fade: float) -> void:
 			voice.stop()
 		else:
 			voice.global_position = point
-			voice.volume_db = _bed_levels[voice] + _duck_db + linear_to_db(fade)
+			voice.volume_db = _bed_levels[voice] + _duck_db + _ambience_db + linear_to_db(fade)
 
 func set_exertion(fraction: float) -> void:
 	if not enabled or sounds.is_empty():
@@ -292,14 +337,19 @@ func _physics_process(delta: float) -> void:
 				ears.follow(camera)
 
 	_probe_left -= delta
-	if _probe_left <= 0.0 and not _spatial.is_empty():
+	if _probe_left <= 0.0 and (not _spatial.is_empty() or _hall):
 		_probe_left = 0.125
 		_probe_sources()
 
 func _probe_sources() -> void:
+	rays_used = 0
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	if _hall and Realm.WIDTH.has(_realm):
+		var inside: bool = absf(camera.global_position.x-HALL_CENTER.x)>Realm.WIDTH[_realm]+Realm.EXTENSION
+		if _side_room!=inside:
+			_tune_room(inside)
 	var space := camera.get_world_3d().direct_space_state
 	var budget := PROBE_BUDGET
 	for i in range(_spatial.size()):
@@ -308,6 +358,7 @@ func _probe_sources() -> void:
 		if not source.playing:
 			continue
 		_route_source(source,camera.global_position,space)
+		rays_used += paths.rays
 		budget -= 1
 		if budget == 0:
 			break
@@ -315,8 +366,11 @@ func _probe_sources() -> void:
 func _route_source(source: AudioStreamPlayer3D, listener: Vector3, space: PhysicsDirectSpaceState3D) -> void:
 	# Layer 1 is architecture. A small lift avoids counting the floor as
 	# an obstacle for vents, floor traps and low summon anchors.
-	var ray := PhysicsRayQueryParameters3D.create(listener,source.global_position + Vector3.UP*0.15,1)
-	var bus := _room_bus if space.intersect_ray(ray).is_empty() else _blocked_bus
+	var route := paths.classify(space,listener,source.global_position+Vector3.UP*0.15)
+	# Safety-critical transients keep midrange energy across several walls.
+	if route==Paths.Path.DEEP and _priorities.get(source,0)==2:
+		route = Paths.Path.WALL
+	var bus: StringName = [_room_bus,_blocked_bus,_wall_bus,_deep_bus][route]
 	if profile == HEADPHONES and ears.route(source,bus):
 		return
 	if source.bus != bus:
@@ -331,6 +385,7 @@ func play_at(key: String, point: Vector3, pitch: float = 1.0, volume: float = -1
 func _play(key: String, point: Vector3, pitch: float, volume: float) -> void:
 	if not is_inside_tree() or get_tree().paused:
 		return
+	captions.post(key,point,get_viewport().get_camera_3d())
 	# The puzzle or threat reserves the player's attention even when muted.
 	if is_instance_valid(_decay) and (key in FOREGROUND or key in INTERACTIONS or PLATE_FINISH.find_key(key) != null):
 		_decay.reserve_attention(maxf(1.4,sounds[key].get_length()/pitch) if sounds.has(key) else 1.6)
@@ -406,6 +461,7 @@ func set_enabled(value: bool) -> void:
 			ambience.stop()
 
 func clear_effects() -> void:
+	captions.clear()
 	set_room(null)
 	_reset_voices()
 
@@ -445,7 +501,7 @@ func stop_all() -> void:
 	_bed_levels.clear()
 	sounds.clear()
 	# Resolve by name again, since another scene can change bus indices.
-	for bus in [_blocked_bus,_room_bus,_mix_bus]:
+	for bus in [_deep_bus,_wall_bus,_blocked_bus,_room_bus,_mix_bus]:
 		var index := AudioServer.get_bus_index(bus)
 		if index > 0:
 			AudioServer.remove_bus(index)

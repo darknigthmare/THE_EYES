@@ -698,6 +698,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if mode == "menu" or director == null or director.phase == "ended" or get_tree().paused:
 		return
+	soundscape.captions.tick(delta)
 	soundscape.set_exertion(1.0-player.stamina/player.params.stamina if mode == "survivor" and player.active and not player.downed and not player.eliminated else 0.0)
 	if mode == "survivor" and not director.is_practice():
 		soundscape.observe_player(delta,player,player_seen,director.phase == "hunt" and director.time_left > 12.0 and not punishment and not echo_open)
@@ -708,7 +709,10 @@ func _physics_process(delta: float) -> void:
 		gloves.show_cargo(source)
 		var reviving: bool = squad_world != null and squad_world.player_rescuing
 		gloves.step(player,delta,source != null,reviving,punishment or echo_open)
+	var prior_energy: float = director.energy
 	director.step(delta)
+	if mode=="eye" and director.is_live() and prior_energy<TrialDirector.MAX_ENERGY and director.energy>=TrialDirector.MAX_ENERGY:
+		soundscape.play("capacitor",1.0,-14.0)
 	if lesson != null:
 		lesson.step(delta)
 		return
@@ -831,6 +835,8 @@ func _set_socket(index: int, initial: bool = false) -> bool:
 	if not initial:
 		socket_warning_left = 0.85
 		soundscape.play("blink",1,-15)
+		if mode=="survivor":
+			soundscape.play_at("gimbal",eye_origin(),1.0,-11.0)
 		ui.toast("The Eye opens at the %s socket." % ["north","east","south","west"][index],2.5)
 	return true
 
@@ -1025,6 +1031,8 @@ func _update_gaze(delta: float) -> void:
 				director.notice(id,delta,a.carrying>=0 or trial_world.has_cargo(a) or _at_unsealed_desk(a))
 			if a.gaze <= 0.1:
 				metrics.times_seen += 1
+			if a==player and a.gaze<67 and a.gaze+gain*delta>=67:
+				soundscape.play_at("iris",eye_origin(),0.89,-13.0)
 			a.gaze = minf(100.0,a.gaze+gain*delta)
 		else:
 			a.gaze = maxf(0.0,a.gaze-27.0*delta)
@@ -2111,6 +2119,7 @@ func _update_hud() -> void:
 	ui.update_hud({
 		"recovery":punishment, "stamps":punishment_hits,
 		"anomaly":anomaly,
+		"caption":soundscape.captions.read(get_viewport().get_camera_3d()),
 		"kit":kit.hud() if kit!=null else "",
 		"training":lesson!=null,"guidance":aside if not aside.is_empty() else (guidance.text() if guidance != null else ""),
 		"record_view":record_view,"map_width":hall.passage.width if hall != null and hall.passage != null else 11,
@@ -2135,6 +2144,9 @@ func _update_hud() -> void:
 
 func _apply_settings(values: Dictionary, save: bool = true) -> void:
 	picture.apply(self,values)
+	soundscape.captions.enabled = values.captions
+	if not values.captions:
+		soundscape.captions.clear()
 	soundscape.configure_mix(values.mix,values.effects,values.ambience)
 	soundscape.set_enabled(values.audio and not mute_requested)
 	arena.reduced_motion = values.reduced_motion

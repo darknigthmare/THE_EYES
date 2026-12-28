@@ -4,6 +4,7 @@ const Wing = preload("res://scripts/record_wing.gd")
 
 
 func _place(room: Wing, pos: Vector2, target: Vector2, height := 1.4) -> void:
+	game.soundscape.captions.clear()
 	var actor: EyesSurvivor = game.player
 	actor.global_position = room.to_global(room.plan.point(pos,0.012))
 	var focus := room.to_global(room.plan.point(target,height))
@@ -32,6 +33,7 @@ func _run() -> void:
 		if id=="archive":
 			game.ui.minimap.show()
 			room.shift(30.0)
+			room.shift(Wing.WARN)
 			game._update_hud()
 			await _capture(id+"-map")
 			game.ui.minimap.hide()

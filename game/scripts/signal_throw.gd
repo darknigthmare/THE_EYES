@@ -103,7 +103,7 @@ func _land(point: Vector3) -> void:
 	flying = false
 	weight.hide()
 	ready_left = 3.0 if probe else 10.0
-	game.soundscape.play_at("slate" if probe else "drop",point,0.86 if probe else 1.13,-6.0)
+	game.soundscape.play_at("probe" if probe else "pebble",point,0.96 if probe else 1.08,-4.0)
 	game.arena.spray(point,Color("d9b677"),0.24)
 	if probe:
 		if game.hazards.probe(point):

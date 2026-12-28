@@ -128,7 +128,7 @@ func toggle_lamp() -> void:
 		game.ui.toast("Lamp empty. Return to the entrance field kit.",2.2)
 		return
 	beam.visible = not beam.visible
-	game.soundscape.play("ratchet",1.14,-15)
+	game.soundscape.play("shutter",1.04 if beam.visible else 0.84,-13)
 
 
 func _utility() -> bool:
@@ -147,7 +147,7 @@ func _utility() -> bool:
 				return false
 			brace.show()
 			recharge = 29.0
-			game.soundscape.play("ratchet",0.77,-9)
+			game.soundscape.play("clamp",0.89,-9)
 		"cutter":
 			var cut: bool = game.hazards.disrupt(actor)
 			for shadow in game.shadows:
@@ -187,7 +187,7 @@ func _start_dressing() -> bool:
 	start = actor.global_position
 	start_health = actor.health
 	dressing = 3.0
-	game.soundscape.play("scrape",1.3,-17)
+	game.soundscape.play("gauze",0.86,-13)
 	return true
 
 
@@ -288,7 +288,7 @@ func step(delta: float) -> void:
 		battery = maxf(0.0,battery-delta)
 		if battery<=0.0:
 			beam.hide()
-			game.soundscape.play("ratchet",0.76,-13)
+			game.soundscape.play("shutter",0.73,-13)
 	if not beam.visible and battery<LIGHT_TIME and at_rack():
 		battery = minf(LIGHT_TIME,battery+delta*12.)
 	if thrower.aiming:

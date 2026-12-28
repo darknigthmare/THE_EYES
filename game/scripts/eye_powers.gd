@@ -78,7 +78,7 @@ func issue(power: String, at: Vector3) -> bool:
 		var role: String = EyesSurvivor.ARCHETYPES.keys()[index%4]
 		witness.appear(at,role,index>=4,LIFE,0.93+count*1.41)
 		count += 1
-		game.soundscape.play_at("apparition",at,0.92,-15)
+		game.soundscape.play_at("witness",at,0.92,-13)
 	else:
 		zone = at
 		rim.global_position = zone+Vector3.UP*0.04
@@ -148,7 +148,7 @@ func _lower() -> void:
 			fixtures[light] = light.light_energy
 	dark_left = OUTAGE
 	rim.material_override = game.arena.mats.brass
-	game.soundscape.play_at("short",zone,0.79,-12)
+	game.soundscape.play_at("switchgear",zone,0.97,-9)
 
 
 func _restore() -> void:

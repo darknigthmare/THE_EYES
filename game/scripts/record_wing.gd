@@ -112,7 +112,7 @@ func shift(delta: float) -> void:
 			if timer<=0:
 				state = "opening"
 				travel = 0.0
-				_sound("escapement",Vector2(Plan.BARRIER,-opened*Plan.TRACK))
+				_sound("hoist",Vector2(Plan.BARRIER,-opened*Plan.TRACK))
 		"opening":
 			travel = minf(1.0,travel+delta/LIFT)
 			_elevate(-opened,travel)
@@ -125,7 +125,7 @@ func shift(delta: float) -> void:
 			if timer<=0:
 				state = "closing"
 				_block(plan.gate(opened),true)
-				_sound("escapement",Vector2(Plan.BARRIER,opened*Plan.TRACK))
+				_sound("hoist",Vector2(Plan.BARRIER,opened*Plan.TRACK))
 				travel = 1.0
 		"closing":
 			if occupied(opened):
@@ -242,21 +242,21 @@ func interact(actor: EyesSurvivor, turn := false) -> bool:
 		fitted[held] = true
 		works.fit(held)
 		held = -1
-		_sound("ratchet",Plan.FIT,-9)
+		_sound("clamp",Plan.FIT,-8)
 		if ready_bridge():
 			_block(plan.pit(),false)
 			works.open()
 			game.ui.toast("Both supports secured. Read the word on the bridge.",3.5)
-			_sound("retract",Vector2(Plan.GAP,0))
+			_sound("bridge",Vector2(Plan.GAP,0),-7)
 	elif found:
 		if turn:
 			return false
 		reading = 14.0
-		_sound("pickup",Vector2(Plan.DESK,0),-18)
+		_sound("paper",Vector2(Plan.DESK,0),-13)
 	elif turn:
 		dial = (dial+1)%4
 		works.turn_dial(dial)
-		_sound("ratchet",Vector2(Plan.DESK,0),-16)
+		_sound("typewheel",Vector2(Plan.DESK,0),-11)
 	elif dial==plan.answer:
 		var saved: bool = game.chronicle.record_finding(plan.number,game.qa_capture.is_empty() and not game.profiling)
 		if not found:
@@ -264,7 +264,7 @@ func interact(actor: EyesSurvivor, turn := false) -> bool:
 		reading = 14.0
 		found = true
 		works.reveal()
-		_sound("checkpoint",Vector2(Plan.DESK,0))
+		_sound("paper",Vector2(Plan.DESK,0))
 		game.ui.toast("Record entered in the Register." if saved else "Record kept for this session. Storage unavailable.",3.5)
 	else:
 		_sound("scrape",Vector2(Plan.DESK,0))

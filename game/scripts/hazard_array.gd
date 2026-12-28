@@ -10,8 +10,8 @@ const NAMES := {"needles":"Needle bed","press":"Shutter press","cinder":"Cinder 
 const ESCAPE := {"needles":"Leave ring","press":"Leave jaws","cinder":"Leave strip","arm":"Crouch",
 	"burst":"Hold U to shield","floor":"Probe or flee","chain":"Reach teal anchor",
 	"rewind":"Brace or cut","siphon":"L  Lamp","thread":"Duck or cut"}
-const SOUNDS := {"needles":"trap","press":"ratchet","cinder":"short","arm":"slate",
-	"burst":"hollow","floor":"splinter","chain":"rattle","rewind":"escapement","siphon":"short","thread":"cut"}
+const SOUNDS := {"needles":"trap","press":"press","cinder":"cinder","arm":"arm",
+	"burst":"resonance","floor":"splinter","chain":"chain","rewind":"reversal","siphon":"siphon","thread":"thread"}
 const DAMAGE := {"needles":35.0,"press":33.0,"cinder":29.0,"arm":28.0,"burst":18.0,"floor":24.0,"chain":23.0}
 const ACTIVE := 1.2
 const COOL := 3.0

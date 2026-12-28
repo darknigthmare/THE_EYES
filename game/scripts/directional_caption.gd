@@ -1,0 +1,65 @@
+extends RefCounted
+## One local closed caption. It follows the listener's heading, never a body.
+## Only an acoustic event can supply the point. No name, range, hidden trial
+## answer or entity handle can be learned by toggling captions.
+const LABELS := {
+	"tension":"Metal winding tight", "trap":"Needles strike", "inhale":"A sharp intake of breath",
+	"rattle":"Wire rattling", "lunge":"A rushing blow", "locate":"A probing click",
+	"shadow":"A low growl", "gimbal":"The socket turns", "iris":"The iris tightens",
+	"press":"Steel jaws slam", "arm":"Air displaced", "cinder":"A jet ignites",
+	"resonance":"A pressure wave", "siphon":"A rising whine", "thread":"Silk pulled taut",
+	"reversal":"The clutch reverses", "chain":"Chain dragged tight", "switchgear":"Power cuts out",
+	"hoist":"Partition moving", "bridge":"Bridge locks", "splinter":"Timber splits",
+	"pebble":"A small stone skips", "probe":"Probe makes contact", "paper":"Paper turns",
+	"witness":"A rustle of cloth", "stamp":"Stamp strikes paper", "capacitor":"Energy restored",
+	"clamp":"A latch closes", "cut":"Wire cut"
+}
+const DIRECTIONS := ["AHEAD","FRONT RIGHT","RIGHT","BEHIND RIGHT","BEHIND","BEHIND LEFT","LEFT","FRONT LEFT"]
+const URGENT := ["tension","shadow","rattle","inhale","switchgear","hoist"]
+const CLOSE := ["paper","clamp","stamp","cut","witness","locate","lunge"]
+var enabled := true
+var remaining := 0.0
+var key := ""
+var point := Vector3.INF
+
+
+func tick(delta: float) -> void:
+	remaining = maxf(0,remaining-delta)
+	if remaining<=0.0 or not enabled:
+		clear()
+
+
+func clear() -> void:
+	key = ""
+	remaining = 0.0
+	point = Vector3.INF
+
+
+func post(event: String, origin: Vector3, camera: Camera3D) -> void:
+	if not enabled or camera==null or not LABELS.has(event):
+		return
+	if origin.is_finite():
+		var reach := 12.0 if event in CLOSE else (48.0 if event in ["gimbal","iris"] else 28.0)
+		if camera.global_position.distance_squared_to(origin)>reach*reach:
+			return
+	if remaining>0.42 and key in URGENT and event not in URGENT:
+		return
+	if remaining>0.82 and event==key:
+		return
+	key = event
+	point = origin
+	remaining = 1.65 if event in URGENT else 1.27
+
+
+func read(camera: Camera3D) -> String:
+	if key.is_empty() or not enabled or camera==null:
+		return ""
+	if not point.is_finite():
+		return LABELS[key]
+	var flat := (point-camera.global_position).slide(Vector3.UP)
+	if flat.length_squared()<0.8:
+		return LABELS[key]
+	var forward := -camera.global_basis.z.slide(Vector3.UP).normalized()
+	var angle := atan2(flat.dot(camera.global_basis.x),flat.dot(forward))
+	var heading: String = DIRECTIONS[posmod(roundi(8.0*angle/TAU),8)]
+	return heading+"    /    "+LABELS[key]

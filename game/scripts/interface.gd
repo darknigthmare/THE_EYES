@@ -66,6 +66,8 @@ var objective_label: Label
 var recovering := false
 var kit_panel: Panel
 var kit_label: Label
+var subtitle_panel: Panel
+var subtitle: Label
 var guidance_panel: Panel
 var guidance_label: Label
 var objective_detail_panel: Panel
@@ -119,7 +121,7 @@ var squad_leader_state: String = "alive"
 const SCALE_DEFAULTS := [67.0,83.0,100.0,100.0]
 const CAPS := [0,30,60,90,120,144]
 var settings: Dictionary = {
-	"audio":true,"reduced_motion":false,"invert_y":false,"sensitivity":1.0,"fov":79.0,
+	"audio":true,"captions":true,"reduced_motion":false,"invert_y":false,"sensitivity":1.0,"fov":79.0,
 	"mix":0,"effects":100.0,"ambience":100.0,"quality":2,"scale_3d":100.0,
 	"dynamic_lights":true,"cap":0,"stats":false
 }
@@ -464,6 +466,12 @@ func _build_hud() -> void:
 	eye_label = label(danger_panel,"ACTIVE SOCKET  01  /  NORTH",Vector2(17,64),Vector2(300,24),10,MUTED,mono_font)
 	var reticle = label(hud,"·",Vector2(703,425),Vector2(34,40),27,PAPER)
 	reticle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle_panel = panel(hud,Vector2(470,572),Vector2(500,36),Color("0c1517e6"),Color("435650"))
+	subtitle_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	subtitle = label(subtitle_panel,"",Vector2(6,1),Vector2(488,34),15,PAPER,mono_font)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	subtitle_panel.hide()
 	hint_label = label(hud,"",Vector2(390,616),Vector2(660,80),19,PAPER)
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -778,7 +786,8 @@ func _build_pause() -> void:
 	_slider(p,"scale_3d","3D RESOLUTION",562,217,60,100,1)
 	label(p,"Only the scene is scaled. Text stays sharp.",Vector2(562,278),Vector2(456,27),13,MUTED)
 	_toggle(p,"dynamic_lights","Reactive lighting",559,318)
-	_toggle(p,"stats","Frame and draw statistics",559,363)
+	_toggle(p,"stats","Frame stats",559,363,212)
+	_toggle(p,"captions","Sound captions",772,363,249)
 	label(p,"FRAME LIMIT",Vector2(562,422),Vector2(455,24),11,GOLD,mono_font)
 	_menu_option(p,"cap",562,458,["Display default","30 FPS","60 FPS","90 FPS","120 FPS","144 FPS"])
 	button(p,"F1   OPEN THE FIELD MANUAL",Vector2(562,548),Vector2(456,47)).pressed.connect(func(): guide_requested.emit())
@@ -1262,6 +1271,8 @@ func update_hud(info: Dictionary) -> void:
 	if hunt_panel.visible:
 		hunt_prompt.text = attack.text
 		hunt_bar.value = attack.amount*100.0
+	subtitle.text = info.get("caption","")
+	subtitle_panel.visible = settings.captions and not subtitle.text.is_empty() and not (trap_alert_panel.visible or hunt_panel.visible or recovering)
 	kit_label.text = info.get("kit","")
 	kit_panel.visible = not kit_label.text.is_empty() and not minimap.visible
 	guidance_label.text = info.get("guidance","")

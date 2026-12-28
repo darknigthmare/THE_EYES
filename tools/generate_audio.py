@@ -364,6 +364,101 @@ def generate_return_plates():
     write("slate", 1.21, slate)
 
 
+def generate_institution():
+    """Resonating steel fittings, worn mechanisms, paper, air and fabric."""
+    # Name, seconds, two structural modes, contact bandwidth, tap times and
+    # force. The striker excites both modes; its attack carries the material.
+    fittings = [
+        ("typewheel", .47, 438, 1293, 3800, [(0, .76), (.046, .42), (.122, .94)]),
+        ("clamp", .83, 167, 744, 2420, [(0, .55), (.14, .28), (.213, .92), (.238, .47)]),
+        ("bridge", 1.53, 61, 336, 1880, [(.014, .5), (.102, .66), (.226, .37), (.37, .82),
+                                        (.449, .44), (.537, .67), (.618, .51), (.674, .53), (.82, 1.)]),
+        ("shutter", .36, 835, 2300, 4900, [(0, .49), (.027, .88), (.155, .27)]),
+        ("stamp", .71, 122, 371, 1460, [(.048, 1.), (.236, .34), (.293, .49)]),
+        ("pebble", .92, 616, 1871, 3594, [(.009, .94), (.262, .77), (.425, .55),
+                                          (.526, .39), (.592, .3), (.643, .17)]),
+        ("probe", .82, 290, 2765, 3287, [(.026, .6), (.106, .9), (.326, .58), (.375, .25)]),
+        ("press", .94, 58, 178, 1150, [(.013, .76), (.142, .25), (.197, .98), (.241, .47), (.613, .47)]),
+        ("chain", 1.26, 241, 1341, 3298, [(.011, .52), (.081, .68), (.171, .53),
+                                            (.244, .54), (.295, .62), (.376, .41), (.408, .92), (.848, .44)]),
+        ("reversal", .97, 147, 1040, 3570, [(.012+i**1.45*.029, .93-i*.06) for i in range(10)]),
+        ("switchgear", .98, 119, 654, 2811, [(0, .87), (.083, .46), (.136, .72), (.527, .29)]),
+    ]
+    for name, duration, body_hz, rim_hz, friction_hz, contacts in fittings:
+        body = band(body_hz, max(4.0, .034*body_hz))
+        rim = band(rim_hz, 6.7 if name in ("chain", "pebble", "probe", "typewheel") else 17.0)
+        friction = band(friction_hz, .48*friction_hz)
+
+        def fitting(t, d, rng):
+            age = [((t-at), force) for at, force in contacts if 0 <= t-at < .21]
+            envelope = sum(g*math.exp(-x*72.)*min(1., x*2240) for x, g in age)
+            n = rng.uniform(-1, 1)*envelope
+            wear = .18*sum(g*pulse(x, .004, .11) for x, g in age)
+            sample = .55*body(n)+.51*rim(n)+.19*friction(n+rng.uniform(-1, 1)*wear)+.146*n
+            return math.tanh(sample*1.21)*min(1., (d-t)*24)
+        write(name, duration, fitting)
+
+    # Irregular torn edges, air jets and loose clothing. Each action has its
+    # own pressure envelope and flutter rate, even at the same playback speed.
+    materials = [
+        ("paper", .97, 737, 3782, 33, [(0, .238, .53), (.09, .531, .78), (.59, .21, .71)]),
+        ("gauze", 1.12, 513, 2556, 62, [(.04, .36, .86), (.29, .137, .4), (.48, .54, .77)]),
+        ("witness", 1.95, 243, 2115, 5, [(.002, .84, .71), (.5, .82, .48), (.71, 1.03, .76)]),
+        ("iris", .81, 316, 1612, 29, [(.01, .49, .63), (.29, .16, .86), (.44, .31, .54)]),
+        ("cinder", 1.21, 95, 1844, 17, [(.0, .137, .95), (.014, .49, .82), (.19, .97, .68)]),
+        ("arm", .98, 163, 692, 9, [(.02, .66, .96), (.68, .196, .56)]),
+        ("siphon", 1.23, 202, 1802, 41, [(.01, 1.07, .79), (.78, .35, .93)]),
+        ("thread", .62, 642, 3730, 74, [(.01, .36, .84), (.225, .063, 1.), (.27, .164, .49)]),
+    ]
+    for name, duration, hz, hiss, speed, swishes in materials:
+        drag = band(hz, hz*.19)
+        air = band(hiss, hiss*.38)
+        cloth = band(hiss*.47, hiss*.092)
+
+        def rub(t, d, rng):
+            env = sum(pulse(t, a, length)*v for a, length, v in swishes)
+            rasp = .79+.16*math.cos(math.tau*speed*t*(1+.1*math.sin(11*t)))+.08*math.sin(377*t)
+            n = rng.uniform(-1, 1)*env*rasp
+            return math.tanh(.39*drag(n)+.19*air(n)+.25*cloth(n))*min(1., (d-t)*18)
+        write(name, duration, rub)
+
+    # Steel shutters dragged over a worn wheel, two metres of chain winding
+    # into the box. Latch and release have separate, finite transients.
+    rail, drum, cage = band(671, 45), band(84, 14), band(1427, 11)
+    def hoist(t, d, rng):
+        n = rng.uniform(-1, 1)
+        lock = pulse(t, 0, .064)+pulse(t, 1.49, .104)
+        load = pulse(t, .027, 1.535)**.46
+        motion = load*(.67+.27*math.sin(76*t+19*math.sin(3*t))+.15*math.sin(285*t))
+        return math.tanh(.286*rail(n*motion)+.52*drum(n*(.68*load+lock))+.32*cage(n*lock)+.16*n*lock)
+    write("hoist", 1.66, hoist)
+
+    winding, glass, click = band(171, 13), band(1827, 6), band(3260, 167)
+    def capacitor(t, d, rng):
+        noise = rng.uniform(-1, 1)
+        rack = pulse(t, 0, .41)*(.5+.5*math.sin(75*t+420*t*t))
+        snap = pulse(t, .336, .037)+.63*pulse(t, .369, .027)
+        return (.36*winding(noise*rack) + .27*glass(noise*snap)
+                + .42*click(noise*snap))*min(1., (d-t)*21.)
+    write("capacitor", .84, capacitor)
+
+    bearing, stop, friction = band(126, 16), band(626, 13), band(2843, 311)
+    def gimbal(t, d, rng):
+        n = rng.uniform(-1, 1)
+        force = pulse(t, .003, .63)*(.74+.26*math.sin(221*t+9*math.sin(7*t)))
+        click = pulse(t, .564, .069)
+        return (.32*bearing(n*force)+.35*stop(n*click)+.17*friction(n*(.59*force+click)))*min(1., (d-t)*21.)
+    write("gimbal", .85, gimbal)
+
+    chest, glass, mineral = band(73, 4), band(341, 8), band(1527, 170)
+    def resonance(t, d, rng):
+        air = rng.uniform(-1, 1)
+        pressure = pulse(t, 0, .19)+.34*pulse(t, .143, .39)
+        return math.tanh(.58*chest(air*pressure)+.34*glass(air*pressure)
+                         + .24*mineral(air*pulse(t, 0, .064)))*min(1., (d-t)*6)
+    write("resonance", 1.36, resonance)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -381,6 +476,7 @@ def main():
     generate_hunt()
     generate_steps()
     generate_return_plates()
+    generate_institution()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 
