@@ -24,8 +24,10 @@ internet. Use offline play on an untrusted network.
    actions menu. Time continues. A disconnected guest leaves the body under
    AI control. Open **Private Room** again on that same running client and use
    **Return to my seat** within 60 seconds of the server noticing departure.
-   Life, injuries, carried objects and cooldowns keep changing. A bot can
-   act during that window. Closing the host ends the room. A finished private
+   Life, injuries and cooldowns keep changing. A disconnect releases carried
+   glass at the survivor's feet before AI control begins. Any teammate can
+   pick it up, including the bot. Rejoining restores the actual body and
+   whatever the team has left on the floor. Closing the host ends the room. A finished private
    match leaves the local ledger, account and campaign untouched.
 
 The local four-AI quick match, Register, practice and solo screens never
@@ -52,6 +54,14 @@ first usable view. Preparation begins together. A 45-second loading limit
 returns an unresponsive seat to AI. A rejoin during play leaves the other
 participants' clocks running. The client shows an approximate return
 countdown. Only the server can accept the ticket.
+
+A survivor snapshot lists up to three available whispers with unique IDs.
+The Eye only gets loose glass within the current socket's sight cone and
+clear of cover. Socket transit gives it an empty list. A client cannot
+identify a carrier from an absent entry. Placement and reach use the same
+base position and cradle or floor height on both peers. A lost capsule
+waits two game seconds before it returns to its numbered cradle.
+The room requires a matching protocol version on all peers.
 
 The entrance station is shared. Each invited survivor has their own lamp,
 battery, bandages and utility choice. Guest tools use the same local game

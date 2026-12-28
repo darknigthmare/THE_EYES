@@ -29,6 +29,8 @@ func apply(snapshot: Dictionary, bodies: Array) -> void:
 		_supplies(snapshot.team)
 		_motes(snapshot.team.motes)
 		_markers(snapshot.team.signals,bodies)
+	else:
+		_motes(snapshot.eye.motes)
 
 
 func _supplies(team: Dictionary) -> void:
@@ -53,12 +55,15 @@ func _supplies(team: Dictionary) -> void:
 
 
 func _motes(list: Array) -> void:
-	for mesh in game.arena.motes:
-		mesh.hide()
+	# The display only knows which capsules may be seen. Absence can
+	# mean carried, banked, in transit or outside this socket's view.
+	game.motes_state.fill(game.whispers.CARRIED)
 	for row in list:
-		var mesh = game.arena.motes[row[0]]
-		mesh.get_parent().position = row[1]
-		mesh.show()
+		game.motes_state[row[0]] = game.whispers.AVAILABLE
+		game.arena.place_mote(row[0],row[1])
+	for i in 3:
+		if game.motes_state[i]!=game.whispers.AVAILABLE:
+			game.arena.motes[i].hide()
 
 
 func _markers(list: Array, bodies: Array) -> void:

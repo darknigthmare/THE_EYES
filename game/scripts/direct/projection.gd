@@ -46,7 +46,7 @@ func _eye() -> Dictionary:
 	}
 	for name in ["witness","blackout"]:
 		commands[name] = game.powers.status(name,floor_hit.position) if visible and not floor_hit.is_empty() else "floor"
-	return {"energy":d.energy,"terror":d.terror,"rage":d.rage,"commands":commands}
+	return {"energy":d.energy,"terror":d.terror,"rage":d.rage,"commands":commands,"motes":_motes(true)}
 
 
 func _self(slot: int, now: float) -> Dictionary:
@@ -131,6 +131,19 @@ func _illusions() -> Dictionary:
 	return effects
 
 
+func _motes(eye: bool) -> Array:
+	var motes := []
+	if game.director.seals.silent or (eye and game.socket_warning_left>0.0):
+		return motes
+	for i in 3:
+		if game.motes_state[i]!=game.whispers.AVAILABLE:
+			continue
+		if eye and not game.eye_sees(game.arena.motes[i].global_position):
+			continue
+		motes.append([i,game._mote_position(i)])
+	return motes
+
+
 func _team() -> Dictionary:
 	var signals := []
 	for id in referee.signals:
@@ -139,10 +152,6 @@ func _team() -> Dictionary:
 	if game.kit!=null and game.kit.ping_left>0.0:
 		var index: int = 1 if game.player.downed else game.kit.ping_index
 		signals.append([0,game.kit.last_ping,index,game.elapsed+game.kit.ping_left])
-	var motes := []
-	for i in 3:
-		if game.motes_state[i]==0:
-			motes.append([i,game._mote_position(i)])
 	var weights := []
 	for id in [0]+referee.kits.keys():
 		var projectile: Kit.Throw = game.kit.thrower if id==0 else referee.kits[id].thrower
@@ -152,7 +161,7 @@ func _team() -> Dictionary:
 	for slot in referee.room.seats:
 		if slot>0 and referee.room.online(slot):
 			humans |= 1<<slot
-	return {"order":game.squad_world.order,"signals":signals,"motes":motes,"humans":humans,
+	return {"order":game.squad_world.order,"signals":signals,"motes":_motes(false),"humans":humans,
 		"weights":weights,"brace":game.director.brace_left}
 
 

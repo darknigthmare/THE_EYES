@@ -50,6 +50,15 @@ func _schema() -> void:
 	unsafe = fixture.states[Fixture.BODY][1].duplicate(true)
 	unsafe.hunters[0][7][0] = Vector3.INF
 	_check(not Shape.valid(unsafe,1,7),"check filament endpoints")
+	for peer in fixture.states:
+		var slot: int = fixture.room.slot_of(peer)
+		unsafe = fixture.states[peer][1].duplicate(true)
+		var view: Dictionary = unsafe.eye if slot==-1 else unsafe.team
+		for rows in [[[3,Vector3.ZERO]],[[1,Vector3.UP]],[[0,Vector3.INF]],[[2,Vector3(0,0,24)]],[[1,Vector3.ZERO],[1,Vector3.RIGHT]],[]]:
+			view.motes = rows
+			_check(Shape.valid(unsafe,slot,7)==rows.is_empty(),"validate unique in-bounds floor objects per role")
+		view.erase("motes")
+		_check(not Shape.valid(unsafe,slot,7),"no stale objects on missing data")
 	_check(Link.decode(PackedByteArray()).is_empty(),"empty datagram")
 	unsafe = {"s":"x".repeat(9000)}
 	_check(Link.encode(unsafe).is_empty(),"bounded uncompressed payload")
@@ -72,6 +81,14 @@ func _seat(peer: int) -> void:
 	_check(game.shadows.size()==1 and game.shadows[0].node.snare!=null and not game.shadows[0].node.snare.armed,"remote hunter with unarmed pins")
 	_check(game.powers.warned>0 and game.powers.witness!=null and game.traps[2].state=="warning","warning and double")
 	_check(fixture.show(game,peer,0) and game.director.phase=="hunt","ignore older state")
+	var point := Vector3(1,0,18)
+	client.stage._motes([[1,point]])
+	_check(game.arena.motes[1].visible and not game.arena.motes[0].visible and game._mote_position(1)==point,"each peer sees only advertised glass")
+	_check(game.arena.mote_heights[1]<0.4 and game.arena.cradles[1].position==EyesArena.MOTE_POSITIONS[1],"dropped glass without migrating stand")
+	client.stage._motes([])
+	_check(not game.arena.motes[1].visible,"no afterimage on removal")
+	client.stage._motes([[1,EyesArena.MOTE_POSITIONS[1]]])
+	_check(game.arena.motes[1].visible and game.arena.mote_heights[1]>1.4,"recovered capsule returns to holder height")
 	game._pause()
 	_check(game.ui.pause_panel.visible and not paused and game.direct.overlay and "CONTINUES" in game.ui.pause_notice.text,"private pause is local")
 	var count := wire.inputs.size()

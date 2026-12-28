@@ -124,6 +124,22 @@ func _ward() -> void:
 		unique[frost] = true
 
 
+func _cradles() -> void:
+	cases += 1
+	var start := total
+	_model(arena.cradles[0])
+	_model(arena.trap_meshes[0].get_node("Dial"))
+	_check(total-start<12000,"two near fittings under 12k triangles")
+	for i in 3:
+		var socket := arena.cradles[i]
+		_check(socket.mesh==arena.cradles[0].mesh and socket.position==arena.MOTE_POSITIONS[i],"shared, fixed intake")
+		_check(socket.basis.z.dot(-socket.position.normalized())>0.99,"number plate faces the circulation lane")
+	for disc in arena.trap_meshes:
+		var dial := disc.get_node("Dial") as MeshInstance3D
+		_check(dial.mesh==arena.trap_meshes[0].get_node("Dial").mesh and dial.position==Vector3.ZERO,"plate follows the relocated base")
+		_check(dial.visibility_range_end<=18.0 and dial.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"fine metal only at close range")
+
+
 func _ledger_cards() -> void:
 	cases += 1
 	var ward = arena.ward
@@ -223,6 +239,7 @@ func _run() -> void:
 	_bays()
 	_indicators()
 	_ward()
+	_cradles()
 	_ledger_cards()
 	_lift()
 	_reset()

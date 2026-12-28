@@ -134,6 +134,7 @@ func _eye_and_privacy() -> void:
 	_check(_send(EYE,"socket",7)!=Referee.SUCCESS and d.energy==initial,"unregistered socket is free rejection")
 	_check(_send(EYE,"socket",1)==Referee.SUCCESS and d.energy==initial-8,"ordinary socket charge")
 	_check(views.for_peer(EYE).actors.is_empty(),"no observation during blink")
+	_check(views.for_peer(EYE).eye.motes.is_empty() and views.for_peer(BODY).team.motes.size()==3,"socket transit hides loose objectives only from the Eye")
 	_check(_send(EYE,"socket",2)!=Referee.SUCCESS and d.energy==initial-8,"recovery lock")
 	var epoch: int = room.seats[Room.EYE].epoch
 	_check(not referee.navigate(EYE,epoch,1,Vector2.ZERO,Vector2.ZERO,0,0,game.elapsed),"late aim from old socket")
@@ -151,7 +152,15 @@ func _eye_and_privacy() -> void:
 	var direction: Vector3 = (body.target_point()-game.socket_points[1]).normalized()
 	var aim := Vector2(atan2(-direction.x,-direction.z),asin(direction.y))
 	_check(referee.navigate(EYE,epoch,1,Vector2.ZERO,aim,0,1,game.elapsed),"aim at visible survivor")
+	game.arena.place_mote(0,Vector3(-12,0,0))
+	game.arena.place_mote(1,Vector3(9,0,0))
 	var seen := views.for_peer(EYE)
+	var exposed := []
+	for row in seen.eye.motes:
+		exposed.append(row[0])
+	_check(0 not in exposed and 1 in exposed,"dropped glass observes the same real sight ray as its carrier")
+	_check(views.for_peer(BODY).team.motes.size()==3,"squad may recover unseen drops")
+	game.whispers.reset(game)
 	_check(seen.actors.size()==1 and seen.actors[0].size()==5 and seen.actors[0][0]==1,"limited pose without exact health")
 	_check(_send(EYE,"focus",1)==Referee.SUCCESS and d.energy==initial-20,"mark resolves through the ordinary gaze path")
 	var own := views.for_peer(BODY)
@@ -181,11 +190,14 @@ func _trials() -> void:
 			body.health = 42.0
 			var ticket: String = room.welcome(BODY).ticket
 			referee.disconnect_seat(room.leave(BODY,game.elapsed))
-			_check(not body.remote and body.carrying==0,"bot inherits cargo")
+			_check(not body.remote and body.carrying==-1 and game.motes_state[i]==0,"carrier disconnect releases cargo before AI takeover")
+			_check(game.whispers.reachable(game,body,i) and game.arena.mote_heights[i]<0.4,"disconnected carrier leaves a reachable floor drop")
 			room.admit(BODY,_hello("survivor",ticket),game.elapsed)
 			room.confirm(BODY,game.elapsed)
 			referee.connect_seat(1)
-			_check(body.remote and body.carrying==0 and body.health==42.0,"reconnect cannot heal or duplicate cargo")
+			_check(body.remote and body.carrying==-1 and body.health==42.0,"reconnect cannot heal or duplicate cargo")
+			_check(_send(BODY,"use")==Referee.SUCCESS and body.carrying==i,"reclaim after reconnect takes an explicit request")
+		_check(views.for_peer(BODY).team.motes.size()==2-i,"consumed and carried capsules disappear from the floor")
 		body.global_position = EyesArena.STATIONS.silent+Vector3(0,0.1,2)
 		_check(_send(BODY,"use")==Referee.SUCCESS,"deliver to altar")
 		var replay := referee.command(BODY,room.seats[1].epoch,seq[BODY],"use",0,0,game.elapsed)

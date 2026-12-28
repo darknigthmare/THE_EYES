@@ -204,11 +204,13 @@ func _host() -> void:
 		if actor.carrying==0:
 			_step("depart")
 	if state=="depart" and not actor.remote:
+		if actor.carrying!=-1 or not game.whispers.reachable(game,actor,0) or game.arena.mote_heights[0]>0.4:
+			fail = "the disconnected carrier did not leave recoverable glass"
 		reserved = true
 		_step("reserve")
 	if state=="reserve" and actor.remote:
-		if actor.health!=health or actor.carrying!=0:
-			fail = "seat replacement lost inventory or wounds"
+		if actor.health!=health or actor.carrying!=-1 or game.motes_state[0]!=game.whispers.AVAILABLE:
+			fail = "seat replacement duplicated cargo or healed wounds"
 		rejoined = true
 		_step("whispers")
 	if state=="whispers":
@@ -302,7 +304,7 @@ func _guest() -> void:
 		game.ui.pause_exit.pressed.emit()
 		_step("reserve")
 	elif state=="contact":
-		if link.seat.epoch==earlier or link.seat.slot!=1 or frame.own.hp!=58.0 or frame.own.cargo!=0:
+		if link.seat.epoch==earlier or link.seat.slot!=1 or frame.own.hp!=58.0 or frame.own.cargo!=-1 or game.arena.mote_heights[0]>0.4 or not game.arena.motes[0].visible:
 			fail = "wrong character after return"
 		rejoined = true
 		_step("whispers")

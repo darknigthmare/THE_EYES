@@ -63,8 +63,26 @@ static func _world(data: Dictionary) -> bool:
 	return true
 
 
+static func _motes(rows) -> bool:
+	if not rows is Array or rows.size()>3:
+		return false
+	var seen := 0
+	for row in rows:
+		if not _row(row,2) or not _index(row[0],3) or not _point(row[1]):
+			return false
+		var bit := 1<<int(row[0])
+		var at: Vector3 = row[1]
+		var limit := preload("res://scripts/whisper_route.gd").FLOOR_LIMIT
+		if (seen&bit)!=0 or at.y!=0.0 or absf(at.x)>=limit.x or absf(at.z)>=limit.y:
+			return false
+		seen |= bit
+	return true
+
+
 static func _eye(view) -> bool:
 	if not view is Dictionary or not _num(view.get("energy")) or not _num(view.get("terror")) or not view.get("rage") is bool:
+		return false
+	if not _motes(view.get("motes")):
 		return false
 	var cmd = view.get("commands")
 	if not cmd is Dictionary or not cmd.has_all(["phase","species","recovery","kind","rewind","trap","mark","summon","witness","blackout"]):
@@ -80,7 +98,7 @@ static func _eye(view) -> bool:
 static func _survivor(team, own, count: int) -> bool:
 	if not team is Dictionary or not own is Dictionary or team.get("order") not in ["follow","work","hold"] or not _index(team.get("humans"),128):
 		return false
-	if not team.get("signals") is Array or not team.get("motes") is Array or team.signals.size()>count or team.motes.size()>3:
+	if not team.get("signals") is Array or not _motes(team.get("motes")) or team.signals.size()>count:
 		return false
 	if not team.get("weights") is Array or team.weights.size()>count or not _num(team.get("brace")):
 		return false
@@ -97,9 +115,6 @@ static func _survivor(team, own, count: int) -> bool:
 			return false
 	for row in team.signals:
 		if not _row(row,4) or not _index(row[0],count) or not _point(row[1]) or not _index(row[2],Kit.PINGS.size()) or not _num(row[3]):
-			return false
-	for row in team.motes:
-		if not _row(row,2) or not _index(row[0],3) or not _point(row[1]):
 			return false
 	for id in ["hp","stamina","gaze","ability","power","protected","marked","bleed","rescue","seconds","signal","siphon","thread"]:
 		if not _num(own.get(id)):

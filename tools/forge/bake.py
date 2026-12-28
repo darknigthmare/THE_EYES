@@ -6,8 +6,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import instruments
 import masonry
 import ward
+import whispers
 
-items = {**instruments.PARTS, **masonry.PARTS, **ward.PARTS}
+items = {**instruments.PARTS, **masonry.PARTS, **ward.PARTS, **whispers.PARTS}
 directory, *keys = sys.argv[sys.argv.index("--")+1:]
 for key in keys or items:
     items[key]().save(Path(directory)/(key+".bin"))

@@ -75,6 +75,7 @@ var traps: Array[Dictionary] = []
 var shadows: Array[Dictionary] = []
 var summon_kind := 0
 var motes_state: Array[int] = [0,0,0]
+var whispers := preload("res://scripts/whisper_route.gd").new()
 var echo_open: bool = false
 var echo_showing: bool = false
 var echo_play_time: float = 0.0
@@ -333,10 +334,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	summon_kind = 0
 	metrics = {"wounds":0,"traps_triggered":0,"shadows_called":0,"times_seen":0,"distance":0.0,"punishments_survived":0}
 	event_log.clear()
-	motes_state.assign([0,0,0])
-	for i in range(3):
-		arena.motes[i].get_parent().position = EyesArena.MOTE_POSITIONS[i]
-		arena.motes[i].visible = true
+	whispers.reset(self)
 	for key in EyesArena.STATIONS:
 		arena.set_seal(key,false)
 	arena.open_exit(false)
@@ -770,10 +768,14 @@ func _unhandled_input(event: InputEvent) -> void:
 					soundscape.play("recover")
 			return
 		if event.is_action_pressed("drop"):
-			if player.carrying >= 0 or trial_world.has_cargo(player):
+			var held := player.carrying
+			if held>=0 or trial_world.has_cargo(player):
 				soundscape.play("drop")
 			trial_world.release(player)
-			ui.toast("Hands free. Required cargo returns safely to its source.",3)
+			if held>=0:
+				ui.toast(("Whisper %02d placed on the floor." if motes_state[held]==whispers.AVAILABLE else "Whisper %02d returning to its cradle.")%(held+1),2.5)
+			else:
+				ui.toast("Hands free.",2.0)
 		elif event.is_action_pressed("reverse"):
 			trial_world.interact(player,-1)
 		elif event.is_action_pressed("reset_trial"):
@@ -833,6 +835,7 @@ func _physics_process(delta: float) -> void:
 	sight_memory = maxf(0.0,sight_memory-delta)
 	socket_warning_left = maxf(0.0,socket_warning_left-delta)
 	mote_notice_left = maxf(0.0,mote_notice_left-delta)
+	whispers.step(self,delta)
 	if powers!=null:
 		powers.step(delta)
 	if kit != null:
@@ -1440,34 +1443,15 @@ func _mote_position(index: int) -> Vector3:
 	return arena.motes[index].get_parent().global_position
 
 func _pickup(actor: EyesSurvivor, index: int) -> bool:
-	if director == null or not director.is_live() or actor not in actors or actor.eliminated or actor.downed or index < 0 or index >= 3 or director.trial_for_slot("silent") != "silent" or trial_world.has_cargo(actor):
+	if director==null or not director.is_live() or director.trial_for_slot("silent")!="silent" or director.seals.silent:
 		return false
-	if actor.carrying >= 0 or motes_state[index] != 0 or actor.global_position.distance_to(_mote_position(index)) > 2.8:
-		return false
-	actor.carrying = index
-	motes_state[index] = 1
-	arena.motes[index].hide()
-	soundscape.play("pickup",1.15,-12)
-	return true
+	return whispers.take(self,actor,index)
 
 func _deliver(actor: EyesSurvivor) -> bool:
-	if actor not in actors or actor.eliminated or actor.downed or not director.is_live() or actor.carrying < 0 or actor.global_position.distance_to(EyesArena.STATIONS.silent) > 3.0:
-		return false
-	if not director.deliver_mote():
-		return false
-	motes_state[actor.carrying] = 2
-	actor.carrying = -1
-	return true
+	return director!=null and director.is_live() and whispers.deliver(self,actor)
 
 func _drop_mote(actor: EyesSurvivor) -> void:
-	if actor.carrying < 0:
-		return
-	var index = actor.carrying
-	ledger.drops += 1
-	actor.carrying = -1
-	motes_state[index] = 0
-	arena.motes[index].get_parent().global_position = Vector3(clampf(actor.global_position.x,-24,24),0,clampf(actor.global_position.z,-21,21))
-	arena.motes[index].show()
+	whispers.drop(self,actor)
 
 func _interact_player() -> void:
 	if get_tree().paused or director == null or not director.is_live() or player.eliminated or player.downed or player.guarding:
@@ -1530,10 +1514,7 @@ func _update_player_objectives(delta: float, integrate_relay: bool = true) -> fl
 		return 0.0
 	var holding_relay = false
 	if not echo_open:
-		for i in range(3):
-			if director.trial_for_slot("silent") == "silent" and motes_state[i] == 0 and player.carrying < 0 and not trial_world.has_cargo(player) and player.global_position.distance_to(_mote_position(i)) < 2.8:
-				active_hint = "[ E ]  Pick up whisper mote"
-		if director.trial_for_slot("silent") == "silent" and player.global_position.distance_to(EyesArena.STATIONS.silent) < 3.0:
+		if director.trial_for_slot("silent") == "silent" and trial_world._within(player,EyesArena.STATIONS.silent,3.0):
 			active_hint = "[ E ]  Deliver whisper mote" if player.carrying >= 0 else "SILENT COUNTDOWN  /  %d of 3 whispers delivered" % director.motes_delivered
 		if director.trial_for_slot("echoes") == "echoes" and player.global_position.distance_to(EyesArena.STATIONS.echoes) < 3.0:
 			active_hint = "ECHOES  /  Seal broken" if director.seals.echoes else "[ E ]  Observe and repeat the four symbols"
@@ -1554,6 +1535,13 @@ func _update_player_objectives(delta: float, integrate_relay: bool = true) -> fl
 				active_hint = "TRAINING / Complete your selected trial; no escape is required." if director.is_practice() else "THE UNSEEN DOOR  /  Three seals keep it closed."
 		else:
 			escape_hold = 0.0
+		# Use the same priority and ID as the first successful E action.
+		if director.trial_for_slot("silent")=="silent" and not director.seals.silent and player.carrying<0 and not trial_world.has_cargo(player):
+			for i in 3:
+				if whispers.reachable(self,player,i):
+					active_hint = "[ E ]  Pick up whisper %02d"%(i+1)
+					holding_relay = false
+					break
 	var extended_hint = trial_world.hint(player)
 	if not extended_hint.is_empty() and not echo_open:
 		active_hint = extended_hint
@@ -1709,7 +1697,7 @@ func _choose_bot_goal(data: Dictionary, number: int) -> void:
 			if chosen >= 0:
 				data.task = "pickup"
 				data.mote = chosen
-				data.target = _mote_position(chosen)+Vector3(0,0,1.7)
+				data.target = whispers.approach[chosen]
 				return
 		else:
 			data.mote = -1

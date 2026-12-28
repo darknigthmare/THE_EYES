@@ -82,6 +82,10 @@ func disconnect_seat(slot: int) -> void:
 		_end_echo()
 	_cancel(slot)
 	var actor: EyesSurvivor = game.actors[slot]
+	# Keep the body and its wounds. Release the objective for any teammate
+	# before the AI can receive a new assignment.
+	if actor.carrying>=0 and game.director.is_live():
+		game._drop_mote(actor)
 	actor.remote = false
 	kits[slot].cancel()
 	kits[slot].beam.hide()
@@ -327,8 +331,7 @@ func _interact(slot: int, actor: EyesSurvivor, now: float) -> String:
 		return SUCCESS if game._deliver(actor) else DENY
 	if actor.carrying<0 and not game.director.seals.silent:
 		for i in 3:
-			var point: Vector3 = game._mote_position(i)
-			if _near(actor,point,2.8) and game._pickup(actor,i):
+			if game._pickup(actor,i):
 				return SUCCESS
 	if not game.director.seals.relay and _near(actor,EyesArena.STATIONS.relay,3.0):
 		return _hold(slot,"relay",now)

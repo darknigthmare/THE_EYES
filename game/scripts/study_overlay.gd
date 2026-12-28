@@ -147,9 +147,9 @@ func _options(game) -> Array:
 	elif id=="silent" and actor.carrying<0:
 		for i in game.motes_state.size():
 			if game.motes_state[i]==0:
-				options.append([game._mote_position(i),2.8,"Whisper mote",0.0])
+				options.append([game._mote_position(i),game.whispers.REACH,"Whisper mote",game.arena.mote_heights[i]])
 	elif id in ["silent","echoes","relay"]:
-		options.append([EyesArena.STATIONS[id],3.0,{"silent":"Altar","echoes":"Shrine","relay":"Wheel"}[id],0.0])
+		options.append([EyesArena.STATIONS[id],3.0,{"silent":"Altar","echoes":"Shrine","relay":"Wheel"}[id],1.65 if id=="silent" else 0.0])
 	elif id=="ritual" and game.director.trial_set.ritual_index>=5:
 		options.append([EyesTrialApparatus.RITUAL_CENTER,EyesTrialWorld.RITUAL_RADIUS,"Final ring",0.0])
 	else:

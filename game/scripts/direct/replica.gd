@@ -561,15 +561,15 @@ func _prompt() -> String:
 		return "[ HOLD E ]    Stay still to rescue your ally."
 	if at.distance_to(EyesArena.EXIT_POSITION)<3.15 and last.phase=="escape":
 		return "[ HOLD E ]    Pass through the door    %.1f / 1.5 s"%last.own.seconds
+	if actor.carrying>=0 and at.distance_to(EyesArena.STATIONS.silent)<=3 and game.has_sight(actor.target_point(),EyesArena.STATIONS.silent+Vector3.UP*1.65):
+		return "[ E ]    Deliver the whisper"
+	for row in last.team.motes:
+		if game.whispers.reachable(game,actor,row[0]):
+			return "[ E ]    Pick up whisper %02d"%(row[0]+1)
 	if not game.director.seals.relay and at.distance_to(EyesArena.STATIONS.relay)<3:
 		return "[ HOLD E ]    Charge the Relay"
 	if not game.director.seals.echoes and at.distance_to(EyesArena.STATIONS.echoes)<3:
 		return "[ E ]    Listen to the Echoes"
-	if actor.carrying>=0 and at.distance_to(EyesArena.STATIONS.silent)<3:
-		return "[ E ]    Deliver the whisper"
-	for row in last.team.motes:
-		if actor.carrying<0 and at.distance_to(row[1])<2.8:
-			return "[ E ]    Gather the whisper"
 	return ""
 
 

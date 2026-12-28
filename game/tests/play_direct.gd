@@ -178,7 +178,7 @@ func _host(delta: float) -> void:
 	if state=="depart" and not actor.remote:
 		state = "reserve"
 	if state=="reserve" and actor.remote:
-		if actor.carrying!=0 or actor.health!=old_health:
+		if actor.carrying!=-1 or actor.health!=old_health or not game.whispers.reachable(game,actor,0) or game.arena.mote_heights[0]>0.4:
 			fail = "rejoin restored a fresh body"
 		state = "deliver"
 		returned = true

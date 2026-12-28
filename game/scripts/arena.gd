@@ -17,6 +17,8 @@ var mats: Dictionary = {}
 var eyes: Array[Node3D] = []
 var stations: Dictionary = {}
 var motes: Array[Node3D] = []
+var cradles: Array[MeshInstance3D] = []
+var mote_heights := PackedFloat32Array([1.49,1.49,1.49])
 var trap_meshes: Array[MeshInstance3D] = []
 var trap_materials: Array[StandardMaterial3D] = []
 var trap_spikes: Array[Node3D] = []
@@ -429,19 +431,40 @@ func _build_motes() -> void:
 		var root = Node3D.new()
 		root.position = MOTE_POSITIONS[i]
 		add_child(root)
-		cylinder(Vector3(0,0.35,0),0.65,0.7,mats.stone,root)
+		var intake := workshop.mount(self,preload("res://assets/works/cradle.res"),"Cradle%d"%(i+1),MOTE_POSITIONS[i])
+		intake.look_at(Vector3.ZERO,Vector3.UP,true)
+		cradles.append(intake)
+		var id := inscription("WHISPER\n%02d"%(i+1),Vector3(0,0.54,0.375),Color("c9ddca"),44,intake)
+		id.font = preload("res://assets/fonts/ObservanceSerif.ttf")
+		id.pixel_size = 0.0016
+		id.outline_size = 0
+		id.visibility_range_end = 6.0
+		id.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 		var glass := ShaderMaterial.new()
 		glass.shader = preload("res://assets/materials/whisper.gdshader")
 		glass.set_shader_parameter("mark",float(i))
 		glass.set_shader_parameter("patina",preload("res://assets/materials/oxide_base.png"))
 		glass.set_shader_parameter("etched",preload("res://assets/materials/oxide_normal.png"))
-		var orb = sphere(Vector3(0,1.5,0),0.27,glass,root)
+		var orb = sphere(Vector3.UP*mote_heights[i],0.27,glass,root)
 		(orb.mesh as SphereMesh).radial_segments = 48
 		(orb.mesh as SphereMesh).rings = 24
 		motes.append(orb)
-		var r = ring(Vector3(0,1.5,0),0.42,0.46,mats.brass,root)
-		r.rotation_degrees.x = 60
-		inscription("WHISPER  %02d" % (i+1),Vector3(0,2.3,0),Color("8cddd1"),19,root)
+
+
+func mote_height(index: int, point: Vector3) -> float:
+	return 1.49 if point.is_equal_approx(MOTE_POSITIONS[index]) else 0.327
+
+
+func place_mote(index: int, point: Vector3) -> void:
+	# Only the glass can leave its socket. Never bring the furniture with it.
+	var mote := motes[index]
+	var base := mote.get_parent() as Node3D
+	if base.position!=point or not mote.visible:
+		base.position = point
+		mote_heights[index] = mote_height(index,point)
+		mote.position.y = mote_heights[index]
+		mote.show()
+
 
 func _build_eyes() -> void:
 	var rays: Array[Transform3D] = []
@@ -485,6 +508,10 @@ func _build_traps() -> void:
 		var mesh = cylinder(p+Vector3(0,0.06,0),1.65,0.1,tm)
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		trap_meshes.append(mesh)
+		var dial := workshop.mount(mesh,preload("res://assets/works/dial.res"),"Dial")
+		dial.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dial.visibility_range_end = 18.0
+		dial.visibility_range_end_margin = 1.1
 		trap_rims.append(ring(p+Vector3(0,0.12,0),1.55,1.65,mats.brass))
 		trap_rims.back().cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var marks := _place_batch(self, "TrapTicks%d" % trap_ticks.size(), p+Vector3.UP*0.13,
@@ -538,8 +565,9 @@ func configure_trials(mapping: Dictionary, names: Dictionary) -> void:
 	# The distant monument inscription otherwise sits inside the Clock's face.
 	observance_mark.visible = mapping.relay not in ["clock","chimes"]
 	observance_mark.text = "THE FIRST\nOBSERVANCE" if mapping=={"silent":"silent","echoes":"echoes","relay":"relay"} else "THE\nOBSERVANCE"
-	for mote in motes:
-		mote.get_parent().visible = mapping.silent == "silent"
+	for i in motes.size():
+		motes[i].get_parent().visible = mapping.silent == "silent"
+		cradles[i].visible = mapping.silent == "silent"
 	for receiver in receivers:
 		receiver.visible = mapping.silent == "silent"
 		receiver.position.y = 1.827
@@ -650,4 +678,5 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	for i in range(motes.size()):
-		motes[i].position.y = 1.55+sin(elapsed*1.7+i)*0.15
+		if motes[i].visible:
+			motes[i].position.y = mote_heights[i]+sin(elapsed*1.7+i)*0.027

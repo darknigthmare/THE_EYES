@@ -144,3 +144,19 @@ Reduced motion and restored snapshots skip the 0.76 second travel. The lamp
 and HUD state take effect immediately in all modes. Inspect `tower`,
 `register`, `released` and `name` in the ward fixture. Native
 `test_presentation.gd` reads back all twelve card transforms.
+
+## Numbered cradles and pressure plates
+
+The `cradle` (5,740 triangles) supports a single loose whisper. Labels run
+01 to 03 facing the central lane. A carry hides just the glass. Its centre
+sits 1.49 m above the floor in the stand and 0.327 m after a drop. The
+`dial` (5,918 triangles) is a child of each movable plate. The five sockets
+share the spike pattern. Grilles leave the animated danger surface and the
+twelve perimeter ticks exposed. Both models have two coarser index sets.
+The dial stops drawing at 18 m. The existing collision, attack radius,
+warning interval and long-range markers do not depend on either mesh.
+
+`capture_cradles.gd` stages the stand, the pickup and a resting capsule,
+then the dial at rest, warning, with reactive lighting disabled, and fired.
+`test_foundry.gd` inspects both meshes and all mount points. The ownership,
+sight and fault cases live in `test_whispers.gd`.
