@@ -336,6 +336,9 @@ func _test_sound_events() -> void:
 			rules.interact(0)
 		var feet: Vector3 = rules.stations()[0].position
 		rules.step(row[2]-0.05,feet,true,0.0,false)
+		if row[0]=="labyrinth":
+			_check(events==["intake"], "one advance notice before a shift")
+			events.clear()
 		_check(events.is_empty(), "no early " + row[1])
 		rules.step(0.06,feet,true,0.0,false)
 		rules.step(0.01,feet,true,0.0,false)

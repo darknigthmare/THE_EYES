@@ -1,0 +1,5 @@
+Name,Plan,NextPlan,LaneMask,Sign,ShiftSeconds,NoticeSeconds,TravelSeconds,HeightCm,ClearanceCm
+intake_0,0,1,1,WEST,6,2.4,0.84,298,206
+intake_1,1,2,2,MIDDLE,6,2.4,0.84,298,206
+intake_2,2,3,4,EAST,6,2.4,0.84,298,206
+intake_3,3,0,3,WEST + MIDDLE,6,2.4,0.84,298,206

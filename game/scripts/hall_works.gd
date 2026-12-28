@@ -1,0 +1,65 @@
+extends RefCounted
+## Room-local assemblies have the same lifetime as the working layout.
+## Place all art, lettering, solids and lights under that layout.
+const Rules = preload("res://scripts/annex_trials.gd")
+const Fittings = preload("res://scripts/fittings.gd")
+const PAPER := Color("efdeb5")
+const INK := Color("151815")
+const READY := Color("cfe9d2")
+const STOP := Color("dc9d73")
+var hall
+var game
+var arena: EyesArena
+var root: Node3D
+var rules: Rules
+
+
+func _init(room) -> void:
+	hall = room
+	game = hall.game
+	arena = hall.arena
+	root = hall.layout
+	rules = hall.rules
+
+
+func mount(model: ArrayMesh, id: String, at: Vector3, parent: Node3D = null) -> MeshInstance3D:
+	return arena.workshop.mount(root if parent==null else parent,model,id,at)
+
+
+func stamp(parent: Node3D, message: String, at: Vector3, height: float, tint := PAPER) -> Label3D:
+	var text := arena.inscription(message,at,tint,42,parent)
+	text.font = preload("res://assets/fonts/Interface.ttf")
+	text.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	text.pixel_size = height/31.
+	text.outline_size = 1
+	text.double_sided = false
+	text.visibility_range_end = 24.
+	return text
+
+
+func solid(parent: Node3D, at: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 2
+	body.position = at
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	parent.add_child(body)
+	return body
+
+
+func configure() -> void:
+	pass
+
+
+func sync(_delta: float) -> void:
+	pass
+
+
+# Replace only the named generic fixtures. The authoritative point array
+# remains available for interaction, guidance, maps and operators.
+func replaces(_kind: String) -> bool:
+	return false

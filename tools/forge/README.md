@@ -291,3 +291,12 @@ of a relic sits on its zero plane. Keep the same identity across shelf,
 hand, locked cradle, copy and miniature. Both covers must retract toward
 the case so that readers below the top row can see the names. The
 raised marks stay with their objects if the two spare ones trade shelves.
+
+## Archive intake
+
+`indices.py` produces `index_pier index_port index_leaf index_stamp`
+with 14,332, 3,380, 7,194 and 1,416 triangles respectively at full
+detail. The two fixed assemblies are GPU batches across all three rows.
+The shutter is authored at floor height. Its separate underside and the
+two-faced sign make the current pass distinguishable from the next. Run
+`capture_indices.gd` for intake, bays, diagram, shift, open and press.

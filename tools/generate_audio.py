@@ -866,6 +866,36 @@ def generate_property():
     write("slip",.269,note)
 
 
+def generate_intake():
+    """Warn with a cracked iron striker. Follow with a cable run and settling leaf."""
+    rim, soundbox = band(1573.,319.), band(370.,49.)
+    def alarm(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        total = 0.
+        for at,amp in ((.01,1.),(.57,.78)):
+            u = t-at
+            if u<0.:
+                continue
+            body = sum(math.sin(u*math.tau*f)*k*math.exp(-u*r) for f,k,r in
+                       ((305.,.25,4.8),(311.,.187,4.7),(762.,.13,7.1),(1620.,.08,14.)))
+            total += amp*min(1.,u*792.)*(body+(.52*rim(x)+.4*soundbox(x))*math.exp(-u*53.))
+        return min(1.,(d-t)*29.)*total
+    write("intake",1.58,alarm)
+
+    floor, frame, axle, shave = band(92.,31.), band(237.,81.), band(650.,153.), band(3030.,776.)
+    def descend(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        pull = pulse(t,.01,.867)
+        strike = sum(k*pulse(t,s,w) for s,w,k in
+                     ((.001,.054,.64),(.07,.1,.38),(.803,.09,1.),(.919,.072,.44),(.995,.029,.21)))
+        wheel = (.7+.28*math.sin(57.*t+38.*t*t))*pull
+        drive = x*(.6*wheel+strike)
+        bass = .68*floor(drive)+.51*frame(drive)
+        tail = math.sin(math.tau*66.*t)*math.exp(-max(0.,t-.86)*12.) if t>.86 else 0.
+        return .5*bass+.24*axle(drive)+.1*shave(x*wheel)+.28*tail
+    write("portcullis",1.45,descend)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -894,6 +924,7 @@ def main():
     generate_clock()
     generate_vigil()
     generate_property()
+    generate_intake()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

@@ -1,6 +1,9 @@
 extends Node3D
 ## The hall uses local trial coordinates. Actors, navigation and physics rays
 ## use world coordinates in a room separate from the observatory.
+const Assembly = preload("res://scripts/hall_works.gd")
+const ASSEMBLIES := {"labyrinth":preload("res://scripts/index_gates.gd")}
+var works: Assembly
 const Fittings = preload("res://scripts/fittings.gd")
 const Rules = preload("res://scripts/annex_trials.gd")
 const Passage = preload("res://scripts/realm_passage.gd")
@@ -51,9 +54,15 @@ func start_layout() -> void:
 	cover.clear()
 	if passage != null:
 		cover.append_array(passage.obstacles)
+	works = null
 	_build_layout(arena.mats)
+	if ASSEMBLIES.has(rules.trial_id):
+		works = ASSEMBLIES[rules.trial_id].new(self)
+		works.configure()
 	var contacts := preload("res://scripts/contact_shade.gd").new()
 	for area in cover:
+		if area.size.y<.5:
+			continue
 		if passage==null or absf(area.get_center().x)<Passage.Plan.WIDTH[passage.id]:
 			if passage==null or not passage.gates.values().any(func(gate): return gate.footprint==area):
 				contacts.footprint(area)
@@ -152,11 +161,6 @@ func _build_layout(m: Dictionary) -> void:
 		for side in [-1,1]:
 			arena.box(Vector3(0.41*side,0.09,0),Vector3(0.11,0.18,1.68),m.brass,false,sled)
 			arena.box(Vector3(0,0.41,0.38*side),Vector3(0.85,0.41,0.09),m.brass,false,sled)
-	if rules.trial_id == "labyrinth":
-		for x in [-3,3]:
-			for z in [-7,0,7]:
-				partition(Vector3(x,1.64,z),Vector3(2.4,3.28,3.35),layout)
-				arena.box(Vector3(x,3.3,z),Vector3(2.4,0.12,3.35),m.iron,false,layout)
 	if rules.trial_id in ["spiral","carousel"]:
 		arena.ring(Vector3(0,0.03,0),6.89,7.05,m.brass,layout)
 		if rules.trial_id == "carousel":
@@ -307,7 +311,8 @@ func _cue(kind: String, origin: Vector3) -> void:
 		"beat": game.soundscape.play("tension",1.24,-12)
 		"bell": game.soundscape.play_at("echo",source,0.72,-9)
 		"gust": game.soundscape.play_at("duct",source,1.38,-9)
-		"shift": game.soundscape.play_at("retract",source,0.69,-13)
+		"intake": game.soundscape.play_at("intake",source,1.,-11)
+		"shift": game.soundscape.play_at("portcullis",source,1.,-11)
 		"cut": game.soundscape.play_at("cut",source,0.91,-8)
 
 
@@ -326,27 +331,34 @@ func occupies_floor(at: Vector3) -> bool:
 	return false
 
 
-func _refresh() -> void:
+func _refresh(elapsed := 0.) -> void:
 	if sled != null:
 		sled.position = rules.sled_position()
 	points = rules.stations()
 	if drive != null and not points.is_empty():
 		var arm: Vector3 = points[0].position
 		drive.rotation.y = atan2(arm.x,arm.z)
+	var drawn := points
+	if works!=null:
+		works.sync(elapsed)
+		drawn = []
+		for point in points:
+			if not works.replaces(point.kind):
+				drawn.append(point)
 	var kinds: Array[String] = []
-	for point in points:
+	for point in drawn:
 		kinds.append(str(point.panel)+str(point.lit) if point.kind == "shield" else point.kind)
 	if kinds != last_kinds:
 		for fixture in fixtures:
 			remove_child(fixture.root)
 			fixture.root.queue_free()
 		fixtures.clear()
-		for point in points:
+		for point in drawn:
 			fixtures.append(_build_fixture(point))
 		last_kinds = kinds
-	for i in range(points.size()):
+	for i in range(drawn.size()):
 		var f := fixtures[i]
-		var point := points[i]
+		var point := drawn[i]
 		f.root.show()
 		f.root.position = point.position
 		if f.title.text != point.label:
@@ -355,7 +367,7 @@ func _refresh() -> void:
 		f.marker.material_override = arena.mats.red if point.danger else (arena.mats.cyan if point.lit else arena.mats.amber)
 	for i in range(banks.size()):
 		banks[i].material_override = arena.mats.cyan if i < rules.stage else arena.mats.iron
-	var lines := rules.segments()
+	var lines := [] if works!=null and works.replaces("line") else rules.segments()
 	while rails.size() < lines.size():
 		var rail := arena.box(Vector3.ZERO,Vector3.ONE,arena.mats.brass,false,self)
 		rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -364,7 +376,7 @@ func _refresh() -> void:
 		var rail := rails[i]
 		rail.visible = i < lines.size()
 		if rail.visible:
-			var line := lines[i]
+			var line: Dictionary = lines[i]
 			var delta: Vector3 = line.b-line.a
 			var height := 0.14
 			if rules.trial_id in ["time","threads","chains","glass"]:
@@ -428,11 +440,11 @@ func advance(delta: float, actor: EyesSurvivor = null) -> void:
 	# The rules ignore further steps but the director still needs the result.
 	var speed := Vector2(actor.velocity.x,actor.velocity.z).length()
 	rules.step(delta,to_local(actor.global_position),actor.crouching,speed,actor.bot_hold if actor.is_bot else actor.held("interact"))
-	_present(false)
+	_present(false,delta)
 
 
-func _present(used: bool) -> void:
-	_refresh()
+func _present(used: bool, delta := 0.) -> void:
+	_refresh(delta)
 	if rules.completed:
 		if game.director.is_practice():
 			game.soundscape.play("seal")

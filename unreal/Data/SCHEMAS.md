@@ -446,6 +446,22 @@ Create **ST_WitnessLineRow** for 8 rows.
 | Success | String |
 | Loss | String |
 
+## [DT_IndexPlans](DT_IndexPlans.csv)
+
+Create **ST_IndexPlanRow** for 4 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| Plan | Integer |
+| NextPlan | Integer |
+| LaneMask | Integer |
+| Sign | String |
+| ShiftSeconds | Float |
+| NoticeSeconds | Float |
+| TravelSeconds | Float |
+| HeightCm | Float |
+| ClearanceCm | Float |
+
 ## [DT_EyePowers](DT_EyePowers.csv)
 
 Create **ST_EyePowerRow** for 6 rows.
@@ -547,7 +563,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 114 rows.
+Create **ST_SoundCueRow** for 116 rows.
 
 | Member | Blueprint type |
 | --- | --- |

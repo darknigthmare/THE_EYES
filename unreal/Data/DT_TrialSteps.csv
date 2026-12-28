@@ -35,10 +35,10 @@ chimes_1,chimes,1,Press E at the south desk to hear and see four bells. Each num
 chimes_2,chimes,2,Walk to each required bell and press E to strike it in order. Respect the short delay between strikes.
 chimes_3,chimes,3,R on a bell takes manual control of one damper. At the desk R restores automatic damping in practice.
 chimes_4,chimes,4,A mistake restarts this phrase. Crouch to lose the harmless practice Listener. It follows loud sounds.
-labyrinth_1,labyrinth,1,Read the open lane and the six-second shift clock.
-labyrinth_2,labyrinth,2,"Walk through the open frame, then use the index lever beyond it."
-labyrinth_3,labyrinth,3,A red lane rejects the crossing. Wait for it to reopen or change lanes.
-labyrinth_4,labyrinth,4,Activate the far exit after all three switches.
+labyrinth_1,labyrinth,1,Read OPEN and NEXT on the cabinets. The plan changes every six seconds.
+labyrinth_2,labyrinth,2,Cross any OPEN frame to hold the route. Use E at the press beyond it.
+labyrinth_3,labyrinth,3,Two knocks warn of a shift. A safety stop cannot certify a closed lane.
+labyrinth_4,labyrinth,4,Use the cross aisles to change lanes. After three stamps use E at EXIT.
 threads_1,threads,1,Attach the sled at the start of each crossing.
 threads_2,threads,2,Walk towards the next anchor. Stop to let the sled catch up before the tether stretches to five metres.
 threads_3,threads,3,Secure both ends with E. A broken tether sends the sled back one stop.

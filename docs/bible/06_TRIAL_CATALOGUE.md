@@ -26,6 +26,21 @@ Touching a plate produces a one-second warning before a bounded spike burst. A w
 
 **Acceptance:** every configuration remains solvable from every safe pocket; a dropped key object is reachable; the Eye cannot crush a motionless player without the declared warning and an available escape volume. The distinct design is readable spatial rerouting, not an arbitrary sequence of hidden doors.
 
+**Current Godot implementation.** Three rows of index doors divide the
+Inspection hall into four open cross aisles. Each plan admits west,
+middle, east or west and middle together. Both cabinet boards show the
+next plan. Two strokes and a change of floor light precede each shift.
+Cross on foot through an OPEN threshold to arrest the cycle, then stamp
+the numbered press. The far exit needs all three stamps.
+
+A solid leaf blocks movement, sight and grid navigation. A descending
+leaf reverses for a body, including a downed survivor or a summoned
+creature. A held safety stop has no admission authority. One paid
+Blackout on the active approach can start the full 2.4-second notice
+early. Already accepted crossings and filed rows are safe. The room
+uses the shared warning plates and match clock. The larger rotunda and
+parallel team switches are still production goals.
+
 ## T02 — The Silent Countdown
 
 **Status / realm:** playable observatory contract, timed Register variant and private room. The full Labyrinth of Shadows placement remains a production goal. **Skill:** controlled movement and carrying. **Goal:** deliver three whisper motes to a resonant basin.

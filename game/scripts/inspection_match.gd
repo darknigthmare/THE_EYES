@@ -78,6 +78,7 @@ func _begin_leg() -> void:
 			for z in [-9,0,9]:
 				game._block_rect(Vector2(centre)+Vector2(x,z),Vector2(0,4))
 	if director.annex.trial_id == "labyrinth":
+		hall.works.link_grid(grid)
 		for x in [-3,3]:
 			for z in [-7,0,7]:
 				game._block_rect(Vector2(centre)+Vector2(x,z),Vector2(2,4))

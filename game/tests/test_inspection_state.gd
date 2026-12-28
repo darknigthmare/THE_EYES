@@ -15,7 +15,7 @@ func _run() -> void:
 	await _delegation()
 	game.start_practice("labyrinth","Keeper",42)
 	game._update_hud()
-	_check(game.ui.map_cover.size() == 6 and game.ui.map_plates.is_empty(),"practice shows maze walls without live plates")
+	_check(game.ui.map_cover.size() == 8 and game.ui.map_plates.is_empty(),"practice shows six piers and both solid shutters without live plates")
 	game._return_to_menu()
 	game.soundscape.stop_all()
 	game.queue_free()

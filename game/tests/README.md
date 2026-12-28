@@ -27,6 +27,7 @@ single 18-second stall during cold import and live timeout recovery.
 | --- | --- |
 | `test_director.gd` | Match phases, timers, original seal authority and Eye command rules |
 | `test_effort.gd` | Role caps, sprint and recovery over four tick rates, exhaustion, outgoing and incoming rescue, interruption, resting and accessible work dial |
+| `test_indices.gd` | Four T01 plans, three crossings, 576 grid paths, sight, physical clearance, cabinet text, early warning and late occupancy |
 | `test_world.gd` | Arena physics, unopposed bot completion and rematches after crouching or a partial stride |
 | `test_whispers.gd` | Physical sight and pickup, concurrent deposits and drops, disconnect recovery path, pause, replay and permanent banking |
 | `test_silent_countdown.gd` | All four walking and sprint cadences, warning, stopping, simultaneous pressure, recall, permanent bank and readable meter |

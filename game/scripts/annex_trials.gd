@@ -5,6 +5,7 @@ extends RefCounted
 # Emit once at each transition. The HUD and admission still use simulation time.
 signal cue(kind: String, origin: Vector3)
 
+const Cycle = preload("res://scripts/index_cycle.gd")
 const IDS = ["labyrinth", "threads", "illusions", "glass", "babel", "mirrors", "abyss", "chains", "marionette", "spiral", "time", "gauntlet", "carousel", "masks", "bone", "whispers"]
 const RUNES = ["SUN", "STAR", "MOON"]
 const LANES = ["WEST", "MIDDLE", "EAST"]
@@ -19,6 +20,7 @@ var completed: bool = false
 var feedback: String = ""
 var errors: int = 0
 
+var cycle: Cycle
 var _pattern: Array[int] = []
 var _feet := SPAWN
 var _sled := SPAWN
@@ -47,6 +49,7 @@ func configure(id: String, seed_value: int) -> bool:
 	_sled = SPAWN
 	_angle = 0.0
 	_braked.clear()
+	cycle = Cycle.new() if id=="labyrinth" else null
 	_pattern.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -57,6 +60,8 @@ func configure(id: String, seed_value: int) -> bool:
 
 
 func _reset_section() -> void:
+	if cycle!=null and stage<3:
+		cycle.start(_pick())
 	_supports.clear()
 	_elapsed = 0.0
 	_remaining = 0.0
@@ -112,8 +117,15 @@ func _z() -> float:
 	return 7.0 - 7.0 * stage
 
 
-func _open_lane() -> int:
-	return (_pick() + floori(_elapsed / 6.0)) % 3
+func _announce() -> void:
+	cue.emit("intake", _lane(Cycle.PRIMARY[cycle.next()],_z()))
+
+
+func early_shift() -> bool:
+	if cycle==null or stage>=3 or _passed or not cycle.accelerate():
+		return false
+	_announce()
+	return true
 
 
 func _anchor(offset: int = 0) -> Vector3:
@@ -183,7 +195,7 @@ func stations() -> Array[Dictionary]:
 			if stage == 3:
 				return [_station(Vector3(0, 0, -13), "EXIT", "gate", true)]
 			for i in range(3):
-				var open := i == _open_lane()
+				var open := cycle.admits(i)
 				result.append(_station(_lane(i, z), "OPEN" if open else "CLOSED", "gate", open, not open))
 			result.append(_station(_lane(_pick(1), z - 4), "INDEX %d" % (stage + 1), "lever", _passed))
 		"threads":
@@ -277,7 +289,7 @@ func segments() -> Array[Dictionary]:
 		"labyrinth":
 			if stage < 3:
 				for i in range(3):
-					result.append(_line(_lane(i, z) + Vector3.LEFT * 1.8, _lane(i, z) + Vector3.RIGHT * 1.8, i != _open_lane()))
+					result.append(_line(_lane(i, z) + Vector3.LEFT * 1.8, _lane(i, z) + Vector3.RIGHT * 1.8, not cycle.admits(i)))
 		"threads":
 			if _active and _sled.distance_to(_feet) > 0.01:
 				result.append(_line(_sled, _feet, _sled.distance_to(_feet) > 3.5))
@@ -337,7 +349,7 @@ func interact(index: int) -> void:
 				_bank()
 			elif index == 3:
 				_error("Walk through the open frame before using this index.")
-			elif index != _open_lane():
+			elif not cycle.admits(index):
 				_error("Closed frame. Wait for the next shift.")
 		"threads":
 			if index == 0:
@@ -503,11 +515,15 @@ func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: b
 	match trial_id:
 		"labyrinth":
 			if stage < 3 and not _passed:
-				if floori(_elapsed / 6.0) != floori((_elapsed - delta) / 6.0):
-					cue.emit("shift", _lane(_open_lane(), _z()))
+				var events := cycle.tick(delta)
+				if events & 2:
+					cue.emit("shift", _lane(Cycle.PRIMARY[cycle.plan],_z()))
+				if events & 1:
+					_announce()
 				var lane := clampi(roundi(_feet.x / 6.0) + 1, 0, 2)
-				var inside := grounded and _feet.distance_to(_lane(lane, _z())) < 1.8
-				if inside and lane == _open_lane():
+				var offset := _feet-_lane(lane,_z())
+				var inside := grounded and absf(offset.x)<1.48 and absf(offset.z)<.65
+				if inside and cycle.admits(lane):
 					_passed = true
 					feedback = "Passage locked. Activate the index."
 				elif inside and not _contact:
@@ -643,7 +659,7 @@ func hint() -> String:
 				return "Three indices locked. Use E at the exit."
 			if _passed:
 				return "E at the %s index beyond the crossing." % LANES[_pick(1)]
-			return "Walk through %s · Shift in %.1fs\nNext opening: %s" % [LANES[_open_lane()], 6.0 - fmod(_elapsed, 6.0), LANES[(_open_lane() + 1) % 3]]
+			return cycle.prompt()
 		"threads":
 			if not _active:
 				return "Press E at TOW to attach the sled."
@@ -728,10 +744,10 @@ static func _entry(id: String, title: String, summary: String, instructions: Arr
 static func catalogue() -> Array[Dictionary]:
 	return [
 		_entry("labyrinth", "The Labyrinth of Shadows", "Navigate three shifting crossings and open the exit.", [
-			"Read the open lane and the six-second shift clock.",
-			"Walk through the open frame, then use the index lever beyond it.",
-			"A red lane rejects the crossing. Wait for it to reopen or change lanes.",
-			"Activate the far exit after all three switches.",
+			"Read OPEN and NEXT on the cabinets. The plan changes every six seconds.",
+			"Cross any OPEN frame to hold the route. Use E at the press beyond it.",
+			"Two knocks warn of a shift. A safety stop cannot certify a closed lane.",
+			"Use the cross aisles to change lanes. After three stamps use E at EXIT.",
 		], "Walk through frame · E switch / exit", "Each index locks its crossing."),
 		_entry("threads", "Threads of Fate", "Tow a partner sled to three anchors without breaking the tether.", [
 			"Attach the sled at the start of each crossing.",

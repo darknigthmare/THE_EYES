@@ -171,6 +171,19 @@ Test an occupied far stop, mid-slide entry, silent replay and an eighth
 strike while the first bank is already set. Compare the bindings, stop
 positions and sound IDs with `test_belfry.gd`.
 
+### T01 and the archive
+
+Read `DT_IndexPlans` by the numeric plan column. Mask bits 0, 1 and 2
+stand for west, middle and east. Use the same mask for both faces, both
+notices and admission. Override navigation from actual leaf clearance.
+Stage three rows at 700 cm intervals. Leave a cross aisle between every
+pair. Use a server-side sweep underneath each panel before lowering it.
+On occupancy stop and reverse, including on an operator transfer. Test
+a downed player, a summon and the two-lane opening. On a committed
+Blackout near the current row reduce the remaining time to NoticeSeconds
+once per trial if the normal warning is still more than one travel time
+away. The operation has no effect on a banked stamp.
+
 ## Enhanced Input
 
 Create `IMC_Common`, `IMC_Survivor`, `IMC_Eye`, `IMC_Watch` and `IMC_Echo`. The binding table uses context bits 1 for a survivor, 2 for the Eye, 4 for spectating and 8 for Echo answers. `QuickMenu` is a route through the command list. Leave that device mapping empty.

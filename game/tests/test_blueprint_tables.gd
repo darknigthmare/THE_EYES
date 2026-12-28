@@ -53,6 +53,7 @@ func _initialize() -> void:
 	_first()
 	_legacy()
 	_people()
+	_intake()
 	_powers()
 	_equipment()
 	_controls()
@@ -191,6 +192,18 @@ func _observances() -> void:
 			_add("Records",["record_%02d"%(number+1),realm,"west" if j==0 else "east",
 				(1 if j==0 else -1)*Lobby.Realms.HEIGHT*100,Plans.NAMES[realm][j],Plans.SHIFTS[realm],record[0],record[1]])
 
+
+
+func _intake() -> void:
+	const Cycle = preload("res://scripts/index_cycle.gd")
+	const Gates = preload("res://scripts/index_gates.gd")
+	_table("IndexPlans","IndexPlan","Plan:i NextPlan:i LaneMask:i Sign:s ShiftSeconds:f NoticeSeconds:f TravelSeconds:f HeightCm:f ClearanceCm:f")
+	for plan in Cycle.PLANS.size():
+		var cycle := Cycle.new()
+		cycle.start(plan)
+		_verify(Cycle.PLANS[plan] in [1,2,4,3] and cycle.admits(Cycle.PRIMARY[plan]),"open lane in plan "+str(plan))
+		_add("IndexPlans",["intake_"+str(plan),plan,cycle.next(),Cycle.PLANS[plan],Cycle.LEGENDS[plan],
+			Cycle.PERIOD,Cycle.NOTICE,Cycle.TRAVEL,100*Gates.LIFT,100*Gates.CLEARANCE])
 
 
 func _people() -> void:
