@@ -270,6 +270,38 @@ func shelf_hint(id: int) -> String:
 	return "[ E ]  Carry %s      [ G ]  Return to shelf"%state.cards.describe(id)
 
 
+# Produce the same authorized reading for a local or a remote survivor.
+# Range, active orders, possessions and visible rows are all host facts.
+func readout(actor: EyesSurvivor) -> Dictionary:
+	if not _valid(actor) or actor.carrying>=0 or third.has_cargo(actor):
+		return {}
+	var seals: Dictionary = game.director.seals
+	var id := actor.get_instance_id()
+	var text := ""
+	if state.trial_for_slot("silent")=="vault" and not seals.silent and state.ember_owner!=id:
+		text = vault_display(actor)
+	if state.trial_for_slot("echoes")=="ritual" and not seals.echoes and state.carried_relic(id)<0:
+		var tablet := vigil_display(actor)
+		if not tablet.is_empty():
+			text = tablet
+	if not has_cargo(actor):
+		if state.trial_for_slot("relay")=="chimes" and not seals.relay and third.keeper.nearby(actor):
+			text = third.keeper.score()
+		if state.trial_for_slot("echoes")=="strings" and not seals.echoes:
+			var evidence: String = third.evidence(actor)
+			if not evidence.is_empty():
+				return {"board":evidence,"score":false}
+		if state.trial_for_slot("relay")=="clock" and not seals.relay:
+			var face := clock_display(actor)
+			if not face.is_empty():
+				text = face
+	return {"board":text,"score":true} if not text.is_empty() else {}
+
+
+func sees_desk(actor: EyesSurvivor) -> bool:
+	return _valid(actor) and actor.global_position.distance_squared_to(Props.VAULT_DESK)<=6.4*6.4 and game.has_sight(actor.target_point(),Props.VAULT_DESK+Vector3.UP*2.)
+
+
 func vault_display(actor: EyesSurvivor) -> String:
 	if not _valid(actor):
 		return ""
@@ -285,7 +317,7 @@ func vault_display(actor: EyesSurvivor) -> String:
 		word = cards.describe(held)
 	if cards.left>0.:
 		word += "    %ds"%ceili(cards.left)
-	if cards.shown>0. and nearby and game.has_sight(actor.target_point(),Props.VAULT_DESK+Vector3.UP*2.):
+	if cards.shown>0. and sees_desk(actor):
 		var rows := PackedStringArray()
 		for i in 4:
 			if cards.seen(i):
@@ -298,12 +330,11 @@ func vault_display(actor: EyesSurvivor) -> String:
 	return word+"\nE   View the desk. R   Pin one row."
 
 
-func flame_guard(id: int) -> bool:
-	if id<0 or id>=5:
-		return false
-	var point := Props.VESSEL_POSITIONS[id]+Vector3.UP*1.53
+# Beam range belongs to the lamp, even if a different player or the
+# Eye is watching. Check the same walls, tablet and shroud as interaction.
+func illuminated(point: Vector3) -> bool:
 	for actor: EyesSurvivor in game.actors:
-		if not _valid(actor):
+		if actor.downed or actor.eliminated:
 			continue
 		var beam := actor.lamp
 		if beam!=null and beam.visible:
@@ -312,6 +343,12 @@ func flame_guard(id: int) -> bool:
 				if game.has_sight(beam.global_position,point):
 					return true
 	return false
+
+
+func flame_guard(id: int) -> bool:
+	if id<0 or id>=5 or not state.live or game.get_tree().paused:
+		return false
+	return illuminated(Props.VESSEL_POSITIONS[id]+Vector3.UP*1.53)
 
 
 func vigil_display(actor: EyesSurvivor) -> String:

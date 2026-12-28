@@ -2373,29 +2373,11 @@ func _update_hud() -> void:
 	if cell >= 0:
 		objective = "CELL %d / LANTERN %d%%\nHold E at refuge %d. Lit refuges recharge; G returns cargo." % [cell+1,ceili(director.trial_set.third.charge_for(player.get_instance_id())),cell+1]
 	var score_view := false
-	if not eye_mode and director.trial_for_slot("silent")=="vault" and not director.seals.silent and player.carrying<0 and cell<0 and director.trial_set.ember_owner!=player.get_instance_id():
-		var memory := trial_world.vault_display(player)
-		if not memory.is_empty():
-			score_view = true
-			objective = memory
-	if not eye_mode and director.trial_for_slot("echoes")=="ritual" and not director.seals.echoes and player.carrying<0 and carried_relic<0 and cell<0:
-		var tablet := trial_world.vigil_display(player)
-		if not tablet.is_empty():
-			score_view = true
-			objective = tablet
-	if not eye_mode and director.trial_for_slot("relay")=="chimes" and not director.seals.relay and player.carrying<0 and not trial_world.has_cargo(player):
-		if trial_world.third.keeper.nearby(player):
-			score_view = true
-			objective = trial_world.third.keeper.score()
-	if not eye_mode and director.trial_for_slot("echoes")=="strings" and player.carrying<0 and not trial_world.has_cargo(player):
-		var evidence: String = trial_world.third.evidence(player)
-		if not evidence.is_empty():
-			objective = evidence
-	if not eye_mode and director.trial_for_slot("relay")=="clock" and not director.seals.relay and player.carrying<0 and not trial_world.has_cargo(player):
-		var face := trial_world.clock_display(player)
-		if not face.is_empty():
-			score_view = true
-			objective = face
+	if not eye_mode:
+		var reading: Dictionary = direct.replica.last.get("devices",{}) if direct.replica!=null else trial_world.readout(player)
+		if reading.has("board"):
+			objective = reading.board
+			score_view = reading.score
 	if not eye_mode and hud_actor.archetype == "Tinker" and player.ability_left > 0 and director.trial_for_slot("relay") == "clock" and not director.seals.relay:
 		objective += "\nOVERCLOCK / " + trial_world.clock_hint()
 	if director.phase == "escape":

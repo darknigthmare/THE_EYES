@@ -73,7 +73,9 @@ static func endpoints() -> PackedStringArray:
 	return values
 
 
-func listen(local: String, count: int, endpoint := Room.PORT) -> String:
+func listen(local: String, count: int, endpoint := Room.PORT, selected := "first") -> String:
+	if selected not in Room.CONTRACTS:
+		return "Choose an observatory contract."
 	if wire!=null or not local in endpoints() or count not in [5,6,7] or endpoint<1024 or endpoint>65535:
 		return "Choose one available private IPv4 address and 5–7 survivors."
 	var peer := ENetMultiplayerPeer.new()
@@ -83,11 +85,11 @@ func listen(local: String, count: int, endpoint := Room.PORT) -> String:
 		return "Could not start the private room. "+error_string(result)
 	port = endpoint
 	address = local
-	room = Room.new(count)
+	room = Room.new(count,selected)
 	invitation = room.invitation
 	role = "host"
 	host = true
-	seat = {"slot":0,"count":room.count,"match":room.match_id}
+	seat = {"slot":0,"contract":selected,"count":room.count,"match":room.match_id}
 	wire = peer
 	api.multiplayer_peer = wire
 	status = "Send the address and invite privately. Start when everyone is ready."
@@ -231,7 +233,7 @@ func _connected(id: int) -> void:
 	if playing:
 		referee.connect_seat(room.slot_of(id))
 		awaiting[id] = _clock()+LOAD_SECONDS
-		_begin.rpc_id(id,views.roster())
+		_begin.rpc_id(id,views.roster(),Room.layout(views.game.director.trial_set))
 		_persist.rpc_id(id,encode(views.for_peer(id)))
 	_publish()
 
@@ -303,7 +305,7 @@ func ready_up(value: bool) -> void:
 
 
 func launch(game) -> bool:
-	if not host or room==null or not room.begin():
+	if not host or room==null or not Room.accepts(room.contract,Room.layout(game.director.trial_set)) or not room.begin():
 		return false
 	referee = Referee.new()
 	referee.configure(game,room)
@@ -313,7 +315,7 @@ func launch(game) -> bool:
 	loading = true
 	for id in room.owners:
 		awaiting[id] = _clock()+LOAD_SECONDS
-		_begin.rpc_id(id,views.roster())
+		_begin.rpc_id(id,views.roster(),Room.layout(views.game.director.trial_set))
 		_persist.rpc_id(id,encode(views.for_peer(id)))
 	_publish()
 	return true
@@ -398,7 +400,7 @@ func _room_closed() -> void:
 
 @rpc("authority","call_remote","reliable")
 func _welcome(data: Dictionary) -> void:
-	if host or playing or not data.has_all(["epoch","slot","ticket","count","match"]):
+	if host or playing or data.get("contract") not in Room.CONTRACTS or not data.has_all(["epoch","slot","ticket","count","match"]):
 		return
 	seat = data
 	status = "You have a seat. Ready up to begin."
@@ -407,7 +409,7 @@ func _welcome(data: Dictionary) -> void:
 
 @rpc("authority","call_remote","reliable")
 func _list(data: Dictionary) -> void:
-	if host or not data.has_all(["entries","count","locked","can_begin"]):
+	if host or data.get("contract")!=seat.get("contract") or not data.has_all(["entries","count","locked","can_begin"]):
 		return
 	roster = data
 	changed.emit()
@@ -420,9 +422,12 @@ func _ready_request(epoch: int, seq: int, value: bool) -> void:
 
 
 @rpc("authority","call_remote","reliable")
-func _begin(identities: PackedByteArray) -> void:
+func _begin(identities: PackedByteArray, bays: PackedByteArray) -> void:
 	if host or playing or identities.size()!=seat.get("count",0) or identities.size() not in [5,6,7]:
 		return
+	if not Room.accepts(seat.get("contract",""),bays):
+		return
+	seat.bays = bays
 	for id in identities:
 		if id>=8:
 			return

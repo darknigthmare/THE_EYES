@@ -63,8 +63,8 @@ func _refresh() -> void:
 	panel.refresh(link)
 
 
-func create(ip: String, size: int) -> void:
-	var reason := link.listen(ip,size,endpoint)
+func create(ip: String, size: int, contract := "first") -> void:
+	var reason := link.listen(ip,size,endpoint,contract)
 	if not reason.is_empty():
 		panel.message(reason,true)
 	else:
@@ -111,7 +111,7 @@ func go() -> void:
 	if not link.room.can_begin():
 		panel.message("Wait until all guests are ready.",true)
 		return
-	var rules := Link.Room.rules(link.room.count,randi_range(1,999999))
+	var rules := Link.Room.rules(link.room.count,randi_range(1,999999),link.room.contract)
 	var problem: String = game.start_observance(rules,game.ui.selected_role(),game.ui.alternate_selected())
 	if not problem.is_empty():
 		panel.message(problem,true)
@@ -161,7 +161,7 @@ func _started() -> void:
 		return
 	game.player.controls_locked = overlay or game.echo_open
 	game.controls.clear()
-	game.ui.toast("First Observance    /    Private room. Time continues in menus.",5.5)
+	game.ui.toast("%s    /    Private room. Time continues in menus."%Link.Room.Lobby.CARDS[game.contract],5.5)
 
 
 func _frame(data: Dictionary) -> void:

@@ -47,6 +47,8 @@ func _supplies(team: Dictionary) -> void:
 			weights[id].queue_free()
 			weights.erase(id)
 	var kit: Kit = game.kit
+	if kit.brace==null:
+		return
 	if team.brace>0 and not kit.brace.visible:
 		game.soundscape.play_at("clamp",EyesArena.STATIONS.relay,0.89,-9)
 	game.director.brace_left = team.brace
@@ -150,6 +152,8 @@ func _illusions(effects: Dictionary) -> void:
 			powers.witness.appear(data[0],role,data[4]>=4,data[3],data[1])
 			game.soundscape.play_at("witness",data[0],0.92,-13)
 		powers.witness.age = data[2]
+		powers.witness.life = data[3]
+		powers.witness.exposed = data[5]
 	elif powers.witness!=null:
 		powers.witness.queue_free()
 		powers.witness = null

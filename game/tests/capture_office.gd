@@ -48,7 +48,7 @@ func _run() -> void:
 	game.add_child(false_one)
 	false_one.appear(crown+Vector3.LEFT*1.1,"Runner",false,10.,PI+.33)
 	false_one.carry_copy(props.relic_nodes[4])
-	false_one.step(1.,game.player.camera,null,false)
+	false_one.step(1.,game.player.camera,false,false)
 	await _view("false",crown+Vector3(.271,1.47,2.742),crown+Vector3(-.727,1.29,.23),53)
 	false_one.queue_free()
 	rules.pickup_relic(id,4)

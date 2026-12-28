@@ -1,6 +1,9 @@
 extends SceneTree
 ## Interactive scene test. Only the host fixture moves the remote player
 ## between stations. Every action thereafter comes from the live input path.
+const Props = preload("res://scripts/trial_apparatus.gd")
+const Room = preload("res://scripts/direct/room.gd")
+var contract := "first"
 const MAIN = preload("res://scenes/main.tscn")
 var game
 var panel
@@ -39,10 +42,12 @@ func _initialize() -> void:
 func _run() -> void:
 	Engine.max_fps = 60
 	var args := OS.get_cmdline_user_args()
-	if args.size()!=4 or args[0] not in ["host","decline","eye","survivor"] or not args[2].is_absolute_path():
+	if args.size() not in [4,5] or args[0] not in ["host","decline","eye","survivor"] or not args[2].is_absolute_path():
 		quit(1)
 		return
 	target = args[0]
+	if args.size()==5:
+		contract = args[4]
 	game = MAIN.instantiate()
 	root.add_child(game)
 	await process_frame
@@ -62,6 +67,7 @@ func _run() -> void:
 		,CONNECT_ONE_SHOT)
 	if target=="host":
 		panel.count.select(2)
+		panel.selection.select(Room.CONTRACTS.find(contract))
 		panel.create.pressed.emit()
 		if link.host:
 			var file := FileAccess.open(args[2],FileAccess.WRITE)
@@ -108,7 +114,7 @@ func _run() -> void:
 		if target=="host" and (not moved or not tipped or not reserved or not rejoined or not lit or not healed):
 			fail = "missing movement, signal, AI takeover, return, lamp or dressing"
 	if fail.is_empty():
-		print("PRIVATE_OK role=%s winner=%s samples=%d peak_bytes=%d"%[target,winner,seen,biggest])
+		print("PRIVATE_OK role=%s winner=%s samples=%d peak_bytes=%d contract=%s"%[target,winner,seen,biggest,contract])
 	else:
 		printerr("FAIL: "+target+" "+fail)
 	game._return_to_menu()
@@ -208,6 +214,9 @@ func _host() -> void:
 			actor.respawn_shield = 60.0
 			health = actor.health
 			_step("wait")
+	if contract!="first":
+		_alternate_host(actor,director)
+		return
 	if state=="wait":
 		actor.global_position = game._mote_position(0)+Vector3(0,0.06,1)
 		if actor.carrying==0:
@@ -281,6 +290,9 @@ func _guest() -> void:
 	if client==null or client.last.is_empty():
 		return
 	var frame: Dictionary = client.last
+	if game.contract!=contract or (contract!="first" and not frame.has("devices")):
+		fail = "wrong observance after join"
+		return
 	seen += 1
 	if state=="ready":
 		if target=="survivor":
@@ -304,6 +316,10 @@ func _guest() -> void:
 			Input.action_release("move_forward")
 			stopped = true
 			print("INPUT survivor acknowledged walk ",travel," at ",stamp)
+	if contract!="first":
+		_alternate_guest(frame,point)
+		return
+	if state=="walk":
 		if point.distance_to(EyesArena.MOTE_POSITIONS[0])<1.6:
 			_use()
 			_step("take")
@@ -353,3 +369,108 @@ func _guest() -> void:
 		_release()
 		_use(true)
 		_step("door")
+
+
+# As in the original loopback scenario, only the host moves the body.
+# The scene never raises a seal, changes the clock or gives a player cargo.
+func _alternate_host(actor: EyesSurvivor, director: TrialDirector) -> void:
+	var s := director.trial_set
+	var id := actor.get_instance_id()
+	var held := s.carried_relic(id)
+	if state=="wait":
+		actor.global_position = game.trial_world.shelf(0)+Vector3(0,.06,1)
+		if held==0:
+			_step("depart")
+	if state=="depart" and not actor.remote:
+		if game.trial_world.has_cargo(actor) or not s.relic_available(0):
+			fail = "the shelf did not recover its relic"
+		reserved = true
+		_step("reserve")
+	if state=="reserve" and actor.remote:
+		if actor.health!=health or game.trial_world.has_cargo(actor):
+			fail = "seat replacement duplicated cargo or healed wounds"
+		rejoined = true
+		actor.global_position = Props.VAULT_DESK+Vector3(0,.06,2)
+		_step("read")
+	if state=="aid" and actor.health>health and link.referee.kits[1].bandages==1:
+		healed = true
+		_step("clock")
+	if state=="read" and s.cards.held.has(id):
+		_step("vault")
+	if state=="vault":
+		if director.seals.silent:
+			_step("vigil")
+		elif held>=0:
+			actor.global_position = Props.CRADLE_POSITIONS[s.vault_targets.find(held)]+Vector3(0,.06,1)
+		else:
+			var target_id := s.vault_targets[s.vault_cradles.find(-1)]
+			actor.global_position = game.trial_world.shelf(target_id)+Vector3(0,.06,1)
+	if state=="vigil":
+		if director.seals.echoes:
+			_step("aid")
+		elif s.ritual_index==5:
+			actor.global_position = Props.RITUAL_CENTER+Vector3(0,.06,2.1)
+		elif s.ember_owner==id:
+			actor.global_position = Props.VESSEL_POSITIONS[s.ritual_sequence[s.ritual_index]]+Vector3(0,.06,.85)
+		else:
+			actor.global_position = Props.EMBER_POSITION+Vector3(0,.06,1)
+	if state=="clock":
+		if director.phase=="escape":
+			actor.global_position = EyesArena.EXIT_POSITION+Vector3(0,.08,1)
+			_step("door")
+		elif s.clock_hands==s.clock_target:
+			actor.global_position = Props.CLOCK_CENTER+Vector3(0,.06,1.56)
+		else:
+			var route := s.clock_solution()
+			if route.is_empty():
+				fail = "stalled clock"
+				return
+			actor.global_position = Props.CLOCK_LEVERS[route[0].x]+Vector3(0,.06,.88)
+
+
+func _alternate_guest(frame: Dictionary, point: Vector3) -> void:
+	var info: Dictionary = frame.devices
+	if state=="walk" and stopped and frame.phase=="hunt" and "Carry" in info.get("hint",""):
+		_use()
+		_step("take")
+	elif state=="take" and info.vault[9]==0:
+		earlier = link.seat.epoch
+		_act("pause")
+		game.ui.pause_exit.pressed.emit()
+		_step("reserve")
+	elif state=="contact":
+		if link.seat.epoch==earlier or link.seat.slot!=1 or frame.own.hp!=58.0 or info.vault[9]!=-1 or not info.vault[11]&1:
+			fail = "wrong survivor or object after return"
+		rejoined = true
+		_step("devices")
+	elif state=="devices" and not healed and frame.seals&3==3 and frame.own.gear.supply==2:
+		Input.action_press("dress")
+		_act("dress")
+		_step("aid")
+	elif state=="aid" and frame.own.hp>58.0 and frame.own.gear.supply==1:
+		healed = true
+		Input.action_release("dress")
+		_act("dress",false)
+		_step("devices")
+	elif state=="devices" and stamp-idle>550:
+		if frame.phase=="escape" and point.distance_to(EyesArena.EXIT_POSITION)<1.9:
+			_use(true)
+			_step("door")
+			return
+		var hint: String = info.get("hint","")
+		if not "[ E ]" in hint and not "[ R ]" in hint:
+			return
+		if "Pin a visible" in hint:
+			_act("reverse")
+			idle = stamp
+		elif frame.seals&3==3 and info.clock.slice(0,3)!=info.clock.slice(3,6):
+			var s: TrialSet = game.director.trial_set
+			var way := s.clock_solution()
+			if not way.is_empty() and point.distance_to(Props.CLOCK_LEVERS[way[0].x])<1.8:
+				if way[0].y==1:
+					_use()
+				else:
+					_act("reverse")
+					idle = stamp
+		elif "[ E ]" in hint:
+			_use()

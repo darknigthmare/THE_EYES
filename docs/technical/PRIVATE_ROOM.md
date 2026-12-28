@@ -1,4 +1,4 @@
-# First Observance private playtest
+# Observatory private playtest
 
 This is an opt-in Godot 4.7.2 listen server for a trusted local network. Run
 the same build everywhere. Traffic, invitations and return tickets travel
@@ -10,14 +10,14 @@ internet. Use offline play on an untrusted network.
 
 1. Choose a survivor on the title screen. Open **Private Room / LAN Playtest**.
 2. On the host, select one private IPv4 interface. **127.0.0.1** reaches only
-   other instances on that computer. Choose five to seven survivor seats and
-   **Create Room**. Share the displayed address and sixteen-character invite
+   other instances on that computer. Choose five to seven survivor seats,
+   **First Observance** or **Second Observance**, then **Create Room**. Share the displayed address and sixteen-character invite
    privately. UDP port 34971 must be reachable on that interface.
 3. On each guest, enter the host address and invite. Choose Survivor or The
    Eye, then **Join Room** and **Ready Up**. There is one Eye seat. A
    survivor takes over one of the squad characters. Empty seats use AI.
 4. The host can begin after at least one guest joins and all guests are ready.
-   The host plays the first survivor and issues squad orders. First Observance
+   The host plays the first survivor and issues squad orders. Each room
    uses Standard, 25 seconds of preparation, a 12-minute hunt, 90 seconds to
    escape and a single rescue per survivor. One escape wins for the team.
 5. The host and guests can open settings, the field manual and the quick
@@ -26,7 +26,8 @@ internet. Use offline play on an untrusted network.
    **Return to my seat** within 60 seconds of the server noticing departure.
    Life, injuries and cooldowns keep changing. A disconnect releases carried
    glass at the survivor's feet before AI control begins. Any teammate can
-   pick it up, including the bot. Rejoining restores the actual body and
+   pick it up, including the bot. Relics and the ember return to their stands.
+   A departing reader's pin and any unfinished clutch are released. Rejoining restores the actual body and
    whatever the team has left on the floor. Closing the host ends the room. A finished private
    match leaves the local ledger, account and campaign untouched.
 
@@ -46,6 +47,7 @@ or cross-build support. The UE5 implementation remains a Blueprint handoff.
 | `referee.gd` | Host-owned movement inputs, socket aim, power checks, proximity, continuous work, Echo operator and pings |
 | `projection.gd` | Per-seat visibility, private cues and live threats. The server seed, AI evidence, hidden sequence and unrevealed survivor positions stay on the host |
 | `frame_shape.gd` | Role, array, index and finite-value checks before applying state |
+| `stations.gd`, `station_view.gd`, `station_sounds.gd` | Per-recipient machinery, inscriptions, localized displays and a bounded history of mechanical sounds |
 | `session.gd`, `room_sheet.gd` | Title entry, launch, local overlays, rejoin and unranked results |
 | `replica.gd`, `stage_view.gd` | Local mouse and pad aim, accepted transforms, HUD, gestures, hazards, effects and directional audio |
 
@@ -104,6 +106,24 @@ for real signs and 4 when answers are accepted. A False Witness can add
 one beat. The host checks both the attempt ID and that attempt’s actual
 end time before accepting a sign. Replay preserves the accepted prefix.
 
+At launch and return the host names the three public fixtures. The drawing
+seed stays on the host. A client checks every frame against that layout and
+keeps its own trial simulator stopped. A player sends E, R, X or G. Only
+the server picks the nearest visible handle, changes a timer, releases a
+piece or checks the effect of a lamp.
+
+In **Second Observance**, the Memory Vault sends a numbered answer only
+for a visible row, an earned team pin or a locked cradle. The Eye cannot
+read pins. A closed or distant row has no answer. Both sides see the
+public engraving on the Vigil and the visible clock hands and target.
+An unseen ember bearer supplies no seat to the Eye. The central tablet and
+turning shroud block inspection light as well as sight. An ally's lamp
+can protect the wick and expose the procession or the False Witness.
+
+The sound history holds up to six public actions for 650 ms. A receiver
+advances a serial cursor. Initial snapshots and returns start in silence.
+A repeated packet cannot strike the lever again.
+
 Movement, heartbeats and 12 Hz snapshots have separate ordered unreliable
 channels. Reliable launch, return and result state use the default channel.
 Each state carries a monotonically increasing revision and recipient epoch.
@@ -121,9 +141,11 @@ godot --headless --path game --editor --import
 godot --headless --path game --script res://tests/test_direct_authority.gd
 godot --headless --path game --script res://tests/test_direct_replica.gd
 godot --headless --path game --script res://tests/test_direct_tools.gd
+godot --headless --path game --script res://tests/test_direct_stations.gd
 python3 tools/check_direct.py
 python3 tools/check_direct.py --scene
 python3 tools/check_direct.py --full
+python3 tools/check_direct.py --scene --contract second
 ```
 
 The Python commands choose a temporary loopback UDP port and use separate
@@ -137,6 +159,12 @@ a live host overlay, a remote signal and movement, an Eye power, AI takeover,
 return, a dressing and the shared result. The host checks horizontal travel
 and the client waits for the server to report 60 cm of movement before it
 releases the key. Both reject an incorrect invitation.
+
+The Second Observance exercise disconnects with a borrowed object, checks
+the returned stock and health, pins a visible card, completes four deposits
+and five lights, occupies the ring, dresses a wound, turns the selected
+levers and holds the door. The host fixture places the actor in front of
+each part. Commands, permissions and the resulting win use the live path.
 
 For an asymmetric cold start, add `--cold` to `--scene`. The Eye stalls
 inside its scene build for 18 seconds, longer than the ordinary live

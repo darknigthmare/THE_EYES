@@ -399,8 +399,8 @@ func step(delta: float) -> void:
 		return
 	if witness!=null:
 		var camera: Camera3D = game.get_viewport().get_camera_3d()
-		var beam: SpotLight3D = game.kit.beam if game.kit!=null else null
-		if camera!=null and not witness.step(delta,camera,beam,game.arena.reduced_motion):
+		var lit: bool = game.trial_world.illuminated(witness.global_position+Vector3.UP*1.17)
+		if camera!=null and not witness.step(delta,camera,lit,game.arena.reduced_motion):
 			witness.queue_free()
 			witness = null
 			attention.clear()

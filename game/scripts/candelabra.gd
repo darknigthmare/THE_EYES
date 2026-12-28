@@ -13,6 +13,7 @@ const HUE := Color("eeb168")
 const LANES := [Vector3(-6.14,0,-.16),Vector3(6.14,0,.24)]
 var bowls: Array[Node3D] = []
 var status: Array[Label3D] = []
+var engraved: Array[Label3D] = []
 var marks: Array[Label3D] = []
 var margin: Array[Label3D] = []
 var wick: Array[OmniLight3D] = []
@@ -65,7 +66,7 @@ func build(props) -> void:
 			var y := 2.71-.204*pos
 			var id := s.ritual_sequence[pos]
 			shop.legend(stand,Vector3(-.663,y,.157),["I","II","III","IV","V"][pos],.093,a)
-			shop.legend(stand,Vector3(-.041,y,.157),s.vigil.label(id),.092,a)
+			engraved.append(shop.legend(stand,Vector3(-.041,y,.157),s.vigil.label(id),.092,a))
 			marks.append(shop.legend(stand,Vector3(.603,y,.157),"",.059,a))
 	props.ritual_reference = ledger[0]
 	veil = Node3D.new()
@@ -101,6 +102,15 @@ func build(props) -> void:
 	bounce = arena.light(props.EMBER_POSITION+Vector3.UP*1.436,HUE,.89,2.47,props)
 
 
+func relabel(s: TrialSet) -> void:
+	previous = ""
+	for pos in 5:
+		var id := s.ritual_sequence[pos]
+		for side in 2:
+			engraved[side*5+pos].text = s.vigil.label(id)
+			castings[id*2+side].text = s.vigil.inscription(s.ritual_sequence,id)
+
+
 func read(props, delta: float) -> void:
 	var s: TrialSet = props.state
 	var v := s.vigil
@@ -120,7 +130,7 @@ func read(props, delta: float) -> void:
 		smoke.scale = Vector3(.84,1.14,.84)*(1. if reduced else .48+progress*.73)
 		smoke.position = bowls[v.smoke].position-props.RITUAL_CENTER+Vector3.UP*(1.55 if reduced else 1.53+progress*1.04)
 	props.ember.visible = s.ember_owner==0 and s.ritual_index<5
-	bounce.visible = s.ritual_index<5
+	bounce.visible = s.ritual_index<5 and s.ember_owner>=0
 	if props.ember.visible:
 		bounce.position = props.EMBER_POSITION+Vector3.UP*1.436
 	for i in 5:
@@ -185,7 +195,6 @@ func procession(game, carrier: EyesSurvivor, delta: float) -> void:
 			var start: Vector3 = centre+LANES[i]
 			walker.appear(start,"Keeper" if i==0 else "Veil",true,v.approach,signf(LANES[i].x)*PI*.5)
 			walkers.append(walker)
-	var beam: SpotLight3D = game.kit.beam if game.kit!=null else null
 	var play_steps := V.PROCESSION-v.approach>=footfalls*2.35
 	if play_steps:
 		footfalls += 1
@@ -199,13 +208,13 @@ func procession(game, carrier: EyesSurvivor, delta: float) -> void:
 		walker.advance(pos,forward,distance)
 		if play_steps and walker.exposed<.5:
 			game.soundscape.play_at("shuffle",pos,.87+.19*i,-12.)
-		var clear: bool = beam!=null and beam.visible and game.has_sight(beam.global_position,pos+Vector3.UP*1.17)
-		if not walker.step(delta,camera,beam if clear else null,game.arena.reduced_motion):
+		var revealed: bool = game.trial_world.illuminated(pos+Vector3.UP*1.17)
+		if not walker.step(delta,camera,revealed,game.arena.reduced_motion):
 			walker.hide()
 			walker.queue_free()
 			walkers[i] = null
 			continue
-		if brushed or game.director.is_practice() or walker.exposed>.35:
+		if brushed or game.director.is_practice() or game.direct.replica!=null or walker.exposed>.35:
 			continue
 		for actor: EyesSurvivor in game.actors:
 			if actor.eliminated or actor.downed or actor.crouching or actor.global_position.distance_squared_to(pos)>.71:

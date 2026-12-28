@@ -1,6 +1,7 @@
 extends RefCounted
 ## Assemble from an allowlist for a single recipient. Never serialize the
 ## director, AI memory, hold target IDs or a raw physics query.
+const Stations = preload("res://scripts/direct/stations.gd")
 const Room = preload("res://scripts/direct/room.gd")
 const Referee = preload("res://scripts/direct/referee.gd")
 const Hunter = preload("res://scripts/hunter.gd")
@@ -14,11 +15,18 @@ const MAX_BYTES := 8192
 var referee: Referee
 var game
 var stamp := 0
+var sounds := Stations.Sounds.new()
 
 
 func configure(authority: Referee) -> void:
 	referee = authority
 	game = authority.game
+	if authority.room.contract!="first":
+		game.director.event_raised.connect(_audible)
+
+
+func _audible(kind: String, data: Dictionary) -> void:
+	sounds.record(kind,data,game.elapsed)
 
 
 static func identity(actor: EyesSurvivor) -> int:
@@ -57,7 +65,7 @@ func _self(slot: int, now: float) -> Dictionary:
 	var gear := {"light":tools.beam.visible,"battery":tools.battery,"supply":tools.bandages,"dressing":tools.dressing,
 		"utility":Kit.TOOLS.keys().find(tools.utility),"ready":tools.thrower.ready_left,"flying":tools.thrower.flying,
 		"mask":actor.mask_left,"recharge":tools.recharge}
-	var state := {"meter":game.whispers.clock.view(actor.carrying),"gear":gear,"seen":game.director.is_live() and actor.respawn_shield<=0.0 and game.socket_warning_left<=0.0 and game.eye_sees(actor.target_point()),
+	var state := {"meter":game.whispers.clock.view(actor.carrying) if game.director.trial_for_slot("silent")=="silent" else [],"gear":gear,"seen":game.director.is_live() and actor.respawn_shield<=0.0 and game.socket_warning_left<=0.0 and game.eye_sees(actor.target_point()),
 		"hp":actor.health,"stamina":actor.stamina,"gaze":actor.gaze,"cargo":actor.carrying,
 		"ability":actor.ability_cooldown,"power":actor.ability_left,"protected":actor.respawn_shield,
 		"siphon":actor.siphon_left,"thread":actor.thread_left,
@@ -124,7 +132,7 @@ func _illusions() -> Dictionary:
 		effects.bell = game.whispers.clock.pulse()
 	if powers.witness!=null:
 		var puppet = powers.witness
-		effects.witness = [puppet.global_position,puppet.rotation.y,puppet.age,puppet.life,puppet.identity]
+		effects.witness = [puppet.global_position,puppet.rotation.y,puppet.age,puppet.life,puppet.identity,puppet.exposed]
 	if powers.warned>0.0 or powers.dark_left>0.0:
 		effects.dark = [powers.zone,powers.warned,powers.dark_left]
 	# Impacts are audible world events. They carry no thrower or origin.
@@ -140,7 +148,7 @@ func _illusions() -> Dictionary:
 
 func _motes(eye: bool) -> Array:
 	var motes := []
-	if game.director.seals.silent or (eye and game.socket_warning_left>0.0):
+	if game.director.trial_for_slot("silent")!="silent" or game.director.seals.silent or (eye and game.socket_warning_left>0.0):
 		return motes
 	for i in 3:
 		if game.motes_state[i]!=game.whispers.AVAILABLE:
@@ -191,6 +199,8 @@ func for_peer(peer: int) -> Dictionary:
 		"phase":d.phase,"winner":d.winner,"reason":d.outcome_reason,"seals":mask,"progress":progress,"levers":d.levers,"alive":d.alive_count,
 		"socket":d.eye_socket,"aim":Vector2(game.eye_camera.rotation.y,game.eye_camera.rotation.x),"opening":game.socket_warning_left,
 		"actors":_poses(eye),"traps":_hazards(eye),"hunters":_hunters(),"effects":_illusions()}
+	if referee.room.contract!="first":
+		result.devices = Stations.pack(game,slot,result.actors,sounds)
 	if eye:
 		result.eye = _eye()
 	else:

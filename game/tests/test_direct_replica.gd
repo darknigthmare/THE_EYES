@@ -18,6 +18,11 @@ func _room() -> void:
 	_check(game.direct.link==null and not sheet.layer.visible,"offline until explicit open")
 	sheet.entry.pressed.emit()
 	_check(sheet.form.visible and sheet.layer.visible and game.direct.link.wire==null,"view does not begin a connection")
+	_check(not sheet.retry.visible and "UDP" in sheet.status.text and not game.direct.is_processing(),"no expired return on first open")
+	_check(sheet.selection.item_count==Link.Room.CONTRACTS.size() and "WHISPERS" in sheet.preview.text,"initial bay selection")
+	sheet.selection.select(1)
+	sheet.selection.item_selected.emit(1)
+	_check("CLOCK" in sheet.preview.text,"show alternate rooms before creating a server")
 	sheet.join_ip.text = "0.0.0.0"
 	sheet.join_code.text = "abcdef0123456789"
 	sheet.join.pressed.emit()

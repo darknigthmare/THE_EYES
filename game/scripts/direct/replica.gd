@@ -3,6 +3,7 @@ extends RefCounted
 ## controls, rig, captions and HUD while interpolating permitted transforms.
 const Link = preload("res://scripts/direct/link.gd")
 const Shape = preload("res://scripts/direct/frame_shape.gd")
+const StationView = preload("res://scripts/direct/station_view.gd")
 const Stage = preload("res://scripts/direct/stage_view.gd")
 const Kit = preload("res://scripts/field_kit.gd")
 const Hazards = preload("res://scripts/hazard_array.gd")
@@ -11,6 +12,9 @@ const HEARTBEAT := 0.21
 var game
 var link: Link
 var stage := Stage.new()
+var stations := StationView.new()
+var bays := PackedByteArray([0,0,0])
+var alternate := false
 var slot := 0
 var eye := false
 var bodies: Array[EyesSurvivor] = []
@@ -40,7 +44,12 @@ func configure(controller, transport: Link, ids: PackedByteArray) -> bool:
 		if id>=8:
 			return false
 	# A presentation-only seed. No client receives the host's sequence.
-	var data := Link.Room.rules(ids.size(),1)
+	var contract: String = link.seat.get("contract","first")
+	if not link.seat.get("bays",bays) is PackedByteArray or not Link.Room.accepts(contract,link.seat.get("bays",bays)):
+		return false
+	bays = link.seat.get("bays",bays).duplicate()
+	alternate = contract!="first"
+	var data := Link.Room.rules(ids.size(),1,contract,bays)
 	if eye:
 		data.eye = "human"
 		data.recovery = "final"
@@ -70,6 +79,7 @@ func configure(controller, transport: Link, ids: PackedByteArray) -> bool:
 		game.player.camera.current = true
 		game.player.can_crawl = true
 	game.director.echo_sequence.clear()
+	game.director.trial_set.vault_targets.fill(-1)
 	game.strategy = null
 	game.director.trial_set.set_live(false)
 	game.ui.hud.hide()
@@ -88,6 +98,8 @@ func close() -> void:
 func apply(data: Dictionary) -> bool:
 	if not Shape.valid(data,slot,bodies.size()):
 		return false
+	if alternate!=data.has("devices") or (alternate and bays!=data.devices.bays):
+		return false
 	if not last.is_empty() and (data.rev<=last.rev or data.time<last.time):
 		return true
 	var first := last.is_empty()
@@ -98,9 +110,12 @@ func apply(data: Dictionary) -> bool:
 	d.winner = data.winner
 	d.outcome_reason = data.reason
 	d.alive_count = data.alive
-	d.motes_delivered = roundi(data.progress[0]*3)
-	d.echo_index = roundi(data.progress[1]*4)
-	d.relay_progress = data.progress[2]
+	if bays[0]==0:
+		d.motes_delivered = roundi(data.progress[0]*3)
+	if bays[1]==0:
+		d.echo_index = roundi(data.progress[1]*4)
+	if bays[2]==0:
+		d.relay_progress = data.progress[2]
 	if not first and data.socket!=last.socket:
 		game.soundscape.play("blink",1,-15)
 	if first or data.socket!=last.socket:
@@ -132,7 +147,9 @@ func apply(data: Dictionary) -> bool:
 				game.ui.toast(game.ui.trial_name(id)+" — seal broken.",3)
 				game.arena.spray(EyesArena.STATIONS[id]+Vector3.UP*2,Color("89d8c5"),0.65)
 		d.seals[id] = done
-	if first or data.progress[0]!=last.progress[0]:
+		if done:
+			d.trial_set.mark_slot_complete(id)
+	if bays[0]==0 and (first or data.progress[0]!=last.progress[0]):
 		game.arena.workshop.deposit(game.arena,d.motes_delivered,first)
 		if not first:
 			game.soundscape.play("deposit",1.0,-12)
@@ -144,7 +161,7 @@ func apply(data: Dictionary) -> bool:
 		for i in 2:
 			if d.levers[i]>last.levers[i]:
 				game._relay_sound(i)
-	if not first and data.progress[2]>last.progress[2]:
+	if bays[2]==0 and not first and data.progress[2]>last.progress[2]:
 		if floori(data.progress[2]*3)>floori(last.progress[2]*3):
 			game.soundscape.play("checkpoint",1.0,-12)
 			game.soundscape.machine("pawl")
@@ -169,6 +186,10 @@ func apply(data: Dictionary) -> bool:
 		if last.own.meter.is_empty() or last.own.meter[2]<=0.0:
 			game.soundscape.play("crazing",1.0,-7.0)
 	stage.apply(data,bodies)
+	if alternate:
+		stations.read(self,data.devices,first)
+		if not eye and game.trial_world.has_cargo(game.player):
+			game.kit.thrower.cancel_aim()
 	last = data
 	_clock()
 	game.ui.hud.show()
@@ -369,6 +390,10 @@ func input(event: InputEvent) -> void:
 		link.send_action("jump")
 	elif event.is_action_pressed("ability"):
 		link.send_action("ability")
+	elif event.is_action_pressed("reverse"):
+		link.send_action("reverse")
+	elif event.is_action_pressed("reset_trial"):
+		link.send_action("reset_trial")
 	elif event.is_action_pressed("drop"):
 		link.send_action("drop")
 	elif event.is_action_pressed("lamp"):
@@ -378,7 +403,7 @@ func input(event: InputEvent) -> void:
 		link.send_action("swap")
 	elif event.is_action_pressed("tool") and game.director.is_live():
 		if game.kit.utility in ["pebble","probe"]:
-			if not last.own.gear.flying and actor.carrying<0 and not actor.guarding and game.kit.dressing<=0:
+			if not last.own.gear.flying and actor.carrying<0 and not game.trial_world.has_cargo(actor) and not actor.guarding and game.kit.dressing<=0:
 				game.kit.thrower.aim(game.kit.utility=="probe")
 		else:
 			link.send_action("tool",last.own.gear.utility)
@@ -525,11 +550,15 @@ func tick(delta: float) -> void:
 	game.picture.step(game,delta)
 	_animate(delta)
 	stage.tick(delta)
+	if alternate:
+		stations.step(self,delta)
 	game.arena.eyes[last.socket].look_at(game.socket_points[last.socket]+game.eye_forward*15.0)
 	if not eye:
 		var player: EyesSurvivor = game.player
-		game.gloves.show_cargo(game.trial_world.cargo_source(player))
-		game.gloves.step(player,delta,player.carrying>=0,player.aiding,game.echo_open or player.eliminated)
+		var source: Node3D = game.trial_world.cargo_source(player)
+		game.gloves.show_cargo(source)
+		game.gloves.examining = game.director.trial_set.cards.inspecting.has(player.get_instance_id())
+		game.gloves.step(player,delta,source!=null,player.aiding,game.echo_open or player.eliminated)
 		game.soundscape.set_exertion(0.0 if player.downed or player.eliminated else 1.0-player.stamina/player.params.stamina)
 		game.soundscape.observe_player(delta,player,game.player_seen,last.phase=="hunt" and not game.echo_open)
 		if game.kit.thrower.aiming:
@@ -573,18 +602,20 @@ func _prompt() -> String:
 		return "[ HOLD E ]    Stay still to rescue your ally."
 	if at.distance_to(EyesArena.EXIT_POSITION)<3.15 and last.phase=="escape":
 		return "[ HOLD E ]    Pass through the door    %.1f / 1.5 s"%last.own.seconds
-	if actor.carrying>=0 and at.distance_to(EyesArena.STATIONS.silent)<=3 and game.has_sight(actor.target_point(),EyesArena.STATIONS.silent+Vector3.UP*1.65):
+	if alternate and last.devices.has("hint"):
+		return last.devices.hint
+	if bays[0]==0 and actor.carrying>=0 and at.distance_to(EyesArena.STATIONS.silent)<=3 and game.has_sight(actor.target_point(),EyesArena.STATIONS.silent+Vector3.UP*1.65):
 		return "[ E ]    Deliver the whisper"
 	for row in last.team.motes:
 		if game.whispers.reachable(game,actor,row[0]):
 			return "[ E ]    Pick up whisper %02d"%(row[0]+1)
-	if not game.director.seals.relay and at.distance_to(EyesArena.STATIONS.relay)<3:
+	if bays[2]==0 and not game.director.seals.relay and at.distance_to(EyesArena.STATIONS.relay)<3:
 		var lever: int = game.Relay.side(at)
 		if lever>=0 and game.has_sight(actor.target_point(),game.Relay.centre(lever)+Vector3.UP*1.65):
 			return game.Relay.prompt(game.director,lever)
 		if game.has_sight(actor.target_point(),EyesArena.STATIONS.relay+Vector3.UP*1.65):
 			return game.Relay.wheel(game.director)
-	if not game.director.seals.echoes and at.distance_to(EyesArena.STATIONS.echoes)<3:
+	if bays[1]==0 and not game.director.seals.echoes and at.distance_to(EyesArena.STATIONS.echoes)<3:
 		return "[ E ]    Listen to the Echoes"
 	return ""
 

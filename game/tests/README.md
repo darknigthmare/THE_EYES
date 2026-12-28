@@ -11,6 +11,7 @@ godot --headless --path game --editor --import
 
 Run `test_direct_authority.gd` for ownership, limits, privacy and leases
 with `test_direct_tools.gd` for equipment and `test_direct_replica.gd` for both player views and effect lifetimes.
+Use `test_direct_stations.gd` for the physical Second Observance, role-specific clues, shutters, guest light, stamped stock and mechanical cues. Play through the menu with `python3 tools/check_direct.py --scene --contract second`.
 Run `python3 tools/check_direct.py` and `python3 tools/check_direct.py --scene`
 for the two real four-process sessions. Run `python3 tools/check_direct.py --full`
 for eight active scenes. These require real time and the

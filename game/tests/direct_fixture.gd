@@ -11,6 +11,7 @@ var ref := Link.Referee.new()
 var views := Link.Views.new()
 var states := {BODY:[],EYE:[]}
 var ids := PackedByteArray()
+var bays := PackedByteArray()
 
 
 class Wire extends Link:
@@ -34,10 +35,11 @@ func _store() -> void:
 		states[peer].append(views.for_peer(peer))
 
 
-func stage(game) -> void:
+func setup(game, contract := "first", chosen := PackedByteArray()) -> void:
+	room.contract = contract
 	game.set_physics_process(false)
 	game.ui.settings.audio = false
-	game.start_observance(Link.Room.rules(7,72946),"Keeper",true)
+	game.start_observance(Link.Room.rules(7,72946,contract,chosen),"Keeper",true)
 	for actor in game.actors:
 		actor.set_physics_process(false)
 	await game.get_tree().physics_frame
@@ -51,6 +53,11 @@ func stage(game) -> void:
 	ref.configure(game,room)
 	views.configure(ref)
 	ids = views.roster()
+	bays = Link.Room.layout(game.director.trial_set)
+
+
+func stage(game) -> void:
+	await setup(game)
 	_store()
 	var actor: EyesSurvivor = game.actors[1]
 	var d: TrialDirector = game.director
@@ -130,6 +137,7 @@ func connect_view(game, peer: int) -> Wire:
 	game.direct.add_child(wire)
 	game.direct.link = wire
 	wire.seat = room.welcome(peer)
+	wire.seat.bays = bays
 	wire.playing = true
 	game.direct._begin(ids)
 	return wire

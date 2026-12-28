@@ -83,8 +83,9 @@ func disconnect_seat(slot: int) -> void:
 	var actor: EyesSurvivor = game.actors[slot]
 	# Keep the body and its wounds. Release the objective for any teammate
 	# before the AI can receive a new assignment.
-	if actor.carrying>=0 and game.director.is_live():
-		game._drop_mote(actor)
+	if game.director.is_live():
+		game.trial_world.release(actor)
+		game.director.trial_set.cards.held.erase(actor.get_instance_id())
 	actor.remote = false
 	kits[slot].cancel()
 	kits[slot].beam.hide()
@@ -150,7 +151,7 @@ func prepare(now: float) -> void:
 		var buttons: int = input.buttons if valid and not actor.downed else 0
 		actor.bot_sprint = bool(buttons&PRESS)
 		actor.bot_crouch = bool(buttons&CROUCH)
-		actor.guarding = bool(buttons&GUARD) and actor.carrying<0 and not actor.aiding and game.director.is_live()
+		actor.guarding = bool(buttons&GUARD) and actor.carrying<0 and not game.trial_world.has_cargo(actor) and not actor.aiding and game.director.is_live()
 		if actor.downed or actor.eliminated or actor.guarding:
 			_cancel(slot)
 	if echo_slot!=Room.ABSENT:
@@ -239,10 +240,14 @@ func command(peer: int, epoch: int, seq: int, action: String, arg: int, serial_i
 		return LOCKED
 	if action=="ability":
 		return SUCCESS if game.squad_world.try_ability(actor) else DENY
-	if action=="drop" and actor.carrying>=0:
-		game._drop_mote(actor)
+	if action=="drop" and (actor.carrying>=0 or game.trial_world.has_cargo(actor)):
+		_cancel(slot)
+		game.trial_world.release(actor)
 		game.soundscape.play("drop")
 		return SUCCESS
+	if action in ["reverse","reset_trial"] and not actor.guarding:
+		_cancel(slot)
+		return SUCCESS if game.trial_world.interact(actor,-1 if action=="reverse" else 1,action=="reset_trial") else MISS
 	if action=="use" and not actor.guarding:
 		return _interact(slot,actor,now)
 	return DENY
@@ -326,16 +331,20 @@ func _interact(slot: int, actor: EyesSurvivor, now: float) -> String:
 			return SUCCESS
 	if game.director.phase=="escape" and _near(actor,EyesArena.EXIT_POSITION,3.2):
 		return _hold(slot,"exit",now)
+	# No world position or relic index comes from the network. The host
+	# resolves the same nearest visible handle as a local survivor.
+	if game.trial_world.interact(actor):
+		return SUCCESS
 	if actor.carrying>=0 and _near(actor,EyesArena.STATIONS.silent,3.0):
 		return SUCCESS if game._deliver(actor) else DENY
-	if actor.carrying<0 and not game.director.seals.silent:
+	if actor.carrying<0 and game.director.trial_for_slot("silent")=="silent" and not game.director.seals.silent:
 		for i in 3:
 			if game._pickup(actor,i):
 				return SUCCESS
-	var lever: int = game.Relay.lever_at(game,actor)
+	var lever: int = game.Relay.lever_at(game,actor) if game.director.trial_for_slot("relay")=="relay" else -1
 	if lever>=0:
 		return SUCCESS if game.director.pull(lever) else game.Relay.prompt(game.director,lever)
-	if not game.director.seals.relay and _near(actor,EyesArena.STATIONS.relay,3.0) and actor.wheel_break<=0.:
+	if game.director.trial_for_slot("relay")=="relay" and not game.director.seals.relay and _near(actor,EyesArena.STATIONS.relay,3.0) and actor.wheel_break<=0.:
 		return _hold(slot,"relay",now)
 	if _echo_legal(actor) and echo_slot==Room.ABSENT:
 		echo_slot = slot
@@ -345,7 +354,7 @@ func _interact(slot: int, actor: EyesSurvivor, now: float) -> String:
 
 
 func _echo_legal(actor: EyesSurvivor) -> bool:
-	return not game.echo_open and not game.director.seals.echoes and game.director.phase=="hunt" and (
+	return game.director.trial_for_slot("echoes")=="echoes" and not game.echo_open and not game.director.seals.echoes and game.director.phase=="hunt" and (
 		not actor.eliminated and not actor.downed and _near(actor,EyesArena.STATIONS.echoes,3.0))
 
 

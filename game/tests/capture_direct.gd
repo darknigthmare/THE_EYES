@@ -10,6 +10,8 @@ func _run() -> void:
 	await _capture("title")
 	var sheet = game.ui.direct_sheet
 	sheet.entry.pressed.emit()
+	sheet.selection.select(1)
+	sheet.selection.item_selected.emit(1)
 	await _capture("room")
 	var fixture := Fixture.new()
 	var wire = game.direct.link
@@ -21,8 +23,9 @@ func _run() -> void:
 	wire.host = true
 	wire.address = "127.0.0.1"
 	wire.invitation = "0000000000000000"
-	wire.seat = {"slot":0,"count":7}
+	wire.seat = {"slot":0,"count":7,"contract":"second"}
 	wire.roster = fixture.room.roster()
+	wire.roster.contract = "second"
 	wire.roster.locked = false
 	wire.roster.can_begin = true
 	wire.status = "Send the address and invite privately. Start when everyone is ready."

@@ -2,7 +2,7 @@ extends RefCounted
 ## Private room screen. Credentials never become labels in the public roster.
 const Link = preload("res://scripts/direct/link.gd")
 signal open_requested
-signal create_pressed(address: String, count: int)
+signal create_pressed(address: String, count: int, contract: String)
 signal join_pressed(address: String, code: String, role: String)
 signal go_pressed
 signal rejoin_pressed
@@ -18,6 +18,8 @@ var join_code: LineEdit
 var role: OptionButton
 var listen_ip: OptionButton
 var count: OptionButton
+var selection: OptionButton
+var preview: Label
 var create: Button
 var join: Button
 var status: Label
@@ -52,7 +54,7 @@ func build(view, card: Control) -> void:
 	entry.pressed.connect(func(): open_requested.emit())
 	layer = ui._full(ui.root,Color(0.01,0.02,0.025,0.93))
 	var paper: Panel = ui.panel(layer,Vector2(151,86),Vector2(1138,728),ui.INK,Color("66776d"))
-	ui.label(paper,"PRIVATE PLAYTEST     /     FIRST OBSERVANCE",Vector2(45,34),Vector2(725,26),14,ui.GOLD,ui.mono_font)
+	ui.label(paper,"PRIVATE PLAYTEST     /     OBSERVATORY",Vector2(45,34),Vector2(725,26),14,ui.GOLD,ui.mono_font)
 	ui.label(paper,"A place at the vigil",Vector2(42,65),Vector2(708,66),47,ui.PAPER,ui.title_font)
 	ui.label(paper,"5–7 SURVIVORS    /    1 EYE",Vector2(740,88),Vector2(351,32),15,ui.MINT,ui.mono_font).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ui.panel(paper,Vector2(45,148),Vector2(1046,1),Color("405057"))
@@ -78,17 +80,24 @@ func build(view, card: Control) -> void:
 
 func _build_form() -> void:
 	ui.label(form,"01     /     HOST",Vector2.ZERO,Vector2(440,28),16,ui.GOLD,ui.mono_font)
-	ui.label(form,"Choose the interface your friends can reach.",Vector2(0,44),Vector2(475,32),18,ui.MUTED)
-	ui.label(form,"PRIVATE ADDRESS",Vector2(0,96),Vector2(288,25),13,ui.MINT,ui.mono_font)
-	ui.label(form,"SQUAD SIZE",Vector2(309,96),Vector2(148,25),13,ui.MINT,ui.mono_font)
+	ui.label(form,"PRIVATE ADDRESS",Vector2(0,51),Vector2(288,25),13,ui.MINT,ui.mono_font)
+	ui.label(form,"SQUAD SIZE",Vector2(309,51),Vector2(148,25),13,ui.MINT,ui.mono_font)
 	var addresses: Array[String] = ["127.0.0.1"]
 	var sizes: Array[String] = ["5","6","7"]
 	var seats_available: Array[String] = ["Survivor","The Eye"]
-	listen_ip = ui._option(form,Vector2(0,129),290,addresses)
-	count = ui._option(form,Vector2(309,129),148,sizes)
-	create = ui.button(form,"CREATE ROOM",Vector2(0,205),Vector2(457,50))
-	create.pressed.connect(func(): create_pressed.emit(listen_ip.get_item_text(listen_ip.selected),5+count.selected))
-	ui.label(form,"127.0.0.1 works on this computer only.",Vector2(0,273),Vector2(499,28),16,ui.MUTED)
+	listen_ip = ui._option(form,Vector2(0,81),290,addresses)
+	count = ui._option(form,Vector2(309,81),148,sizes)
+	var names: Array[String] = []
+	for id in Link.Room.CONTRACTS:
+		names.append(Link.Room.Lobby.CARDS[id])
+	selection = ui._option(form,Vector2(0,148),457,names)
+	selection.tooltip_text = "Choose the three bays for every player."
+	preview = ui.label(form,"",Vector2(1,201),Vector2(464,25),14,ui.MINT,ui.mono_font)
+	selection.item_selected.connect(_preview)
+	_preview(0)
+	create = ui.button(form,"CREATE ROOM",Vector2(0,235),Vector2(457,50))
+	create.pressed.connect(func(): create_pressed.emit(listen_ip.get_item_text(listen_ip.selected),5+count.selected,Link.Room.CONTRACTS[selection.selected]))
+	ui.label(form,"127.0.0.1 works on this computer only.",Vector2(0,301),Vector2(499,28),16,ui.MUTED)
 	ui.panel(form,Vector2(501,0),Vector2(1,317),Color("405057"))
 	ui.label(form,"02     /     JOIN",Vector2(549,0),Vector2(483,28),16,ui.GOLD,ui.mono_font)
 	ui.label(form,"Enter the address and invite from your host.",Vector2(549,44),Vector2(498,32),18,ui.MUTED)
@@ -99,6 +108,10 @@ func _build_form() -> void:
 	join = ui.button(form,"JOIN ROOM",Vector2(549,235),Vector2(497,50))
 	join.pressed.connect(_join)
 	join_code.text_submitted.connect(func(_value: String): _join())
+
+
+func _preview(index: int) -> void:
+	preview.text = ["WHISPERS     /     ECHOES     /     RELAY","VAULT      /      VIGIL      /      CLOCK"][index]
 
 
 func _join() -> void:
@@ -168,6 +181,10 @@ func refresh(link: Link) -> void:
 	var reserved := link.wire==null and link.seat.has("ticket")
 	var waiting := link.wire!=null
 	summary.visible = reserved or waiting
+	# Local visibility also drives the session countdown while the summary
+	# is hidden. Clear it on the very first visit and after forgetting a seat.
+	retry.visible = reserved
+	start.visible = waiting
 	form.visible = not summary.visible
 	back.text = "CLOSE ROOM" if link.host else "LEAVE ROOM" if waiting else "BACK"
 	if form.visible:
@@ -175,8 +192,6 @@ func refresh(link: Link) -> void:
 		message("Port %d UDP    /    Use the same build on all devices."%Link.Room.PORT)
 		return
 	join_code.clear()
-	retry.visible = reserved
-	start.visible = waiting
 	secrets.visible = link.host
 	reveal.visible = link.host
 	secrets.text = link.invitation if link.host else ""
@@ -188,6 +203,8 @@ func refresh(link: Link) -> void:
 		detail = "Survivor %02d    /    %d in squad"%[slot+1,link.seat.count]
 	elif slot==Link.Room.EYE:
 		detail = "The Eye    /    One seat"
+	if link.seat.get("contract") in Link.Room.CONTRACTS:
+		detail += "    /    "+Link.Room.Lobby.CARDS[link.seat.contract]
 	record.text = "%s   %s      ·      UDP %d\n%s"%[title,link.address,link.port,detail]
 	seats.text = "Awaiting roster…"
 	start.disabled = true

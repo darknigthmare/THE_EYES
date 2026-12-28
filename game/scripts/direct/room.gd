@@ -2,7 +2,9 @@ extends RefCounted
 ## A listen host occupies survivor seat zero. Only the server allocates
 ## seats, owns the reconnect tickets and decides when the roster is locked.
 const Lobby = preload("res://scripts/observance_rules.gd")
-const VERSION := "eyes-09|first-9|roster-1"
+const VERSION := "eyes-09|observatory-10|roster-2"
+const CONTRACTS := ["first","second"]
+const BAYS := ["silent","echoes","relay"]
 const HOST := 1
 const EYE := -1
 const ABSENT := -2
@@ -11,8 +13,9 @@ const MAX_PEERS := 7
 const PORT := 34971
 const MAX_SEQUENCE_GAP := 128
 const RATES := {"ready":2,"move":20,"act":8,"beat":5,"socket":4}
-const ACTIONS := ["use","stop","drop","ability","echo","repeat","leave","jump","signal",
+const ACTIONS := ["use","reverse","reset_trial","stop","drop","ability","echo","repeat","leave","jump","signal",
 	"lamp","tool","swap","dress","plate","focus","summon","witness","blackout","mechanism","cycle","socket"]
+var contract := "first"
 var count := 5
 var locked := false
 var finished := false
@@ -43,14 +46,36 @@ static func allowed_address(address: String) -> bool:
 		fields[0]=="172" and int(fields[1])>=16 and int(fields[1])<=31)
 
 
-static func rules(size: int, code: int) -> Dictionary:
+# Three public fixture families. The match seed and puzzle streams never
+# cross the join boundary, even when the host shuffles the three bays.
+static func layout(trials: TrialSet) -> PackedByteArray:
+	var bays := PackedByteArray()
+	for key in BAYS:
+		bays.append(TrialSet.SLOT_VARIANTS[key].find(trials.trial_for_slot(key)))
+	return bays
+
+
+static func accepts(id: String, bays: PackedByteArray) -> bool:
+	if not id in CONTRACTS or bays.size()!=3:
+		return false
+	for variant in bays:
+		if variant>2 or (id!="mix" and variant!=CONTRACTS.find(id)):
+			return false
+	return true
+
+
+static func rules(size: int, code: int, id := "first", bays := PackedByteArray()) -> Dictionary:
 	var data := Lobby.preset("custom",code)
 	data.count = size
-	data.contract = "first"
+	data.contract = id
+	if id=="mix" and accepts(id,bays):
+		for i in 3:
+			data.trials.append(TrialSet.SLOT_VARIANTS[BAYS[i]][bays[i]])
 	return data
 
 
-func _init(size := 5) -> void:
+func _init(size := 5, selected := "first") -> void:
+	contract = selected
 	count = clampi(size,5,7)
 	invitation = secret(8)
 	match_id = secret(12)
@@ -160,7 +185,7 @@ func roster() -> Dictionary:
 		if online(i):
 			state = "ready" if seats[i].ready else "joined"
 		entries.append(state)
-	return {"count":count,"entries":entries,"locked":locked,"can_begin":can_begin()}
+	return {"count":count,"contract":contract,"entries":entries,"locked":locked,"can_begin":can_begin()}
 
 
 func welcome(peer: int) -> Dictionary:
@@ -168,7 +193,7 @@ func welcome(peer: int) -> Dictionary:
 	if not online(slot):
 		return {}
 	var seat: Dictionary = seats[slot]
-	return {"match":match_id,"slot":slot,"ticket":seat.ticket,"epoch":seat.epoch,"count":count}
+	return {"match":match_id,"contract":contract,"slot":slot,"ticket":seat.ticket,"epoch":seat.epoch,"count":count}
 
 
 func validate(peer: int, epoch: int, stream: String, seq: int, now: float) -> bool:

@@ -40,6 +40,22 @@ func _goods(shop, parent: Node3D, id: int, y: float) -> Node3D:
 	return model
 
 
+func _sample(item: MeshInstance3D, id: int) -> void:
+	item.mesh = GOODS[id]
+	item.scale = Vector3.ONE*(.222/item.get_aabb().get_longest_axis_size())
+	item.position = Vector3(-.707,0,.104)-item.scale*item.get_aabb().get_center()
+
+
+func _reveal(sample: Node3D, id: int) -> void:
+	# A private guest first learns a row when its shutter opens in sight.
+	var item: MeshInstance3D = sample.get_child(0)
+	if item.mesh!=GOODS[id]:
+		_sample(item,id)
+		sample.get_child(1).mesh = SIGNS[id]
+		sample.get_child(2).text = Index.NAMES[id]
+		sample.get_child(3).text = Index.MARKS[id]
+
+
 func build(props) -> void:
 	var arena: EyesArena = props.arena
 	var shop = arena.workshop
@@ -60,8 +76,7 @@ func build(props) -> void:
 			shop.legend(face,Vector3(-1.024,y,.224),str(i+1),.124)
 			var sample := _stand(face,Vector3(0,y,.226))
 			var item: MeshInstance3D = shop.mount(sample,GOODS[id],"Miniature")
-			item.scale = Vector3.ONE*(.222/item.get_aabb().get_longest_axis_size())
-			item.position = Vector3(-.707,0,.104)-item.scale*item.get_aabb().get_center()
+			_sample(item,id)
 			var stamp: MeshInstance3D = shop.mount(sample,SIGNS[id],"Sign",Vector3(.961,0,.014))
 			stamp.scale = Vector3.ONE*.77
 			shop.legend(sample,Vector3(-.177,0,0),Index.NAMES[id],.108)
@@ -116,7 +131,9 @@ func read(props, delta: float) -> void:
 	for j in 8:
 		var i := j%4
 		var banked := s.vault_cradles[i]>=0
-		var seen := cards.seen(i) and not banked
+		var seen := cards.seen(i) and not banked and s.vault_targets[i]>=0
+		if seen:
+			_reveal(samples[j],s.vault_targets[i])
 		samples[j].visible = seen
 		# Retract the slats into the case so the row below never casts
 		# across a miniature when the reader looks up from normal height.
@@ -154,6 +171,8 @@ func read(props, delta: float) -> void:
 		var id := s.vault_cradles[i]
 		var wrong := cards.refused==i
 		props.cradle_objects[i].visible = id>=0
+		if id>=0 and props.cradle_objects[i].get_child(0).mesh!=GOODS[id]:
+			props.cradle_objects[i].get_child(0).mesh = GOODS[id]
 		var state: String = Index.NAMES[id] if id>=0 else "REFUSED" if wrong else "OPEN"
 		for side in 2:
 			var j := i*2+side

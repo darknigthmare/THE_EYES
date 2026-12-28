@@ -76,7 +76,7 @@ performance remain separate checks. The package is an unsigned development build
 | **Lead a Local Squad · You + 4 AI** | One human survivor and four AI allies against the AI Eye | One physical ally-assisted revival per member |
 | **Take the Eye's Seat** | Human Eye against four AI survivors | Existing Eye-mode rules |
 | **Open the Register** | Classic, campaign, endless, custom and Eye lessons | Local archive and cosmetic progress |
-| **Private Room** | First Observance, one host and guests on a trusted LAN | AI fills open seats and takes over during a 60-second return window |
+| **Private Room** | First or Second Observance, one host and guests on a trusted LAN | AI fills open seats and takes over during a 60-second return window |
 | **Trial Workshop** | One selected trial, one human survivor, no Eye or countdown | Same trial checkpoints; quick retry and separate notebook |
 
 Begin with **Trial Workshop** to learn an individual objective, or choose
@@ -254,7 +254,7 @@ for the renderer differences and the visual checks.
 | Area | Local prototype | Production direction |
 | --- | --- | --- |
 | World | An observatory, inspection hall and four realms with eight graded routes and breakable shortcuts | Four complete nightmare realms |
-| Sessions | Solo, local Squad and human Eye across nine contracts, 25 solo drills, a four-act campaign and a trusted LAN test on First Observance | Online matchmaking, additional multiplayer maps and platform services |
+| Sessions | Solo, local Squad and human Eye across nine contracts, 25 solo drills, a four-act campaign and a trusted LAN test on the first two observances | Online matchmaking, additional multiplayer maps and platform services |
 | Content | 25 trials, four archetypes, eight identities and five summons | Full multiplayer rules, final rigs, animation and narrative assets |
 | Cooperation | Orders, physical rescue, Keeper support, roster and ally spectating | Expanded cooperative kits and online coordination |
 | Persistence | Settings, schema-3 last-match ledger, separate schema-1 practice notebook with 25 × 4 records, local Chronicle and bindings | Cross-device profiles and durable resumption |

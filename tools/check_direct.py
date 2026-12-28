@@ -46,7 +46,7 @@ def verify(role, log, code, full):
     print(next(line for line in log.splitlines() if line.startswith("PRIVATE_OK ")))
 
 
-def check(godot, work, logs, scene, full, cold=False):
+def check(godot, work, logs, scene, full, cold=False, contract="first"):
     logs.mkdir(parents=True, exist_ok=True)
     port = local_port()
     invite = work / "invite"
@@ -66,6 +66,8 @@ def check(godot, work, logs, scene, full, cold=False):
         command = [godot, "--headless", "--audio-driver", "Dummy",
                    "--path", str(ROOT / "game"), "--script", f"res://tests/{script}.gd",
                    "--", role, port, str(invite), str(delay)]
+        if scene:
+            command.append(contract)
         with (logs / f"{role}.log").open("wb") as stream:
             peers[role] = subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT, env=env)
 
@@ -131,11 +133,14 @@ def main():
     mode.add_argument("--full", action="store_true", help="Run eight scenes with competing pickups and rescue.")
     mode.add_argument("--scene", action="store_true", help="Exercise menu, live input and results on every peer.")
     parser.add_argument("--cold", action="store_true", help="Block one scene build for 18 seconds to test a cold join.")
+    parser.add_argument("--contract", choices=["first", "second"], default="first", help="Private room to play from the scene menu.")
     args = parser.parse_args()
+    if args.contract != "first" and not args.scene:
+        parser.error("--contract requires --scene")
     if args.cold and not args.scene:
         parser.error("--cold requires --scene")
     with tempfile.TemporaryDirectory(prefix="observance-") as work:
-        check(args.godot, Path(work), args.logs or Path(work) / "logs", args.scene, args.full, args.cold)
+        check(args.godot, Path(work), args.logs or Path(work) / "logs", args.scene, args.full, args.cold, args.contract)
     print("Private loopback session passed.")
 
 

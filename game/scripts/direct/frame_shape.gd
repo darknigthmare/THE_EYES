@@ -76,7 +76,9 @@ static func _world(data: Dictionary) -> bool:
 				return false
 	if data.effects.has("witness"):
 		var w = data.effects.witness
-		if not _row(w,5) or not _point(w[0]) or not _num(w[1]) or not _num(w[2]) or not _num(w[3]) or not _index(w[4],8):
+		if not _row(w,6) or not _point(w[0]) or not _num(w[1]) or not _num(w[2]) or not _num(w[3]) or not _index(w[4],8):
+			return false
+		if not _num(w[5]) or w[5]<0. or w[5]>1. or w[2]<0. or w[2]>w[3] or w[3]>10.01:
 			return false
 	return true
 
@@ -190,6 +192,8 @@ static func valid(data: Dictionary, slot: int, count: int) -> bool:
 		seen[entry[0]] = true
 		if not _point(entry[1]) or not _point(entry[2]) or not _angle(entry[3]) or not _index(entry[4],128) or (not eye and not _point(entry[5])):
 			return false
+	if data.has("devices") and not Views.Stations.valid(data.devices,slot,count,seen):
+		return false
 	if not _world(data):
 		return false
 	if eye:

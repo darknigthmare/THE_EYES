@@ -85,19 +85,13 @@ func _hold() -> void:
 	forgery.global_position = palms-global_basis.z*.075-global_basis.y*.029-global_basis*forgery.scale*forgery.get_aabb().get_center()
 
 
-func step(delta: float, camera: Camera3D, beam: SpotLight3D, reduced: bool) -> bool:
+func step(delta: float, camera: Camera3D, lit: bool, reduced: bool) -> bool:
 	age += delta
 	if age >= life:
 		return false
 	var chest := global_position+Vector3.UP*1.17
 	var to_view := camera.global_position-chest
 	puppet.choose_detail(to_view.length_squared(),camera.fov)
-	var lit := false
-	if beam!=null and beam.visible and to_view.length()<beam.spot_range:
-		var ray := chest-beam.global_position
-		if ray.normalized().dot(-beam.global_basis.z)>cos(deg_to_rad(beam.spot_angle)):
-			var check := PhysicsRayQueryParameters3D.create(beam.global_position,chest,1)
-			lit = get_world_3d().direct_space_state.intersect_ray(check).is_empty()
 	exposed = move_toward(exposed,1.0 if lit else 0.0,delta*(1.9 if lit else 0.8))
 	if exposed >= 0.99:
 		life = minf(life,age+0.9)
