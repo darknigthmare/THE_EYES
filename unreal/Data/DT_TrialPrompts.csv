@@ -1,6 +1,6 @@
 Name,Controls,Checkpoints,Goal,Action,Risk,Counter
 silent,E pick up / deliver · G drop · Ctrl crouch,Each of the three deliveries is permanent for this attempt.,Bring three motes northwest.,"E   Take one, then deliver.",Running draws the Eye.,Crouch with cargo.
-echoes,E open / close · 1–4 symbols · R replay · Esc close,Complete all four symbols in one correct sequence.,Copy four shrine symbols.,"E   Watch, then enter in order.",An error clears the sequence.,R   Replay before guessing.
+echoes,E open / close · 1–4 symbols · R replay · Esc close,Complete all four symbols in one correct sequence.,Copy four stamped signs.,"E   Watch, then enter in order.",Skip a crossed stamp.,R   Replay before guessing.
 relay,Hold E charge · Release E stop · Q survivor ability,Charge banks at one third and two thirds.,Charge the southern wheel.,Hold E at the wheel.,Loose charge decays.,Rest at each third.
 vault,E read / pick up / deposit · G return relic,Every correctly filled cradle stays filled.,Fill four numbered cradles.,"E   Read the desk, then fetch.",A mismatch keeps your hands full.,G   Return a wrong relic.
 ritual,E take ember / light vessel · G return ember · Stay inside ring,Vessels bank at two and four. The final circle hold must be continuous.,Light five vessels in order.,E   Carry the ember and kindle.,A mistake costs unbanked fire.,Bank pairs. Stay in the final ring.

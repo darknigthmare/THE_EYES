@@ -78,4 +78,5 @@ treadle,treadle.wav,1,70,6500,False,A key depresses
 tumbler,tumbler.wav,1,0,6500,False,The lift opens
 crazing,crazing.wav,1,0,6500,True,Glass under strain
 clapper,clapper.wav,1,0,6500,True,The basin sounds
+counterfeit,counterfeit.wav,1,0,6500,True,A stamp sucks in air
 ambience,ambience.wav,1,0,0,False,

@@ -348,7 +348,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 80 rows.
+Create **ST_SoundCueRow** for 81 rows.
 
 | Member | Blueprint type |
 | --- | --- |
