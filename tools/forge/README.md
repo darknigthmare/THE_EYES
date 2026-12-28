@@ -187,3 +187,23 @@ lash from root to tip. The coarser index set skips these strands.
 Inspect the paid impulse, both closed margins and a grazing view in
 `capture_oculus.gd`. Use `test_foundry.gd` for bearing alignment and
 `test_anatomy.gd` for the mechanical and organic responses.
+
+## First-person hands
+
+Regenerate the packed hide texture and both meshes from repository root
+using the pinned Godot editor. The rig layout and lengths in millimetres
+live in `game/scripts/glove_pattern.gd`. Change that file before rebuilding
+either mesh if a joint needs to move.
+
+```sh
+godot --headless --path game --script ../tools/bake_hide.gd
+godot --headless --path game --script ../tools/bake_gloves.gd
+godot --headless --path game --editor --import
+godot --headless --path game --script res://tests/test_cast.gd
+```
+
+`workhide.png` stores tangent relief in RG and surface variation in BA.
+The alpha channel is data. Keep alpha border repair and normal detection
+disabled. Both meshes use the same 37 bind poses, a single surface and
+four weights per vertex. The full model uses 49,368 triangles and the
+low detail model uses 13,940. See `capture_gloves.gd` for a comparison.

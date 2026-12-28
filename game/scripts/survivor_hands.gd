@@ -1,7 +1,15 @@
-extends "res://scripts/survivor_rig.gd"
-## First-person view of the same glove pattern and four identity-specific
-## cuffs. The view rig is cosmetic. It cannot reach, collide or cast a shadow.
+extends Node3D
+## Cosmetic camera rig. All item ownership, interaction rays and projectile
+## physics stay in the world. The one mesh and its 37 pivots share a rest pose.
 
+const Pattern = preload("res://scripts/glove_pattern.gd")
+const Rig = preload("res://scripts/survivor_rig.gd")
+const CUFF := ["67645a","553d2b","68644e","948771","4c2b25","574330","323534","5d4533"]
+const FIELD = preload("res://assets/field_gloves.res")
+const ECONOMY = preload("res://assets/field_gloves_low.res")
+const SURFACE = preload("res://assets/materials/glove.gdshader")
+
+var identity := 0
 var action_left := 0.0
 var injury_left := 0.0
 var last_health := 100.0
@@ -11,160 +19,377 @@ var gripping := false
 var extension := Vector2.ZERO
 var cargo := Node3D.new()
 var held_source: Node3D
+var half := Vector3.ONE*.075
+var round_grip := true
+var bounce := Vector3.ZERO
+var contact: Array[Quaternion] = []
+var weight_pose: Array[Quaternion] = []
+var release_left := 0.
+var skeleton := Skeleton3D.new()
+var costume := MeshInstance3D.new()
+var expression := ShaderMaterial.new()
+var joints: Array[Node3D] = []
+var elbows: Array[Node3D] = []
+var wrists: Array[Node3D] = []
+var fingers: Array[Node3D] = []
+var thumbs: Array[Node3D] = []
+
+
+func _tint(colour: Color) -> Vector3:
+	return Vector3(colour.r,colour.g,colour.b)
 
 
 func fit(actor: EyesSurvivor) -> void:
 	name = "FieldGloves"
-	set_physics_process(false)
 	var role := actor.archetype
-	secondary = actor.display_name != actor.params.name
-	identity = PALETTE.keys().find(role)+(4 if secondary else 0)
-	cloth = EyesArena.material(Color(ALTERNATE[role] if secondary else PALETTE[role]),0.88)
-	trim = EyesArena.material(actor.params.color.lerp(Color("715643"),0.54),0.77)
-	var key := "hands_%d" % identity
-	if not _costumes.has(key):
-		builders.append(CostumeMesh.new(joints,0))
-	# Keep both hands in one draw. A uniformly smaller camera-space model
-	# fits ahead of the near plane and inside the standing capsule.
-	scale = Vector3.ONE*0.49
-	var base := _joint(self,Vector3.ZERO)
-	for side in [-1,1]:
-		var forearm := _joint(base,Vector3.ZERO)
-		elbows.append(forearm)
-		_sew(forearm,[[-0.229,0.043,0.046],[-0.211,0.054,0.056],
-			[-0.19,0.052,0.053],[-0.16,0.059,0.058],[-0.148,0.053,0.054],
-			[-0.108,0.063,0.065],[-0.042,0.068,0.068],[0.012,0.064,0.066]],cloth,0.05)
-		_sew(forearm,[[-0.198,0.056,0.058],[-0.184,0.056,0.059]],trim)
-		if side < 0:
-			_cuff(forearm,role)
-			_oval(forearm,Vector3(0,-0.23,-0.048),Vector3(0.012,0.012,0.005),EyesArena.material(Color(actor.params.color,0.82),0.4,0.31))
-		_glove(forearm,side)
-	_bind_costume(key)
-	add_child(cargo)
-	expression.set_shader_parameter(&"view_model",true)
+	var secondary: bool = actor.display_name!=actor.params.name
+	identity = Rig.PALETTE.keys().find(role)+(4 if secondary else 0)
+	expression.shader = SURFACE
+	expression.set_shader_parameter("hide",preload("res://assets/materials/workhide.png"))
+	expression.set_shader_parameter("complexion",_tint(Color(Pattern.SKIN[identity])))
+	expression.set_shader_parameter("uniform_dye",_tint(Color(Rig.ALTERNATE[role] if secondary else Rig.PALETTE[role])))
+	expression.set_shader_parameter("band",_tint(Color(CUFF[identity])))
+	expression.set_shader_parameter("identity",identity)
+	add_child(skeleton)
+	var pattern := Pattern.new()
+	for i in pattern.parent.size():
+		var pivot := Node3D.new()
+		var parent := pattern.parent[i]
+		var mount := joints[parent] if parent>=0 else self
+		mount.add_child(pivot)
+		pivot.position = pattern.offset[i]*.001
+		joints.append(pivot)
+		skeleton.add_bone("Grip_%02d"%i)
+		if parent>=0:
+			skeleton.set_bone_parent(i,parent)
+		skeleton.set_bone_rest(i,pivot.transform)
+		skeleton.reset_bone_pose(i)
+	for arm in [1,1+Pattern.STRIDE]:
+		elbows.append(joints[arm])
+		wrists.append(joints[arm+1])
+		fingers.append(joints[arm+2])
+		thumbs.append(joints[arm+15])
+	costume.mesh = FIELD
+	costume.name = "WorkingGloves"
+	costume.skin = skeleton.create_skin_from_rest_transforms()
+	costume.material_override = expression
+	costume.skeleton = NodePath("..")
 	costume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	costume.custom_aabb = AABB(Vector3(-.6,-.76,-.88),Vector3(1.2,1.05,1.1))
+	skeleton.add_child(costume)
+	add_child(cargo)
 	hide()
 
 
-func _cuff(arm: Node3D, role: String) -> void:
-	if secondary:
-		_sew(arm,[[-0.22,0.052,0.054],[-0.195,0.058,0.059]],edging)
-		for i in identity-3:
-			_oval(arm,Vector3(i*0.008,-0.207,-0.056+0.0015*i),Vector3(0.003,0.004,0.003),brass)
-	elif role == "Veil":
-		for i in 3:
-			_sew(arm,[[-0.22+i*0.008,0.053,0.055],[-0.214+i*0.008,0.054,0.056]],bone)
-	elif role == "Tinker":
-		_oval(arm,Vector3(0,-0.181,-0.059),Vector3(0.029,0.029,0.01),brass)
-		_oval(arm,Vector3(0,-0.181,-0.066),Vector3(0.023,0.023,0.008),dark)
-		_welt(arm,Vector3(0,-0.181,-0.075),Vector3(-0.012,-0.17,-0.074),0.004,bone)
-	else:
-		var cover := bone if role == "Keeper" else trim
-		_sew(arm,[[-0.211,0.056,0.058],[-0.162,0.062,0.063]],cover)
-		if role == "Keeper":
-			_strip(arm,Vector3(0,-0.189,-0.062),Vector3(0.031,0.009,0.003),cloth)
-			_strip(arm,Vector3(0,-0.189,-0.062),Vector3(0.009,0.031,0.003),cloth)
+func detail(level: int) -> void:
+	var model := ECONOMY if level==0 else FIELD
+	if costume.mesh!=model:
+		costume.mesh = model
 
 
 func show_cargo(source: Node3D) -> void:
-	if source == held_source:
+	if source==held_source:
 		return
 	held_source = source
+	contact.clear()
 	for child in cargo.get_children():
 		child.hide()
 		child.queue_free()
-	if source == null:
+	cargo.hide()
+	half = Vector3.ONE*.075
+	round_grip = true
+	bounce = Vector3.ZERO
+	if source==null:
 		return
-	# Copy render instances only. An interaction body, animation, light or
-	# script attached to the original prop never enters the camera rig.
+	# Copy render instances only. Exclude lights, scripts and interactions.
 	var pieces: Array = [source] if source is MeshInstance3D else source.get_children()
 	var bounds := AABB()
 	var copies: Array[MeshInstance3D] = []
 	for part in pieces:
-		if not part is MeshInstance3D:
+		if not part is MeshInstance3D or part.mesh==null:
 			continue
 		var copy := MeshInstance3D.new()
 		copy.mesh = part.mesh
-		copy.material_override = part.material_override
+		var mat: Material = part.material_override
+		if mat is StandardMaterial3D:
+			# Retain the world's tint and light from the instrument. Add a
+			# bounded bounce to the camera copy, leaving its shelf untouched.
+			var item := mat.duplicate() as StandardMaterial3D
+			if not item.emission_enabled:
+				item.emission_enabled = true
+				item.emission = item.albedo_color
+				item.emission_energy_multiplier = .34
+			mat = item
+		elif mat is ShaderMaterial and mat.shader==preload("res://assets/materials/whisper.gdshader"):
+			mat = mat.duplicate()
+			mat.set_shader_parameter("cradled",true)
+		copy.material_override = mat
 		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		copy.transform = part.transform if part != source else Transform3D.IDENTITY
+		copy.transform = part.transform if part!=source else Transform3D.IDENTITY
 		var box: AABB = copy.transform*copy.get_aabb()
 		bounds = box if copies.is_empty() else bounds.merge(box)
 		copies.append(copy)
 		cargo.add_child(copy)
+	if copies.is_empty():
+		return
 	for copy in copies:
 		copy.position -= bounds.get_center()
-	cargo.scale = Vector3.ONE*(0.148/maxf(0.1,bounds.get_longest_axis_size()))
+	var longest := maxf(.1,bounds.get_longest_axis_size())
+	var size := clampf(.143+.02*longest,.14,.167)
+	cargo.scale = Vector3.ONE*(size/longest)
+	half = bounds.size*cargo.scale*.5
+	round_grip = copies.size()==1 and copies[0].mesh is SphereMesh
+	if round_grip and copies[0].material_override is ShaderMaterial:
+		bounce = Vector3(.073,.42,.346)
+	elif copies.size()==2 and copies[0].mesh is SphereMesh:
+		bounce = Vector3(.76,.315,.059)
+
+
+func let_go() -> void:
+	release_left = .36
+
+
+func _gesture(actor: EyesSurvivor, reviving: bool, carrying: bool, reduced: bool) -> Vector2:
+	if actor.downed:
+		display_pose = "crawl"
+		var crawl := 0. if reduced or actor.under_care else sin(actor.bob_time*1.38)*.25
+		return Vector2(.65+crawl,.65-crawl)
+	if not reduced and actor.rescued_left>0.:
+		display_pose = "rise"
+		return Vector2(.88,.69)*smoothstep(0.,1.05,actor.rescued_left)
+	if actor.guarding:
+		display_pose = "shield"
+		return Vector2.ONE
+	if reviving:
+		display_pose = "rescue"
+		return Vector2(.93,.86)
+	if carrying:
+		display_pose = "carry"
+		return Vector2(.78,.78)
+	if not reduced and injury_left>0. and not gripping:
+		display_pose = "brace"
+		return Vector2(1.,.28)
+	if gripping:
+		display_pose = "aim"
+		return Vector2(.31,1.06)
+	if release_left>0. and not reduced:
+		display_pose = "throw"
+		return Vector2(.18,.34+.61*smoothstep(0.,.29,release_left))
+	if action_left>0.:
+		display_pose = "use"
+		return Vector2(.64,1.)
+	if not reduced and actor.velocity.length_squared()>32. and actor.is_on_floor():
+		display_pose = "run"
+		return Vector2(.38,.38)
+	display_pose = ""
+	return Vector2.ZERO
 
 
 func step(actor: EyesSurvivor, delta: float, carrying_item: bool, reviving: bool, blocked: bool) -> void:
 	var reduced := actor.motion_reduced
-	action_left = maxf(0.0,action_left-delta)
-	injury_left = maxf(0.0,injury_left-delta)
-	if actor.health < last_health:
-		injury_left = 0.47
-	if actor.ability_left > last_ability:
-		action_left = 0.64
+	action_left = maxf(0.,action_left-delta)
+	release_left = maxf(0.,release_left-delta)
+	injury_left = maxf(0.,injury_left-delta)
+	if actor.health<last_health:
+		injury_left = .47
+	if actor.ability_left>last_ability:
+		action_left = .64
 	last_health = actor.health
 	last_ability = actor.ability_left
-	var aim := Vector2.ZERO
 	if blocked or actor.eliminated or (actor.downed and not actor.can_crawl) or not actor.active:
 		extension = Vector2.ZERO
 		display_pose = ""
 		hide()
 		return
-	if actor.downed:
-		display_pose = "crawl"
-		var crawl := 0.0 if reduced or actor.under_care else sin(actor.bob_time*1.38)*0.25
-		aim = Vector2(0.65+crawl,0.65-crawl)
-	elif not reduced and actor.rescued_left>0.0:
-		display_pose = "rise"
-		aim = Vector2(0.88,0.69)*smoothstep(0.0,1.05,actor.rescued_left)
-	elif actor.guarding:
-		display_pose = "shield"
-		aim = Vector2(1.0,1.0)
-	elif reviving:
-		display_pose = "rescue"
-		aim = Vector2(0.93,0.86)
-	elif carrying_item:
-		display_pose = "carry"
-		aim = Vector2(0.78,0.78)
-	elif not reduced and injury_left > 0.0:
-		display_pose = "brace"
-		aim = Vector2(1.0,0.28)
-	elif gripping:
-		display_pose = "aim"
-		aim = Vector2(0.31,1.06)
-	elif action_left > 0.0:
-		display_pose = "use"
-		aim = Vector2(0.64,1.0)
-	elif not reduced and actor.velocity.length_squared()>32.0 and actor.is_on_floor():
-		display_pose = "run"
-		aim = Vector2(0.38,0.38)
-	extension = aim if reduced else extension.lerp(aim,1.0-exp(-14.0*delta))
-	visible = extension.length_squared()>0.008
+	var aim := _gesture(actor,reviving,carrying_item,reduced)
+	var blend := 1. if reduced else 1.-exp(-14.*delta)
+	extension = extension.lerp(aim,blend)
+	visible = extension.length_squared()>.008
 	if not visible:
-		display_pose = ""
 		return
-	var f := tan(deg_to_rad(actor.camera.fov)*0.5)/0.828
-	scale = Vector3(f,f,1.0)*0.49
-	cargo.visible = carrying_item and display_pose == "carry"
-	cargo.position = Vector3(0,-0.228-0.18*(0.78-extension.x),-0.427)
-	var holding := display_pose in ["carry","rescue","aim"]
+	var f := tan(deg_to_rad(actor.camera.fov)*.5)/.828
+	scale = Vector3(f,f,1.)*.49
+	cargo.visible = carrying_item and display_pose=="carry" and held_source!=null
+	var breath := 0. if reduced else sin(actor.bob_time*1.38)
+	var effort := 1.-clampf(actor.stamina/actor.params.stamina,0.,1.)
+	cargo.position = Vector3(.006*breath,-.218-.33*(.78-extension.x)-.005*breath*breath,-.436+.005*breath)
+	expression.set_shader_parameter("winded",effort)
+	expression.set_shader_parameter("grip",maxf(extension.x,extension.y))
+	expression.set_shader_parameter("injury",1.-actor.health/100.)
+	expression.set_shader_parameter("radiant",bounce if cargo.visible else Vector3.ZERO)
+	expression.set_shader_parameter("light_point",cargo.position)
 	for i in 2:
-		var side := -1. if i == 0 else 1.
-		var amount := extension[i]
-		var sway := 0.0 if reduced else sin(actor.bob_time*1.38)*side
-		var pump := 0.14*sway if display_pose == "run" else 0.014*sway
-		var arm := elbows[i]
-		arm.position = Vector3(side*(0.226+0.014*sway),-(0.418-0.158*amount),-0.055)
-		arm.rotation = Vector3(1.56+amount*0.32+pump,-side*0.073,-side*(0.12+amount*0.22))
-		if display_pose=="shield":
-			arm.position = Vector3(side*0.252,-0.202,-0.075)
-			arm.rotation = Vector3(1.94,-side*0.12,side*0.05)
-		wrists[i].rotation = Vector3(0.08+0.28*amount,side*0.22,-side*(0.26 if holding else 0.13))
-		fingers[i].rotation.z = -side*(0.64 if holding else (0.78 if display_pose == "run" else 0.17))
-		thumbs[i].rotation.y = -side*0.39*amount
-		skeleton.set_bone_pose_position(joints.find(arm),arm.position)
+		_pose(i,breath,1. if display_pose=="carry" else blend)
 	for j in joints.size():
 		skeleton.set_bone_pose_rotation(j,joints[j].quaternion)
+		skeleton.set_bone_pose_position(j,joints[j].position)
+
+
+func _frame(reach: Vector3, roll: float) -> Basis:
+	var up := -reach.normalized()
+	var across := Vector3.RIGHT.slide(up).normalized()
+	return Basis(across,up,across.cross(up))*Basis(Vector3.UP,roll)
+
+
+func _pose(index: int, breath: float, blend: float) -> void:
+	var side := -1. if index==0 else 1.
+	var amount := extension[index]
+	var motion := side*breath
+	var point := Vector3(side*(.174+.014*motion),-.39+.196*amount,-.317-.042*amount)
+	var reach := Vector3(-side*.213,.05,-1.)
+	var roll := side*.06
+	var flex := .22
+	var grasp := .39
+	match display_pose:
+		"carry":
+			# Put the mass between the metacarpals, with the fingers passing
+			# behind the object and the thumbs opposing them on its near face.
+			var span := clampf(half.x,.026,.087)
+			var depth := clampf(half.z,.023,.081)
+			point = cargo.position+Vector3(side*(span+.034),-.022,depth+.005)
+			reach = Vector3(-side*.152,.139,-1.)
+			roll = -side*.07
+			flex = .53
+		"shield":
+			point = Vector3(side*.214,-.18,-.265)
+			reach = Vector3(side*.24,.79,-.67)
+			roll = side*.37
+			flex = .084
+			grasp = .19
+		"rescue":
+			point = Vector3(side*.146,-.228-.05*(.93-amount)+.007*motion,-.346+.02*motion)
+			reach = Vector3(-side*.57,-.09,-1.)
+			roll = side*1.28
+			grasp = .29
+		"brace","rise":
+			point = Vector3(.158*side,-.41+.295*amount,-.303)
+			reach = Vector3(-side*.65,.25,-.68)
+			roll = -side*.85
+			grasp = .34
+		"crawl":
+			point = Vector3(side*.194,-.381+.143*amount,-.31-.113*amount)
+			reach = Vector3(-side*.23,-.19,-1.)
+			roll = side*1.43
+			grasp = .14
+			flex = .08
+		"use":
+			point.x = side*.126
+			roll = side*.87
+			reach = Vector3(-side*.38,.213,-1.)
+			grasp = .59
+		"run":
+			point.y += .051*motion
+			point.z += .063*motion
+			reach = Vector3(-side*.16,.73,-1.)
+			grasp = 1.
+			flex = .67
+		"throw":
+			if index==1:
+				point = Vector3(.142,-.31+.16*amount,-.318-.134*sin(PI*release_left/.36))
+				reach = Vector3(-.25,-.18,-1.)
+				roll = .38
+				flex = .08
+				grasp = .047
+		"aim":
+			if index==1:
+				point = Vector3(.148,-.178,-.321)
+				reach = Vector3(-.155,.18,-1.)
+				roll = -.66
+				flex = .68
+				grasp = .95
+	if display_pose=="":
+		point.y -= .12
+	var axis := _frame(Vector3(-side*.49,.48,-1.),roll*.59)
+	var elbow := elbows[index]
+	elbow.position = elbow.position.lerp(point+axis.y*(Pattern.FOREARM*.001),blend)
+	elbow.quaternion = elbow.quaternion.slerp(axis.get_rotation_quaternion(),blend)
+	var wrist := wrists[index]
+	var hand := _frame(reach,roll)
+	wrist.quaternion = wrist.quaternion.slerp((axis.transposed()*hand).get_rotation_quaternion(),blend)
+	var base := 1+Pattern.STRIDE*index
+	var fan := 1.-clampf(grasp,0.,1.)
+	fingers[index].rotation.z = lerpf(fingers[index].rotation.z,-side*flex,blend)
+	if display_pose=="carry":
+		# The shape is fixed in the space of the hands. Solve once per
+		# object, reuse the 30 rotations while the hands sway together.
+		if contact.size()==index*15:
+			_solve(int(side),point-cargo.position,hand,flex,half,round_grip,contact)
+		for j in 15:
+			joints[base+3+j].quaternion = contact[index*15+j]
+		return
+	if display_pose=="aim" and index==1:
+		if weight_pose.is_empty():
+			var rest := _frame(Vector3.FORWARD,0.)
+			_solve(1,-(rest*Pattern.WEIGHT),rest,flex,Vector3.ONE*Pattern.WEIGHT_RADIUS,true,weight_pose,-.028)
+		for j in 15:
+			var joint := joints[base+3+j]
+			joint.quaternion = joint.quaternion.slerp(weight_pose[j],blend)
+		return
+	for d in 4:
+		var j := base+3+3*d
+		var strength := grasp*(.8+.119*d)
+		if d==0 and display_pose=="use" and index==1:
+			strength = .02
+		var spread := (.122-.084*d)*fan
+		var bend := strength*.55-.163
+		joints[j].rotation = joints[j].rotation.lerp(Vector3(spread,0.,-side*bend),blend)
+		joints[j+1].rotation.z = lerpf(joints[j+1].rotation.z,-side*strength*1.14,blend)
+		joints[j+2].rotation.z = lerpf(joints[j+2].rotation.z,-side*strength*.67,blend)
+	var thumb := thumbs[index]
+	var direction := Vector3(-side*.532,-.55,-.623)
+	var target := Quaternion(Vector3.DOWN,direction.normalized())*Quaternion(Vector3.DOWN,side*.95)
+	thumb.quaternion = thumb.quaternion.slerp(target,blend)
+	joints[base+16].rotation.z = lerpf(joints[base+16].rotation.z,-side*.29,blend)
+	joints[base+17].rotation.z = lerpf(joints[base+17].rotation.z,-side*.27,blend)
+
+
+# In a horizontal section the joints follow chords on the outside of the
+# glass. Tools use a rounded rectangle. Compute a contact on the near
+# half for the thumb and on the far half for each finger. Preserve length
+# even on a narrow grip where opposite tips must stop short of one another.
+func _solve(side: int, wrist: Vector3, hand: Basis, flex: float, size: Vector3, round_item: bool, result: Array[Quaternion], limit := .011) -> void:
+	var web := hand*Basis(Vector3.BACK,-side*flex)
+	for d in 5:
+		var thumb := d==4
+		var forward := 1. if thumb else -1.
+		var parent := hand if thumb else web
+		var at: Vector3 = Pattern.ROOT[d]*.001
+		at.x *= side
+		var root := Vector3.DOWN*Pattern.WEB*.001
+		var pos := wrist+hand*root+web*(at-root) if not thumb else wrist+hand*at
+		var angle := atan2(forward*pos.z,absf(pos.x))
+		for k in 3:
+			var length: float = Pattern.LENGTH[d][k]*.001
+			var target_y := pos.y+(.004 if thumb else .002)
+			var radius := (.013 if thumb else .010) - (.004 if k==2 else 0.)
+			var origin := Vector2(pos.x,pos.z).length()
+			var low := angle
+			var high := 2.45
+			var aim := pos
+			for i in 10:
+				var a := (low+high)*.5
+				var x := cos(a)
+				var z := sin(a)
+				var arc: float
+				if round_item:
+					arc = sqrt(maxf(.0001,pow(size.x+radius,2.)-target_y*target_y))
+				else:
+					var ax := x/maxf(.033,size.x+radius)
+					var az := z/maxf(.03,size.z+radius)
+					arc = pow(pow(ax,4.)+pow(az,4.),-.25)
+				arc = clampf(arc,origin-length*.72,origin+length*.72)
+				aim = Vector3(side*arc*x,target_y,forward*arc*z)
+				if aim.distance_squared_to(pos)<length*length:
+					low = a
+				else:
+					high = a
+			if aim.x*side<limit:
+				aim.x = side*limit
+				aim.z = pos.z+forward*sqrt(maxf(.00001,length*length-pow(aim.x-pos.x,2.)-pow(target_y-pos.y,2.)))
+			var y := (pos-aim).normalized()
+			var z := (Vector3.UP*forward).slide(y).normalized()
+			var basis := Basis(y.cross(z),y,z)
+			result.append((parent.transposed()*basis).get_rotation_quaternion())
+			parent = basis
+			pos -= y*length
+			angle = atan2(forward*pos.z,absf(pos.x))

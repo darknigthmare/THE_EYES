@@ -32,7 +32,17 @@ func _run() -> void:
 	var kit = game.kit
 	await physics_frame
 	_check(kit.thrower.aim(false) and kit.thrower.held.visible and game.gloves.gripping,"aim pose uses a physical weight")
+	var hands = game.gloves
+	hands.step(player,.5,false,false,false)
+	_check(hands.weight_pose.size()==15 and hands.display_pose=="aim","one handed grasp uses the five right digits")
+	_check(kit.thrower.held.get_parent()==hands.wrists[1] and kit.thrower.held.position==hands.Pattern.WEIGHT,"the fitted weight stays on the right wrist")
+	var lead = kit.thrower.held.material_override
+	_check(lead.get_shader_parameter("probe")==false,"one brass band on a sounding piece")
 	kit.cancel()
+	_check(kit.thrower.aim(true) and kit.thrower.held.material_override.get_shader_parameter("probe")==true,"twin bands on a probe")
+	_check(lead.get_shader_parameter("probe")==false,"the two metals remain independent")
+	kit.cancel()
+	_check(hands.release_left==0.,"cancelling never throws")
 	_check(not kit.thrower.held.visible and not game.gloves.gripping,"weight and hand cleared")
 	_check(kit.at_rack() and kit.available.has("brace") and not kit.available.has("probe"),"appropriate supply at entry")
 	kit.toggle_lamp()
@@ -73,10 +83,14 @@ func _run() -> void:
 	_check(kit.dressing==0.0 and kit.bandages==1,"movement interrupts without consuming")
 	kit._start_dressing()
 	player.health = 54.0
+	hands.let_go()
+	hands.step(player,.08,false,false,false)
+	_check(hands.display_pose=="brace","a wound takes precedence over a throw follow-through")
 	kit.step(0.1)
 	_check(kit.dressing==0.0 and kit.bandages==1,"damage interrupts")
 	kit._start_dressing()
 	kit.step(3.0)
+	hands.step(player,3.0,false,false,false)
 	Input.action_release("dress")
 	_check(kit.bandages==0 and player.health==78.0,"continuous channel restores 24")
 	player.global_position = EyesArena.SPAWN
@@ -96,6 +110,16 @@ func _run() -> void:
 	var expected: Vector3 = stone.preview
 	_check(stone.dots.visible and stone.dots.multimesh.visible_instance_count>2,"visible arc")
 	_check(stone.release(),"release")
+	_check(stone.weight.material_override==lead and not stone.held.visible,"visible metal follows the flight")
+	hands.step(player,.08,false,false,false)
+	_check(hands.display_pose=="throw","one release gesture")
+	hands.step(player,.41,false,false,false)
+	_check(hands.display_pose!="throw" and hands.release_left==0.,"throw ends without a second projectile")
+	player.motion_reduced = true
+	hands.let_go()
+	hands.step(player,.08,false,false,false)
+	_check(hands.display_pose!="throw","reduced motion skips the follow-through")
+	player.motion_reduced = false
 	for i in 120:
 		kit.step(1./60)
 	_check(not stone.flying and stone.last_impact.is_finite() and stone.last_impact.distance_to(expected)<0.12,"preview matches world flight")

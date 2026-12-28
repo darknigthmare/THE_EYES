@@ -43,6 +43,22 @@ mesh and react independently. The same skeleton drives three
 mesh resolutions. Changing detail keeps the capsule, health and interactions
 unchanged. See the [portrait comparisons](../qa/beneath/README.md).
 
+### First-person hands in the current branch
+
+The wristwatch follows the survivor’s remaining stamina. The cuffs, exposed
+skin, fastenings and sleeve dye follow the selected identity. The two hands
+share a rig with three joints in each finger. A new pickup fits the pads to
+the outside of the glass or the width of the carried piece. A brass weight
+has a single knurled band and the iron probe has two. Both use the same
+geometry and markings in the hand, in flight and on a guest’s screen.
+
+These gestures are cosmetic. Dropping, passing, throwing, rescue and the
+ability cooldown remain authoritative. The hand disappears over a puzzle
+and during incapacitation without crawl. Reduced motion keeps the grip and
+removes the recoil and sway. Low detail changes mesh density while retaining
+the full pose and the visible number on a Whisper. The live stamina bar and
+the action prompt remain available independently of the watch.
+
 ## 01 — Mara Vale, the surveyor
 
 **Archetype:** Veil. Mara measured abandoned public buildings before her disappearance. She treats every room as a question about load, access, and what has been concealed. Her arrival memory ends at a doorway that did not appear on her drawing. She wants to prove that the Observance is a constructed place and therefore can be escaped.

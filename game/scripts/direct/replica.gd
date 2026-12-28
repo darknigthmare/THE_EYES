@@ -387,7 +387,7 @@ func input(event: InputEvent) -> void:
 	elif event.is_action_released("tool") and game.kit.thrower.aiming:
 		game.kit.thrower.cancel_aim()
 		link.send_action("tool",last.own.gear.utility)
-		game.gloves.action_left = 0.41
+		game.gloves.let_go()
 	elif event.is_action_pressed("squad_work") or event.is_action_pressed("squad_follow") or event.is_action_pressed("squad_hold"):
 		game.ui.toast("The host gives orders. Send a team signal instead.",2.0)
 

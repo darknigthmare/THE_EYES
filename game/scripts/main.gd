@@ -384,6 +384,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 		gloves = HandRig.new()
 		player.camera.add_child(gloves)
 		gloves.fit(player)
+		gloves.detail(ui.settings.quality)
 		gloves.expression.set_shader_parameter("finish",chronicle.snapshot().finish)
 		actors.append(player)
 		if not player.footstep.is_connected(_player_step):
@@ -2365,6 +2366,8 @@ func _update_hud() -> void:
 
 func _apply_settings(values: Dictionary, save: bool = true) -> void:
 	picture.apply(self,values)
+	if gloves!=null:
+		gloves.detail(values.quality)
 	soundscape.captions.enabled = values.captions
 	if not values.captions:
 		soundscape.captions.clear()

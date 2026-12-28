@@ -5,7 +5,6 @@ shader_type spatial;
 uniform sampler2D wear : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D relief : hint_normal, repeat_enable, filter_linear_mipmap;
 
-uniform bool view_model = false;
 uniform bool witness = false;
 uniform float sift : hint_range(0.0,1.0) = 0.0;
 uniform float ash : hint_range(0.0,1.0) = 0.0;
@@ -198,10 +197,6 @@ void fragment() {
 		ALBEDO *= mix(1.,.04+.61*trace,ash);
 		EMISSION += vec3(.54,.47,.38)*(.017*rim+ash*(.024+.14*trace+.05*rim))*(1.-crack);
 		ALBEDO *= 1.0-smoothstep(trace-.24,trace+.24,sift)*.94;
-	}
-	if (view_model) {
-		// Floor bounce, restricted to first-person fabric. No world light.
-		EMISSION = dye*vec3(.54,.65,.67)*(.62+.38*max(0.,NORMAL.y))+.037*vec3(.37,.69,.64)*max(0.,NORMAL.y);
 	}
 	ROUGHNESS = clamp(rough,.0,1.);
 	SPECULAR = spec;

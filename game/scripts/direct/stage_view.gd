@@ -39,7 +39,7 @@ func _supplies(team: Dictionary) -> void:
 		var id: int = row[0]
 		present.append(id)
 		if not weights.has(id):
-			var material: Material = game.arena.mats.iron if row[2] else game.arena.mats.brass
+			var material: Material = preload("res://scripts/signal_throw.gd").metal(row[2])
 			weights[id] = game.arena.sphere(row[1],0.067,material,game.kit)
 		weights[id].global_position = row[1]
 	for id in weights.keys():

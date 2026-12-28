@@ -2,6 +2,8 @@ extends Node3D
 ## Aiming and travel share one ballistic curve. Recheck every travelled
 ## segment so a gate closing after release still stops the throw.
 
+const Pattern = preload("res://scripts/glove_pattern.gd")
+static var metals: Dictionary = {}
 const GRAVITY := Vector3.DOWN*18.0
 const STEP := 1.0/15.0
 const SEGMENTS := 30
@@ -22,10 +24,21 @@ var heard := false
 var ready_left := 0.0
 
 
+static func metal(iron: bool) -> ShaderMaterial:
+	if not metals.has(iron):
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://assets/materials/plummet.gdshader")
+		mat.set_shader_parameter("patina",preload("res://assets/materials/oxide_base.png"))
+		mat.set_shader_parameter("cuts",preload("res://assets/materials/oxide_normal.png"))
+		mat.set_shader_parameter("probe",iron)
+		metals[iron] = mat
+	return metals[iron]
+
+
 func configure(controller, carrier: EyesSurvivor = null) -> void:
 	game = controller
 	actor = game.player if carrier==null else carrier
-	weight = game.arena.sphere(Vector3.ZERO,0.067,game.arena.mats.brass,self)
+	weight = game.arena.sphere(Vector3.ZERO,0.067,metal(false),self)
 	add_child(dots)
 	if actor!=game.player:
 		reset()
@@ -42,7 +55,9 @@ func configure(controller, carrier: EyesSurvivor = null) -> void:
 	dots.multimesh = path
 	dots.material_override = EyesArena.material(Color("e2d5a5"),0.6,0.0,0.65)
 	dots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	held = game.arena.sphere(Vector3(-0.056,-0.076,0),0.045,game.arena.mats.brass,game.gloves.wrists[1])
+	held = game.arena.sphere(Pattern.WEIGHT,Pattern.WEIGHT_RADIUS,metal(false),game.gloves.wrists[1])
+	(held.mesh as SphereMesh).radial_segments = 40
+	(held.mesh as SphereMesh).rings = 20
 	held.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	reset()
 
@@ -64,7 +79,7 @@ func aim(as_probe: bool) -> bool:
 		return true
 	held.show()
 	game.gloves.gripping = true
-	held.material_override = game.arena.mats.iron if probe else game.arena.mats.brass
+	held.material_override = metal(probe)
 	dots.show()
 	return true
 
@@ -101,6 +116,9 @@ func release() -> bool:
 	heard = false
 	flying = true
 	last_impact = Vector3.INF
+	if actor==game.player:
+		game.gloves.let_go()
+	weight.material_override = metal(probe)
 	weight.global_position = origin
 	weight.show()
 	return true

@@ -178,6 +178,18 @@ tear line in `corner`, the charge in `focus`, and the two lid margins in
 pitch range. Actual payment, eye closure and reopening are checked in
 `test_director.gd`, `test_eye_lessons.gd` and `test_presentation.gd`.
 
+### Hands and pickups
+
+Use `capture_gloves.gd` with a native renderer and an absolute output folder.
+It stages the glass at two detail levels and two fields of view, the Crown,
+ember and cell, the two weights, interaction, guard, injury and rescue.
+`QA_GLOVE` records visible primitives and draws from an isolated viewport
+containing a second instance of the same glove rig. This excludes the room,
+equipment, interface and world shadows. Renderers may include extra passes.
+For the actual mesh budgets use `test_cast.gd`. That suite also checks
+the joint weights, changes detail during a carry and verifies pad contact.
+`test_field_kit.gd` covers the throw, injury and reduced motion priorities.
+
 ### Beneath the Seals
 
 Four staged fixtures add 37 images. Portraits records the two casts, a

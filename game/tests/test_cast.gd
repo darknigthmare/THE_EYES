@@ -16,6 +16,56 @@ func _check(ok: bool, label: String) -> void:
 		push_error(label)
 
 
+func _glove_mesh(hand) -> void:
+	var model: ArrayMesh = hand.costume.mesh
+	var data := model.surface_get_arrays(0)
+	var joints: PackedInt32Array = data[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = data[Mesh.ARRAY_WEIGHTS]
+	var tangents: PackedFloat32Array = data[Mesh.ARRAY_TANGENT]
+	var vertices: int = data[Mesh.ARRAY_VERTEX].size()
+	_check(hand.joints.size()==37 and hand.skeleton.get_bone_count()==37,"37 matching rig pivots")
+	var low: bool = model==hand.ECONOMY
+	var budget := 14500 if low else 55000
+	var limit := 9000 if low else 35000
+	_check(model.get_surface_count()==1 and data[Mesh.ARRAY_INDEX].size()/3<budget and vertices<limit,"one shared close-up mesh inside the geometry budget")
+	_check(hand.costume.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"no shadow in the play space")
+	_check(joints.size()==vertices*4 and weights.size()==vertices*4 and tangents.size()==vertices*4,"four weights and tangent frame per vertex")
+	var covered := {}
+	var valid := true
+	for i in vertices:
+		var total := 0.
+		for j in 4:
+			var at := i*4+j
+			if not is_finite(tangents[at]) or joints[at]<0 or joints[at]>=37:
+				valid = false
+			if weights[at]>0.:
+				covered[joints[at]] = true
+			total += weights[at]
+		if absf(total-1.)>.0001 or not data[Mesh.ARRAY_NORMAL][i].is_normalized():
+			valid = false
+			break
+	_check(valid and covered.size()==36,"all moving bones are weighted and finite")
+
+
+func _contact(hand, glass: bool) -> void:
+	var to_grip: Transform3D = hand.global_transform.affine_inverse()
+	var centre: Vector3 = hand.cargo.position
+	_check(hand.contact.size()==30,"one rotation for each of the 30 phalanges")
+	for i in 2:
+		for d in 5:
+			var first: int = 4+hand.Pattern.STRIDE*i+3*d
+			var pivot: Node3D = hand.joints[first+2]
+			var tip: Vector3 = to_grip*pivot.to_global(Vector3.DOWN*hand.Pattern.LENGTH[d].z*.001)-centre
+			var side := 1. if i==1 else -1.
+			_check(tip.is_finite() and tip.x*side>.006,"fingers keep their side of the grip")
+			if glass:
+				_check(tip.length()>hand.half.x and tip.length()<hand.half.x+.013,"pads contact the outer glass")
+				_check((tip.z>0.)==(d==4),"thumb opposes four fingers")
+			for k in 3:
+				var joint: Node3D = hand.joints[first+k]
+				_check(joint.basis.determinant()>.999 and joint.basis.determinant()<1.001,"no scaling at a phalanx")
+
+
 func _run() -> void:
 	var game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
@@ -26,6 +76,8 @@ func _run() -> void:
 	game.set_physics_process(false)
 	var cast: Dictionary = {}
 	_check(game.ui.role_select.item_count == 8,"eight people offered")
+	game.ui.settings.quality = 0
+	game._apply_settings(game.ui.settings,false)
 	for i in 8:
 		game.ui.role_select.select(i)
 		game.ui.role_select.item_selected.emit(i)
@@ -39,6 +91,15 @@ func _run() -> void:
 			unique[member.display_name] = true
 		_check(unique.size()==5 and game.bots.size()==4,"duplicate-free squad")
 		var hand = game.gloves
+		if i==0:
+			_check(hand.costume.mesh==hand.ECONOMY,"low detail takes effect at first spawn")
+			_glove_mesh(hand)
+			var skin: Skin = hand.costume.skin
+			game.ui.settings.quality = 2
+			game._apply_settings(game.ui.settings,false)
+			_check(hand.costume.mesh==hand.FIELD and hand.costume.skin==skin,"high detail keeps the same skeleton")
+			_glove_mesh(hand)
+		_check(hand.expression.get_shader_parameter("identity")==i,"skin and clothing follow identity")
 		_check(hand.identity == i and hand.get_parent() == actor.camera,"matching clothing and hand rig")
 		_check(hand.costume.mesh.get_surface_count()==1 and hand.find_children("*","CollisionObject3D",true,false).is_empty(),"one cosmetic surface")
 		hand.step(actor,0.3,true,false,false)
@@ -83,6 +144,14 @@ func _run() -> void:
 			game.gloves.show_cargo(source)
 			game.gloves.step(game.player,0.5,true,false,false)
 			_check(game.gloves.cargo.visible and game.gloves.cargo.get_child_count()>0,item+" visible while carrying")
+			_contact(game.gloves,item=="whisper")
+			var pose: Array = game.gloves.contact.duplicate()
+			game.gloves.detail(0)
+			_check(game.gloves.costume.mesh==game.gloves.ECONOMY and game.gloves.cargo.get_child_count()>0,"lowering detail retains the prop")
+			game.gloves.detail(2)
+			game.player.bob_time += 1.17
+			game.gloves.step(game.player,0.2,true,false,false)
+			_check(game.gloves.contact==pose,"the solve stays stable during travel")
 			_check(source.global_transform == original,item+" shelf unchanged")
 			_check(game.gloves.cargo.find_children("*","CollisionObject3D",true,false).is_empty(),item+" no helper colliders")
 			game.trial_world.release(game.player)
