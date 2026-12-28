@@ -173,6 +173,20 @@ func _lower() -> void:
 		var distance := Vector2(light.global_position.x-zone.x,light.global_position.z-zone.z).length()
 		if distance<=RADIUS+1.5 and game.has_sight(zone+Vector3.UP*0.75,light.global_position):
 			fixtures[light] = light.light_energy
+	# At most one idle cell loses its throw. The number, lit refuges and
+	# carried lights run on a different circuit and are never switched.
+	if game.director.trial_for_slot("silent")=="light":
+		var nearest := RADIUS*RADIUS
+		var candidate: OmniLight3D
+		for cell: Node3D in game.apparatus.third.cell_nodes:
+			if not cell.is_visible_in_tree():
+				continue
+			var distance := cell.global_position.slide(Vector3.UP).distance_squared_to(zone.slide(Vector3.UP))
+			if distance<nearest and game.has_sight(zone+Vector3.UP*.75,cell.global_position):
+				candidate = cell.get_node("Flame")
+				nearest = distance
+		if candidate!=null:
+			fixtures[candidate] = candidate.light_energy
 	dark_left = OUTAGE
 	rim.material_override = game.arena.mats.brass
 	game.soundscape.play_at("switchgear",zone,0.97,-9)
@@ -239,7 +253,7 @@ func distracted(actor: EyesSurvivor, delta: float) -> bool:
 	if witness==null or game.director.phase!="hunt" or not actor.is_bot or actor.aiding:
 		return false
 	var id := actor.get_instance_id()
-	if actor.carrying>=0 or actor.gaze>10 or actor.invulnerability>0 or actor.respawn_shield>0:
+	if actor.carrying>=0 or game.trial_world.has_cargo(actor) or actor.gaze>10 or actor.invulnerability>0 or actor.respawn_shield>0:
 		attention[id] = 0.0
 		return false
 	var chest := witness.global_position+Vector3.UP*1.17
@@ -280,6 +294,9 @@ func view(actor: EyesSurvivor, seated: bool) -> Dictionary:
 	else:
 		info.notice = "BLACKOUT    /    %.1fs     L   LAMP"%dark_left
 		info.fade = amount*(1.0-smoothstep(RADIUS-1.6,RADIUS+0.35,distance))
-		if game.kit!=null and game.kit.beam.visible:
-			info.fade *= 0.29
+		if game.trial_world.third.in_refuge(actor):
+			info.notice = "REFUGE   /   LIGHT HOLDS"
+			info.fade *= .12
+		elif actor.lamp!=null and actor.lamp.visible:
+			info.fade *= .29
 	return info

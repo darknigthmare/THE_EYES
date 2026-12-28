@@ -42,6 +42,25 @@ then change sockets to verify that the operator remains exposed from
 the side. Rejoin during a reversal and check the pressure pointer against
 the authoritative fraction, including the last locked detent.
 
+### Western supply circuit
+
+Combine `DT_ThirdTrialDefaults` and `DT_RefugeDefaults.observatory`. Keep the
+personal cell charge, field battery seconds and cold timer separate. On the
+server, resolve life and ownership, trace to a lit refuge within 300 cm,
+then apply recharge or drain once per survivor. Use the inspection light's
+origin, direction, half-angle and range for shared heat. Require a clear
+Visibility trace. A rendered shadow or a client's exposure value never
+determines shelter. Clear the shiver latch only after warming to zero,
+returning a cell or banking it. In a drill skip cold entirely.
+
+Drive the carried material's charge from the same actor value as the
+gauge. Replicate aligned lamps as persistent bits and drive the twelve
+boundary indicators through one ISM component per location. Send private
+warmth and timing data only to the carrier. Send a shiver as a world
+sound snapped to 600 cm on the floor plane without an actor reference.
+Test a wall, an oblique beam, power failure during pickup, two carriers,
+an empty battery, a late arrival and both graphics extremes in PIE.
+
 ## Enhanced Input
 
 Create `IMC_Common`, `IMC_Survivor`, `IMC_Eye`, `IMC_Watch` and `IMC_Echo`. The binding table uses context bits 1 for a survivor, 2 for the Eye, 4 for spectating and 8 for Echo answers. `QuickMenu` is a route through the command list. Leave that device mapping empty.

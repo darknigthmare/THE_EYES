@@ -229,6 +229,22 @@ Create **ST_ThirdTrialDefaultsRow** for 1 rows.
 | WrongNoise | Float |
 | BotObservationSeconds | Float |
 
+## [DT_RefugeDefaults](DT_RefugeDefaults.csv)
+
+Create **ST_RefugeDefaultsRow** for 1 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| WarningAtSeconds | Float |
+| FrostAtSeconds | Float |
+| SoundAtSeconds | Float |
+| WarmRate | Float |
+| SharedRadiusCm | Float |
+| TeamHalfAngle | Float |
+| SoloHalfAngle | Float |
+| FieldLampSeconds | Float |
+| FieldRefillPerSecond | Float |
+
 ## [DT_SquadDefaults](DT_SquadDefaults.csv)
 
 Create **ST_SquadDefaultsRow** for 1 rows.
@@ -384,7 +400,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 83 rows.
+Create **ST_SoundCueRow** for 86 rows.
 
 | Member | Blueprint type |
 | --- | --- |

@@ -60,11 +60,17 @@ Odd teams assign one person a movable anchor sled. Solo practice uses that sled 
 
 ## T04 — Light in the Darkness
 
-**Implementation boundary:** the local Godot v0.4 observatory subset is implemented; see [The Third Observance](14_THIRD_OBSERVANCE.md) and its [verification report](../qa/V0_4_VERIFICATION.md). The complete realm-specific design below remains broader than that subset.
+**Status / realm:** playable observatory contract. The island network in the Void of Despair remains planned. **Skill:** resource management and route discovery. **Goal:** connect three refuge lamps and reach the lit exit.
 
-**Status / realm:** prototype subset implemented; production realm Void of Despair remains planned. **Skill:** resource management and route discovery. **Goal:** connect three refuge lamps and reach the lit exit.
+In the western bay, numbered cells fit three matching lanterns. Hold the use control for two still seconds with a positive charge. The unlit glass fills as alignment proceeds. Motion, release, interruption and depletion cancel partial work. A banked refuge stays lit through escape. The north-west station always supplies light.
 
-The arena is a network of stone islands connected by wide dark causeways. A handheld lamp reveals symbols, hazard edges, and phantom silhouettes. Its charge is finite, but refill stations exist at each permanent refuge. Darkness reduces information; it does not make the floor collision disappear. Critical ledges retain a minimum contrast outline.
+A carrier starts with a personal 100-unit supply. Carrying outside the ring costs four units per second. A refuge within three metres and in clear sight returns twelve per second, even with empty hands. The separate 35-second inspection lamp refills by four seconds per second when switched off in that same light. A wall breaks contact. Lit refuges clear a light siphon and shelter occupants during a blackout. A warned outage can dim one nearby idle cradle for the standard seven seconds. No deposited lamp goes out.
+
+The glass in the hands, the gauge and the four local plates show charge or work. On the floor plan a square marks an available cell and a circle marks its matching lamp. A second circle marks a live supply. These readings belong to survivors. The Eye sees the actual scene.
+
+During a match the carrier gets a cold warning after five seconds alone. Frost starts at eight seconds, with a timed text cue even in reduced motion. At eighteen seconds one shiver carries to nearby listeners. It reports a six-metre sector for 3.5 seconds and deals no damage. Warming clears three seconds of exposure per second. A new sound requires a full recovery or a new pickup. Staying within sight of a second charged carrier within three metres, standing in a live inspection beam or switching on one's own lamp all warm the carrier. Only a refuge refills cell charge. The Workshop retains the fuel puzzle without the cold or the Eye.
+
+**Full realm direction.** The arena is a network of stone islands connected by wide dark causeways. A handheld lamp reveals symbols, hazard edges, and phantom silhouettes. Its charge is finite, but refill stations exist at each permanent refuge. Darkness reduces information; it does not make the floor collision disappear. Critical ledges retain a minimum contrast outline.
 
 Players find a power cell, carry it to a refuge, and complete a short alignment interaction. Each activated refuge becomes a permanent checkpoint with a small safe radius. The baseline trial lasts 150 seconds. Standing outside any lit zone slowly increases chill after a warning; returning to light stops it. Immediate unavoidable damage from a global blackout is prohibited.
 

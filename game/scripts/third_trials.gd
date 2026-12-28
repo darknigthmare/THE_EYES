@@ -10,6 +10,10 @@ const LIGHT_CAPACITY: float = 100.0
 const LIGHT_DRAIN_PER_SECOND: float = 4.0
 const LIGHT_RECHARGE_PER_SECOND: float = 12.0
 const LIGHT_HOLD_SECONDS: float = 2.0
+const COLD_WARNING := 5.
+const COLD_START := 8.
+const COLD_SHIVER := 18.
+const WARM_RATE := 3.
 const STRINGS_HOLD_SECONDS: float = 2.0
 const STRINGS_CATCH_SECONDS: float = 3.0
 const CHIMES_COMMAND_SECONDS: float = 0.45
@@ -26,6 +30,9 @@ var light_cells: Dictionary = {}
 var light_lit: Array[bool] = [false, false, false]
 var light_charge: Dictionary = {}
 var light_holds: Dictionary = {}
+var exposure := {}
+var warmth := {}
+var shivered := {}
 var strings_stage: int = 0
 var strings_layout: Array[int] = []
 var strings_half: int = 0
@@ -50,6 +57,9 @@ func configure(seed_value: int, mapping: Dictionary) -> void:
 	light_cells.clear()
 	light_lit.assign([false, false, false])
 	light_charge.clear()
+	exposure.clear()
+	warmth.clear()
+	shivered.clear()
 	light_holds.clear()
 	strings_stage = 0
 	strings_cooldown = 0.0
@@ -163,6 +173,31 @@ func update_light_charge(actor_id: int, delta: float, in_refuge: bool) -> float:
 	return next
 
 
+# Carrying an isolated cell cools the glass. One involuntary sound per
+# uninterrupted exposure, with a warning and a way to warm up at any time.
+func light_contact(id: int, delta: float, source: String) -> void:
+	if not _can_act("silent","light") or not _valid_delta(delta) or carried_cell(id)<0:
+		return
+	warmth[id] = source
+	var t := float(exposure.get(id,0.))
+	if source.is_empty():
+		t = minf(COLD_SHIVER,t+delta)
+	else:
+		t = maxf(0.,t-delta*WARM_RATE)
+	exposure[id] = t
+	if t<=EPSILON:
+		shivered.erase(id)
+	elif t>=COLD_SHIVER-EPSILON and not shivered.has(id):
+		shivered[id] = true
+		event_raised.emit("light_shiver",{"actor_id":id})
+
+
+func _clear_chill(id: int) -> void:
+	exposure.erase(id)
+	warmth.erase(id)
+	shivered.erase(id)
+
+
 func update_light_hold(actor_id: int, lamp: int, delta: float, valid: bool) -> bool:
 	if not _can_act("silent", "light") or actor_id <= 0 or not _valid_delta(delta):
 		return false
@@ -178,6 +213,7 @@ func update_light_hold(actor_id: int, lamp: int, delta: float, valid: bool) -> b
 		return false
 	light_lit[lamp] = true
 	light_cells.erase(actor_id)
+	_clear_chill(actor_id)
 	light_holds.erase(actor_id)
 	event_raised.emit("light_deposit", {"actor_id": actor_id, "cell": lamp, "lamp": lamp, "lit": light_lit.count(true), "required": 3})
 	if not light_lit.has(false):
@@ -278,6 +314,7 @@ func interrupt_all() -> void:
 func release_actor(actor_id: int) -> Dictionary:
 	var cell: int = carried_cell(actor_id)
 	light_cells.erase(actor_id)
+	_clear_chill(actor_id)
 	interrupt_actor(actor_id)
 	if cell >= 0:
 		event_raised.emit("light_released", {"actor_id": actor_id, "cell": cell})

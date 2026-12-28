@@ -19,9 +19,12 @@ var selection
 var age: float = 0.0
 var cell_nodes: Array[Node3D] = []
 var lamp_cores: Array[MeshInstance3D] = []
-var lamp_rings: Array[MeshInstance3D] = []
+var lamp_rings: Array[MultiMeshInstance3D] = []
 var lamp_lights: Array[OmniLight3D] = []
 var lamp_labels: Array[Label3D] = []
+var legends: Array = []
+var levels := [-1.,-1.,-1.]
+var lamp_levels := [-1.,-1.,-1.]
 var light_board: Label3D
 var strings_board: Label3D
 var ropes: Array[MeshInstance3D] = []
@@ -67,49 +70,113 @@ func _label(value: String, point: Vector3, color: Color, size_value: int, parent
 	return label
 
 
-func _lantern(parent: Node3D, index: int, height: float = 1.0) -> Node3D:
-	var lantern: Node3D = Node3D.new()
+func _chimney(parent: Node3D, portable: bool) -> MeshInstance3D:
+	var height := .36 if portable else .695
+	var glass := ShaderMaterial.new()
+	glass.shader = preload("res://assets/materials/hurricane.gdshader")
+	glass.set_shader_parameter("patina",preload("res://assets/materials/oxide_base.png"))
+	glass.set_shader_parameter("relief",preload("res://assets/materials/oxide_normal.png"))
+	glass.set_shader_parameter("height",height)
+	glass.set_shader_parameter("portable",portable)
+	var part := arena.cylinder(Vector3.ZERO if portable else Vector3.UP*1.117,.174 if portable else .343,height,glass,parent)
+	(part.mesh as CylinderMesh).radial_segments = 48
+	part.name = "Chimney"
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return part
+
+
+func _lantern(parent: Node3D, index: int, height: float) -> Node3D:
+	var lantern := Node3D.new()
 	lantern.name = "CellLantern"
 	lantern.position.y = height
 	parent.add_child(lantern)
-	arena.cylinder(Vector3(0, -0.28, 0), 0.28, 0.12, arena.mats.brass, lantern)
-	arena.cylinder(Vector3(0, 0.28, 0), 0.28, 0.12, arena.mats.brass, lantern)
-	var core: MeshInstance3D = arena.sphere(Vector3.ZERO, 0.18, arena.mats.amber, lantern)
-	core.scale.y = 1.35
-	for side: int in range(4):
-		var angle: float = side * TAU / 4.0
-		arena.cylinder(Vector3(cos(angle) * 0.22, 0, sin(angle) * 0.22), 0.035, 0.56, arena.mats.brass, lantern)
-	var handle: MeshInstance3D = arena.ring(Vector3(0, 0.48, 0), 0.13, 0.17, arena.mats.brass, lantern)
-	handle.rotation_degrees.x = 90
-	var identity: Label3D = _label(str(index + 1), Vector3(0, 0.0, 0.28), Color("fff1c7"), 21, lantern)
+	arena.workshop.mount(lantern,preload("res://assets/works/hurricane.res"),"Burner")
+	var globe := _chimney(lantern,true)
+	globe.material_override.set_shader_parameter("charge",1.)
+	var identity: Label3D = arena.workshop.legend(lantern,Vector3(0,-.224,.242),str(index+1),.115)
 	identity.name = "CellIdentity"
+	var bulb := arena.light(Vector3.UP*.13,Color("ffb16b"),.87,2.41,lantern)
+	bulb.name = "Flame"
+	bulb.omni_attenuation = .75
 	return lantern
 
 
+func _markers() -> MultiMesh:
+	var model := BoxMesh.new()
+	model.size = Vector3(.054,.012,.102)
+	var marks := MultiMesh.new()
+	marks.mesh = model
+	marks.transform_format = MultiMesh.TRANSFORM_3D
+	marks.instance_count = 12
+	for i in 12:
+		var basis := Basis(Vector3.UP,i*TAU/12.)
+		marks.set_instance_transform(i,Transform3D(basis,basis*Vector3(0,.048,2.861)))
+	return marks
+
+
 func _build_light() -> void:
-	var base: Node3D = _root(BASE_REFUGE, "PermanentRefuge")
-	arena.ring(Vector3(0, 0.09, 0), 2.9, 3.0, arena.mats.cyan, base)
-	_label("PERMANENT REFUGE\nRECHARGE YOUR LANTERN HERE", Vector3(0, 2.2, 1.3), Color("b0e8d9"), 16, base)
-	light_board = _label("", Vector3(0, 3.75, 0), Color("e4dfc8"), 18, base)
-	for index: int in range(3):
-		var shelf: Node3D = _root(CELL_POSITIONS[index], "PowerCell%d" % [index + 1])
-		arena.cylinder(Vector3(0, 0.33, 0), 0.46, 0.66, arena.mats.dark, shelf)
-		arena.ring(Vector3(0, 0.7, 0), 0.34, 0.46, arena.mats.brass, shelf)
-		cell_nodes.append(_lantern(shelf, index, 1.15))
-		_label("CELL %d → REFUGE %d" % [index + 1, index + 1], Vector3(0, 2.15, 0), Color("e7cc9c"), 15, shelf)
-		var lamp: Node3D = _root(LAMP_POSITIONS[index], "RefugeLamp%d" % [index + 1])
-		arena.cylinder(Vector3(0, 0.18, 0), 0.65, 0.36, arena.mats.dark, lamp)
-		arena.cylinder(Vector3(0, 1.1, 0), 0.12, 2.0, arena.mats.brass, lamp)
-		arena.cylinder(Vector3(0, 2.2, 0), 0.4, 0.15, arena.mats.brass, lamp)
-		var top: MeshInstance3D = arena.cylinder(Vector3(0, 3.0, 0), 0.55, 0.4, arena.mats.brass, lamp)
-		(top.mesh as CylinderMesh).top_radius = 0.05
-		for side: int in range(4):
-			var angle: float = side * TAU / 4.0
-			arena.cylinder(Vector3(cos(angle) * 0.32, 2.55, sin(angle) * 0.32), 0.035, 0.7, arena.mats.brass, lamp)
-		lamp_cores.append(arena.sphere(Vector3(0, 2.55, 0), 0.26, arena.mats.dark, lamp))
-		lamp_rings.append(arena.ring(Vector3(0, 0.1, 0), 2.88, 3.0, arena.mats.dark, lamp))
-		lamp_lights.append(arena.light(Vector3(0, 2.5, 0), Color("90e1bf"), 0, 5.5, lamp))
-		lamp_labels.append(_label("", Vector3(0, 3.65, 0), Color("d8e5d7"), 16, lamp))
+	var works = arena.workshop
+	var band := _markers()
+	for index: int in range(-1,3):
+		var home := index==-1
+		if not home:
+			var shelf := _root(CELL_POSITIONS[index],"PowerCell%d"%(index+1))
+			works.mount(shelf,preload("res://assets/works/cell_dock.res"),"Dock")
+			for side in 4:
+				works.legend(shelf,Vector3(0,.516,.378),"CELL\n0%d"%(index+1),.115,side*PI/2.)
+			cell_nodes.append(_lantern(shelf,index,1.252))
+		var lamp := _root(BASE_REFUGE if home else LAMP_POSITIONS[index],"PermanentRefuge" if home else "RefugeLamp%d"%(index+1))
+		if not home:
+			works.mount(lamp,preload("res://assets/works/lamp_post.res"),"Post")
+		var case: MeshInstance3D = works.mount(lamp,preload("res://assets/works/lantern.res"),"Refuge",Vector3.UP*1.425)
+		var core := _chimney(case,false)
+		var labels: Array[Label3D] = []
+		for side in 4:
+			labels.append(works.legend(case,Vector3(0,.274,.524),"RECHARGE\nSAFE LIGHT" if home else "",.078 if home else .072,side*PI/2.))
+		works.mount(lamp,preload("res://assets/works/boundary.res"),"Threshold").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var pins := MultiMeshInstance3D.new()
+		pins.multimesh = band
+		pins.material_override = arena.mats.cyan
+		pins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lamp.add_child(pins)
+		var light := arena.light(Vector3.UP*2.489,Color("c0dfc1"),2.04,5.7,lamp)
+		light.name = "Beacon"
+		light.omni_attenuation = .9
+		if home:
+			light_board = labels[0]
+			continue
+		lamp_cores.append(core)
+		lamp_rings.append(pins)
+		lamp_lights.append(light)
+		lamp_labels.append(labels[0])
+		legends.append(labels)
+	_show_light()
+
+
+func _show_light() -> void:
+	for i in 3:
+		var cell := cell_nodes[i]
+		var owner = state.light_cells.find_key(i)
+		cell.visible = state.cell_available(i)
+		var fill: float = state.charge_for(owner)/ThirdTrials.LIGHT_CAPACITY if owner!=null else 1.
+		if levels[i]!=fill:
+			levels[i] = fill
+			cell.get_node("Chimney").material_override.set_shader_parameter("charge",fill)
+		var lit: bool = state.light_lit[i]
+		var fraction := 0.
+		if owner!=null and state.light_holds.has(owner):
+			fraction = float(state.light_holds[owner].progress)/ThirdTrials.LIGHT_HOLD_SECONDS
+		var reading := 1. if lit else fraction
+		if lamp_levels[i]==reading:
+			continue
+		lamp_levels[i] = reading
+		lamp_cores[i].material_override.set_shader_parameter("charge",reading)
+		lamp_lights[i].light_energy = 2.04 if lit else (.16+.69*reading)
+		lamp_rings[i].visible = lit
+		var status := "LIT / REFILL" if lit else ("NEEDS CELL %d"%(i+1) if fraction==0. else "ALIGN   %d%%"%floori(fraction*100.))
+		for word: Label3D in legends[i]:
+			word.text = "REFUGE   %d\n%s"%[i+1,status]
+			word.modulate = Color("c2edd4") if lit else Color("f0dfc0")
 
 
 func _shape_tag(index: int, parent: Node3D) -> Node3D:
@@ -218,6 +285,10 @@ func show_carry(actor: EyesSurvivor, cell: int) -> void:
 	var number: String = str(cell + 1)
 	if identity.text != number:
 		identity.text = number
+	var globe: MeshInstance3D = visual.get_node("CellLantern/Chimney")
+	globe.material_override = cell_nodes[cell].get_node("Chimney").material_override
+	var power := smoothstep(.0,.046,state.charge_for(id)/ThirdTrials.LIGHT_CAPACITY)
+	visual.get_node("CellLantern/Flame").light_energy = .84*power
 	visual.show()
 	visual.global_position = actor.global_position + actor.global_basis * Vector3(0.48, 0.85, -0.4)
 	visual.rotation.y = actor.rotation.y
@@ -226,15 +297,7 @@ func show_carry(actor: EyesSurvivor, cell: int) -> void:
 func refresh(delta: float) -> void:
 	age += maxf(0.0, delta)
 	if light_board != null:
-		light_board.text = "THREE CELLS / THREE REFUGES\nMATCH THEIR NUMBERS / HOLD E TWO SECONDS\nLANTERN REFILLS IN PERMANENT OR LIT REFUGES"
-		for index: int in range(3):
-			cell_nodes[index].visible = state.cell_available(index)
-			cell_nodes[index].rotation.y = sin(age * 0.8 + index) * 0.12
-			var lit: bool = state.light_lit[index]
-			lamp_cores[index].material_override = arena.mats.cyan if lit else arena.mats.dark
-			lamp_rings[index].material_override = arena.mats.cyan if lit else arena.mats.dark
-			lamp_lights[index].light_energy = 2.0 if lit else 0.0
-			lamp_labels[index].text = "REFUGE %d\n%s" % [index + 1, "LIT / RECHARGE" if lit else "NEEDS CELL %d" % [index + 1]]
+		_show_light()
 	if strings_board != null:
 		strings_board.text = "THREE SAFETY CATCHES LOCKED" if state.strings_stage >= 3 else "STAGE %d / %s\nLEFT = ROPES 1–2 / RIGHT = ROPES 3–4\nCURVED: CIRCLE, CRESCENT / ANGULAR: TRIANGLE, DIAMOND" % [state.strings_stage + 1, state.strings_clue()]
 		if state.strings_cooldown > 0.0:

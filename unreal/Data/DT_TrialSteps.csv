@@ -24,7 +24,7 @@ clock_2,clock,2,"At a lever, E turns forward and R turns backward. A moves A+B, 
 clock_3,clock,3,"Match all three hands to their targets, then press E at the centre to submit."
 clock_4,clock,4,Use X at the centre to restore the starting hands if you want to rethink the same puzzle.
 light_1,light,1,Pick up a numbered cell with E and bring it to the matching numbered lamp along the west side of the arena.
-light_2,light,2,Carried charge drains outside safe light. The starting refuge and lit lamps recharge it when visible and nearby.
+light_2,light,2,The fuel line falls while carrying. Stand within 3 m of a visible lit refuge to refill. Look for its outer ring on the map.
 light_3,light,3,"With charge remaining, stand still in reach of the matching lamp and hold E for two continuous seconds."
 light_4,light,4,"Movement, lost reach or empty charge interrupts alignment. Recharge and start a fresh hold; G returns the cell to its source."
 strings_1,strings,1,Read the current clue in the north-east bay: it names the left or right pair and a shape family.

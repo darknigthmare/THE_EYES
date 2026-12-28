@@ -227,3 +227,15 @@ The player can walk beneath the blind. Its only moving collision volume
 is 40 mm thick and 3.716 m off the floor. The enclosed jaws and glass
 indicators have no independent gameplay collision. `capture_relay.gd`
 shows the reading lamp and the change in visibility from the south socket.
+
+## West circuit
+
+`lamps.py` produces `hurricane` (5,380 near triangles), `cell_dock`
+(4,200), `lamp_post` (4,508), `lantern` (7,704) and `boundary` (3,600).
+The dock boss reaches 0.935 m. The portable lamp seats on it at 1.252 m.
+The larger lantern uses the same 1.425 m bearing on the permanent altar
+and all three posts. The glass is separate. Its live material reads
+either personal charge or alignment. The boundary has room for twelve
+brass mounting pads with luminous inserts at 2.861 m. Its
+outer edge follows the three-metre rule. Rebuild all five with the
+opening recipe. Inspect using `capture_refuge.gd`.

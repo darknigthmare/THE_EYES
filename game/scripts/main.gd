@@ -2091,7 +2091,7 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 			if actor.get_instance_id() == int(payload.get("actor_id",0)):
 				last_noise = actor.global_position
 				noise_memory = 6.0
-	elif kind in ["light_pickup","light_deposit","light_depleted","light_released","strings_cut","strings_error","chime_strike","chime_error","damper"]:
+	elif kind in ["light_pickup","light_deposit","light_depleted","light_released","light_shiver","strings_cut","strings_error","chime_strike","chime_error","damper"]:
 		_third_trial_feedback(kind,payload)
 	elif kind == "result":
 		_end_match(payload)
@@ -2106,9 +2106,21 @@ func _third_trial_feedback(kind: String, payload: Dictionary) -> void:
 		noise_memory = maxf(noise_memory,float(payload.noise))
 	match kind:
 		"light_pickup":
-			soundscape.play("pickup",0.9,-15)
+			soundscape.play_at("uncouple",EyesThirdApparatus.CELL_POSITIONS[payload.cell]+Vector3.UP*1.25,1.,-11)
+		"light_shiver":
+			for actor: EyesSurvivor in actors:
+				if actor.get_instance_id()!=payload.actor_id or actor.eliminated or actor.downed:
+					continue
+				var point := actor.target_point()
+				last_noise = Vector3(snappedf(point.x,6.),1.2,snappedf(point.z,6.))
+				noise_memory = maxf(noise_memory,3.5)
+				_report_noise(last_noise,.49)
+				soundscape.play_at("shiver",last_noise,1.,-14)
+				break
 		"light_deposit":
-			soundscape.play("seal",1.1,-16)
+			var burner: Vector3 = EyesThirdApparatus.LAMP_POSITIONS[payload.lamp]+Vector3.UP*2.52
+			soundscape.play_at("kindle",burner,1.,-9)
+			arena.spray(burner,Color("f6cca3"),.33)
 			ui.toast("REFUGE %d LIT / Permanent light and a place to recharge." % [int(payload.get("lamp",0))+1],3.5)
 		"light_depleted":
 			if int(payload.get("actor_id",0)) == player.get_instance_id():
@@ -2369,13 +2381,21 @@ func _update_hud() -> void:
 	var meter := []
 	if not eye_mode and not punishment and not player.eliminated and not director.seals.silent:
 		meter = direct.replica.last.own.meter if direct.replica!=null else whispers.clock.view(player.carrying)
+	var lantern := {}
+	var relays := []
+	if not eye_mode and not punishment and not player.eliminated and director.trial_for_slot("silent")=="light":
+		lantern = trial_world.third.meter(player)
+		if ui.minimap.visible:
+			var third: ThirdTrials = director.trial_set.third
+			for i in 3:
+				relays.append([third.cell_available(i),third.light_lit[i],cell==i])
 	var loose := []
 	if ui.minimap.visible and not eye_mode and hall==null and not punishment and not director.seals.silent and director.trial_for_slot("silent")=="silent":
 		for i in 3:
 			if motes_state[i]==whispers.AVAILABLE:
 				loose.append([i,_mote_position(i),arena.mote_heights[i]<0.4])
 	ui.update_hud({
-		"loose":loose,
+		"loose":loose,"lantern":lantern,"refuges":relays,
 		"meter":meter,"cargo":player.carrying,"banked":director.motes_delivered,
 		"recovery":punishment, "stamps":punishment_hits,
 		"anomaly":anomaly,

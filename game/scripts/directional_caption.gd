@@ -16,11 +16,12 @@ const LABELS := {
 	"pane":"Fingers against glass", "float":"Air bubbles in glass", "treadle":"A key depresses",
 	"pawl":"A ratchet catches", "tumbler":"The lift opens",
 	"crazing":"Glass under strain", "clapper":"The basin sounds", "counterfeit":"A stamp sucks in air",
-	"clutch":"Clutch engages", "blind":"Steel slats roll"
+	"clutch":"Clutch engages", "blind":"Steel slats roll",
+	"kindle":"Refuge pilot ignites", "uncouple":"A lamp leaves its socket", "shiver":"Teeth chattering"
 }
 const DIRECTIONS := ["AHEAD","FRONT RIGHT","RIGHT","BEHIND RIGHT","BEHIND","BEHIND LEFT","LEFT","FRONT LEFT"]
 const URGENT := ["tension","shadow","rattle","inhale","switchgear","hoist"]
-const CLOSE := ["pane","float","pawl","treadle","paper","clamp","stamp","cut","witness","locate","lunge"]
+const CLOSE := ["shiver","uncouple","pane","float","pawl","treadle","paper","clamp","stamp","cut","witness","locate","lunge"]
 var enabled := true
 var remaining := 0.0
 var key := ""

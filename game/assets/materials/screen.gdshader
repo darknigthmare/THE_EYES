@@ -2,6 +2,8 @@ shader_type canvas_item;
 uniform float danger : hint_range(0.0,1.0) = 0.0;
 uniform float strength : hint_range(0.0,1.0) = 0.6;
 uniform float outage : hint_range(0.0,1.0) = 0.0;
+uniform float frost : hint_range(0.0,1.0) = 0.0;
+uniform sampler2D ice : repeat_enable, filter_linear_mipmap;
 uniform float blink : hint_range(0.0,1.0) = 0.0;
 void fragment() {
     vec2 uv = UV * 2.0 - 1.0;
@@ -11,6 +13,16 @@ void fragment() {
     if (outage > 0.0) {
         float darkness = outage * (.31 + .23 * vignette);
         COLOR = vec4(mix(COLOR.rgb, vec3(.007,.009,.012),outage),max(COLOR.a,darkness));
+    }
+    if (frost > 0.0) {
+        vec2 grain = uv*vec2(1.7,1.);
+        vec3 flakes = texture(ice,grain*.78).rgb;
+        float cracks = texture(ice,grain*3.13+(flakes.gb-.5)*.084).r;
+        float distance_to_rim = max(abs(uv.x),abs(uv.y));
+        float chill = smoothstep(1.-.19*frost,1.033,distance_to_rim+.078*(flakes.g-.62));
+        float crystal = 1.-smoothstep(.0,.13,abs(flakes.r-.29)+.046*cracks);
+        float rime = .28*frost*chill*(.22+.42*cracks+.81*crystal);
+        COLOR = vec4(mix(COLOR.rgb,vec3(.47,.59,.63),rime*2.35),max(COLOR.a,rime));
     }
     if (blink > 0.0) {
         float opening = (1.0 - blink) * (1.4 - 0.35 * uv.x * uv.x);

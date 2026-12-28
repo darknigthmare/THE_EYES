@@ -27,6 +27,7 @@ var weight_pose: Array[Quaternion] = []
 var release_left := 0.
 var skeleton := Skeleton3D.new()
 var costume := MeshInstance3D.new()
+var cell_glass: ShaderMaterial
 var expression := ShaderMaterial.new()
 var joints: Array[Node3D] = []
 var elbows: Array[Node3D] = []
@@ -91,6 +92,7 @@ func show_cargo(source: Node3D) -> void:
 	if source==held_source:
 		return
 	held_source = source
+	cell_glass = null
 	contact.clear()
 	for child in cargo.get_children():
 		child.hide()
@@ -123,6 +125,8 @@ func show_cargo(source: Node3D) -> void:
 		elif mat is ShaderMaterial and mat.shader==preload("res://assets/materials/whisper.gdshader"):
 			mat = mat.duplicate()
 			mat.set_shader_parameter("cradled",true)
+		elif mat is ShaderMaterial and mat.shader==preload("res://assets/materials/hurricane.gdshader"):
+			cell_glass = mat
 		copy.material_override = mat
 		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		copy.transform = part.transform if part!=source else Transform3D.IDENTITY
@@ -134,6 +138,10 @@ func show_cargo(source: Node3D) -> void:
 		return
 	for copy in copies:
 		copy.position -= bounds.get_center()
+	if cell_glass!=null:
+		var number := source.get_node("CellIdentity").duplicate(0) as Label3D
+		number.position -= bounds.get_center()
+		cargo.add_child(number)
 	var longest := maxf(.1,bounds.get_longest_axis_size())
 	var size := clampf(.143+.02*longest,.14,.167)
 	cargo.scale = Vector3.ONE*(size/longest)
@@ -216,6 +224,8 @@ func step(actor: EyesSurvivor, delta: float, carrying_item: bool, reviving: bool
 	expression.set_shader_parameter("winded",effort)
 	expression.set_shader_parameter("grip",maxf(extension.x,extension.y))
 	expression.set_shader_parameter("injury",1.-actor.health/100.)
+	if cell_glass!=null and cargo.visible:
+		bounce = Vector3(.84,.338,.12)*smoothstep(.0,.35,float(cell_glass.get_shader_parameter("charge")))
 	expression.set_shader_parameter("radiant",bounce if cargo.visible else Vector3.ZERO)
 	expression.set_shader_parameter("light_point",cargo.position)
 	for i in 2:

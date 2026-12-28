@@ -5,6 +5,9 @@ extends Node3D
 const Throw = preload("res://scripts/signal_throw.gd")
 const SUPPLY_RANGE := 2.85
 const LIGHT_TIME := 35.0
+const LIGHT_CONE := 33.
+const SOLO_CONE := 46.
+const REFILL_PER_SECOND := 4.
 const PINGS := ["Danger","Need help","Objective","Follow","Wait","Item","Ready"]
 const TOOLS := {
 	"pebble":"Signal pebble","probe":"Probe weight","brace":"Mechanical brace",
@@ -64,6 +67,8 @@ func configure(controller, carrier: EyesSurvivor = null) -> void:
 	add_child(thrower)
 	thrower.configure(game,actor)
 	attach_lamp(actor,beam,not guest)
+	if game.director.trial_for_slot("silent")=="light" and game.actors.size()==1:
+		beam.spot_angle = SOLO_CONE
 	if guest:
 		# One physical supply station and one braced wheel per chamber.
 		rack = game.kit.rack
@@ -108,7 +113,7 @@ static func attach_lamp(user: EyesSurvivor, light: SpotLight3D, shadows: bool) -
 	light.position = Vector3(0.14,-0.12,0)
 	light.light_color = Color("e6dcb6")
 	light.light_energy = 3.1
-	light.spot_angle = 33.0
+	light.spot_angle = LIGHT_CONE
 	light.spot_range = 12.0
 	light.spot_angle_attenuation = 2.4
 	light.shadow_enabled = shadows
@@ -155,7 +160,8 @@ func change_tool() -> bool:
 
 func toggle_lamp() -> void:
 	if not beam.visible and battery<=0.0:
-		_hint("Lamp empty. Return to the entrance field kit.",2.2)
+		var refuges: bool = game.director.trial_for_slot("silent")=="light"
+		_hint("Lamp empty. Use a lit refuge or the entrance kit." if refuges else "Lamp empty. Return to the entrance field kit.",2.2)
 		return
 	beam.visible = not beam.visible
 	_sound("shutter",1.04 if beam.visible else 0.84,-13)
@@ -323,8 +329,12 @@ func step(delta: float) -> void:
 		if battery<=0.0:
 			beam.hide()
 			_sound("shutter",0.73,-13)
-	if not beam.visible and battery<LIGHT_TIME and at_rack():
-		battery = minf(LIGHT_TIME,battery+delta*12.)
+	if not beam.visible and (battery<LIGHT_TIME or actor.siphon_left>0.):
+		if game.trial_world.third.in_refuge(actor):
+			actor.siphon_left = 0.
+			battery = minf(LIGHT_TIME,battery+delta*REFILL_PER_SECOND)
+		elif at_rack():
+			battery = minf(LIGHT_TIME,battery+delta*12.)
 	if not guest and thrower.aiming:
 		game.gloves.action_left = 0.17
 	if not guest and dressing>0.0:

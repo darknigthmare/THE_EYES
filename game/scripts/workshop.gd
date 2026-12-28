@@ -45,6 +45,25 @@ func plaque(label: Label3D) -> void:
 	label.visibility_range_end_margin = 0.35
 
 
+# An unlit enamel face fixed to the casting, sized in physical metres.
+func legend(parent: Node3D, at: Vector3, text: String, em: float, angle := 0.) -> Label3D:
+	var word := Label3D.new()
+	word.text = text
+	word.font = preload("res://assets/fonts/Interface.ttf")
+	word.font_size = 56
+	word.pixel_size = em/56.
+	word.outline_size = 0
+	word.position = at.rotated(Vector3.UP,angle)
+	word.rotation.y = angle
+	word.double_sided = false
+	word.modulate = Color("f0dfc0")
+	word.layers = 2
+	word.visibility_range_end = 17.
+	word.visibility_range_end_margin = .5
+	parent.add_child(word)
+	return word
+
+
 func build(arena) -> void:
 	for station: Node3D in arena.stations.values():
 		mount(station,preload("res://assets/works/plinth.res"),"Plinth")

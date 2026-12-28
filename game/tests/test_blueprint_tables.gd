@@ -353,6 +353,9 @@ func _legacy() -> void:
 		100*EyesThirdWorld.INTERACTION_RADIUS,ThirdTrials.LIGHT_HOLD_SECONDS,3,EyesThirdApparatus.ROPE_POSITIONS.size(),
 		ThirdTrials.STRINGS_HOLD_SECONDS,ThirdTrials.STRINGS_CATCH_SECONDS,EyesThirdApparatus.BELL_POSITIONS.size(),2,4,
 		ThirdTrials.CHIMES_COMMAND_SECONDS,ThirdTrials.DAMPER_COMMAND_SECONDS,6,1,10,2])
+	_table("RefugeDefaults","RefugeDefaults","WarningAtSeconds:f FrostAtSeconds:f SoundAtSeconds:f WarmRate:f SharedRadiusCm:f TeamHalfAngle:f SoloHalfAngle:f FieldLampSeconds:f FieldRefillPerSecond:f")
+	_add("RefugeDefaults",["observatory",ThirdTrials.COLD_WARNING,ThirdTrials.COLD_START,ThirdTrials.COLD_SHIVER,
+		ThirdTrials.WARM_RATE,100*EyesThirdWorld.SHARED_RADIUS,Kit.LIGHT_CONE,Kit.SOLO_CONE,Kit.LIGHT_TIME,Kit.REFILL_PER_SECOND])
 	_table("SquadDefaults","SquadDefaults","HumanSurvivors:i BotSurvivors:i BleedoutSeconds:f RescueSeconds:f RescueHealth:f ProtectionSeconds:f RescueRangeCm:f KeeperRangeCm:f KeeperHealAmount:f KeeperCooldownSeconds:f KeeperIncludesSelf:b KeeperSelfWinsEqualHealth:b RelayCombinedRateMaximum:f RecoveriesPerMember:i")
 	_add("SquadDefaults",["prototype_0_3",1,4,EyesSquadState.BLEED_SECONDS,EyesSquadState.REVIVE_SECONDS,
 		EyesSquadState.REVIVE_HEALTH,EyesSquadState.REVIVE_PROTECTION,100*EyesSquadWorld.RESCUE_RADIUS,100*EyesSquadWorld.HEAL_RADIUS,

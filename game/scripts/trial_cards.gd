@@ -10,7 +10,7 @@ const NOTES := {
 	"vault":["Fill four numbered cradles.","E   Read the desk, then fetch.","A mismatch keeps your hands full.","G   Return a wrong relic."],
 	"ritual":["Light five vessels in order.","E   Carry the ember and kindle.","A mistake costs unbanked fire.","Bank pairs. Stay in the final ring."],
 	"clock":["Match all three target hands.","E   Turn or submit at centre.","Each turn moves two hands.","R   Reverse the same lever."],
-	"light":["Power three numbered lamps.","Hold E still at a matching lamp.","Empty cells cannot align.","Recharge near a lit refuge."],
+	"light":["Power three numbered lamps.","Hold E still at a matching lamp.","Cold can give you away.","Refuges refill both lamps."],
 	"strings":["Cut three ropes by their tags.","Hold E still at a chosen rope.","A wrong cut jams it for 3s.","Check both side and shape."],
 	"chimes":["Play two four-note phrases.","E   Strike the numbered bells.","A wrong note restarts the phrase.","R   Dampen the next bell."],
 	"labyrinth":["Lock three crossings, then exit.","E   Pull each far lever.","Closed lanes reject you.","Watch the six-second shift."],

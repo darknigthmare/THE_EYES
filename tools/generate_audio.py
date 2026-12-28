@@ -614,6 +614,47 @@ def generate_relay():
     write("blind", .892, blind)
 
 
+def generate_lamps():
+    """Dry steel, hot vapour, and a single involuntary breath in the cold."""
+    collar, china, link = band(472, 27), band(2117, 42), band(1047, 63)
+    scrape, iron = band(1842, 770), band(167, 14)
+    def uncouple(t, d, rng):
+        n = rng.uniform(-1., 1.)
+        knocks = pulse(t, .002, .046)+.46*pulse(t, .071, .032)+.19*pulse(t, .204, .028)
+        bail = pulse(t, .194, .02)+.52*pulse(t, .222, .024)+.34*pulse(t, .272, .015)
+        pull = pulse(t, .035, .191)*(.48+.52*math.sin(113*t+67*t*t)**2)
+        return (.36*iron(n*knocks)+.42*collar(n*(knocks+.18*pull))+.16*scrape(n*pull)
+                +.23*link(n*bail)+.13*china(n*(bail+.53*knocks)))*min(1., (d-t)*12.)
+    write("uncouple", .591, uncouple)
+
+    release, bolt, flame = band(1190, 248), band(233, 26), band(127, 92)
+    hiss, latch, rush = band(3923, 966), band(2612, 138), band(334, 262)
+    def kindle(t, d, rng):
+        noise = rng.uniform(-1., 1.)
+        click = pulse(t, .011, .032)+.63*pulse(t, .09, .022)+.41*pulse(t, .147, .021)
+        gas = pulse(t, .1, .34)+.18*pulse(t, .442, d-.46)
+        ignition = pulse(t, .233, .249)
+        draw = pulse(t, .22, d-.26)
+        flicker = .66+.09*math.sin(72*t)+.18*math.sin(43*t)+.11*math.sin(99*t)
+        clank = .36*bolt(noise*click)+.1*latch(noise*click)
+        burn = .43*flame(noise*(ignition+.39*draw))+.27*rush(noise*draw*flicker)
+        return (clank+.126*hiss(noise*gas)+.21*release(noise*gas)+burn)*min(1., (d-t)*15.)
+    write("kindle", 1.76, kindle)
+
+    body, nose, lips = band(361, 132), band(750, 189), band(1938, 513)
+    teeth, rasp = band(2601, 295), band(3894, 1741)
+    def shiver(t, d, rng):
+        n = rng.uniform(-1., 1.)
+        chatter = pulse(t, .169, .014)+.77*pulse(t, .237, .017)+.63*pulse(t, .323, .021)
+        pull = pulse(t, .003, .186)+.75*pulse(t, .195, .061)+.51*pulse(t, .265, .081)
+        tremor = .57+.43*math.sin(69*t-13*t*t+.4)**2
+        breath = pulse(t, .352, d-.357)*tremor
+        air = (.24*body(n*breath)+.26*nose(n*(breath+.43*pull))
+               +.19*lips(n*(pull+.31*breath))+.087*rasp(n*(pull+.2*breath)))
+        return 1.36*(air+.16*teeth(n*chatter))*min(1., (d-t)*22.)
+    write("shiver", 1.273, shiver)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -636,6 +677,7 @@ def main():
     generate_whispers()
     generate_register()
     generate_relay()
+    generate_lamps()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

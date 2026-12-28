@@ -81,4 +81,7 @@ clapper,clapper.wav,1,0,6500,True,The basin sounds
 counterfeit,counterfeit.wav,1,0,6500,True,A stamp sucks in air
 clutch,clutch.wav,1,0,1600,False,Clutch engages
 blind,blind.wav,1,0,2400,False,Steel slats roll
+uncouple,uncouple.wav,1,0,1200,False,A lamp leaves its socket
+kindle,kindle.wav,1,0,2800,False,Refuge pilot ignites
+shiver,shiver.wav,1,0,1500,False,Teeth chattering
 ambience,ambience.wav,1,0,0,False,

@@ -221,6 +221,8 @@ func resolve(index: int, delta: float) -> void:
 			if actor==game.player:
 				game.ui.toast("Delay thread. Slower for two seconds.",2.0)
 		elif key=="siphon":
+			if game.trial_world.third.in_refuge(actor):
+				continue
 			actor.siphon_left = 3.0
 			if actor==game.player:
 				game.ui.toast("Light siphon. L restores local light.",2.6)

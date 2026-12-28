@@ -52,7 +52,7 @@ static func snapshot(game, records: Dictionary) -> Dictionary:
 		"light":
 			var cell: int = state.third.carried_cell(actor_id)
 			heading = "ALIGN THE REFUGE" if cell >= 0 else "FIND A NUMBERED CELL"
-			text_value = "Carry each numbered cell to the matching lamp along the west side. The starting refuge and lit lamps recharge your lantern."
+			text_value = "Carry each numbered cell to the matching lamp along the west side. Outer rings on the floor plan mark lit refuges. Recharge within 3 m."
 			if cell >= 0:
 				text_value = "Cell %d belongs to Refuge %d. Hold E still there for two seconds. Recharge at the starting refuge or a lit lamp; G returns the cell.\nLantern: %d%%." % [cell+1,cell+1,ceili(state.third.charge_for(actor_id))]
 			text_value += "\nLit refuges: %d / 3." % state.third.light_lit.count(true)

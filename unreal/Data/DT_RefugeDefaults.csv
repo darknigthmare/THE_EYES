@@ -1,0 +1,2 @@
+Name,WarningAtSeconds,FrostAtSeconds,SoundAtSeconds,WarmRate,SharedRadiusCm,TeamHalfAngle,SoloHalfAngle,FieldLampSeconds,FieldRefillPerSecond
+observatory,5,8,18,3,300,33,46,35,4

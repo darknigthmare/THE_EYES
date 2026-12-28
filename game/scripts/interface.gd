@@ -130,6 +130,7 @@ var map_stations: Array = []
 var map_cover: Array = []
 var map_plates: Array = []
 var map_hazards: Array = []
+var map_refuges := []
 var map_whispers: Array = []
 var is_eye_mode: bool = false
 var squad_size := 5
@@ -183,6 +184,7 @@ func _ready() -> void:
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay_material = ShaderMaterial.new()
 	overlay_material.shader = load("res://assets/materials/screen.gdshader")
+	overlay_material.set_shader_parameter("ice",preload("res://assets/materials/oxide_orm.png"))
 	veil.material = overlay_material
 	root.add_child(veil)
 	_build_menu()
@@ -1209,6 +1211,7 @@ func show_menu() -> void:
 	register_view.close()
 	overlay_material.set_shader_parameter("blink",0.0)
 	overlay_material.set_shader_parameter("outage",0.0)
+	overlay_material.set_shader_parameter("frost",0.0)
 	is_eye_mode = false
 	_set_practice_enabled(false)
 	practice_view.hide_all()
@@ -1228,6 +1231,7 @@ func show_game(eye_mode: bool) -> void:
 	register_view.close()
 	overlay_material.set_shader_parameter("blink",0.0)
 	overlay_material.set_shader_parameter("outage",0.0)
+	overlay_material.set_shader_parameter("frost",0.0)
 	record_view.clear()
 	map_route = PackedVector2Array()
 	_set_practice_enabled(false)
@@ -1425,7 +1429,12 @@ func update_hud(info: Dictionary) -> void:
 		seal_status[key].add_theme_color_override("font_color",MINT if info.seals[key] else MUTED)
 		seal_bars[key].value = info.progress[key]*100.0
 	var meter: Array = info.get("meter",[])
-	whisper_meter.apply(self,meter,info.get("cargo",-1),info.get("banked",0))
+	var lantern: Dictionary = info.get("lantern",{})
+	if lantern.is_empty():
+		whisper_meter.apply(self,meter,info.get("cargo",-1),info.get("banked",0))
+	else:
+		whisper_meter.charge(self,lantern)
+	overlay_material.set_shader_parameter("frost",0. if settings.reduced_motion else float(lantern.get("cold",0.)))
 	if trial_mapping.get("silent")=="silent":
 		if meter.is_empty():
 			seal_labels.silent.text = "I    "+trial_name("silent")
@@ -1447,6 +1456,7 @@ func update_hud(info: Dictionary) -> void:
 	map_plates = info.get("plates",[])
 	map_hazards = info.get("hazards",[])
 	map_whispers = info.get("loose",[])
+	map_refuges = info.get("refuges",[])
 	map_actor = info.position
 	map_positions = info.bots
 	map_eye = info.socket
@@ -1538,12 +1548,41 @@ func _draw_map() -> void:
 		minimap.draw_circle(origin+Vector2(ep.x,ep.z)*sc,6,ROSE)
 	if not is_eye_mode and not map_whispers.is_empty():
 		_draw_whispers(origin,sc)
+	if not is_eye_mode and map_refuges.size()==3:
+		_draw_refuges(origin,sc)
 	study.draw_map(minimap,origin,sc)
 	if not is_eye_mode:
 		minimap.draw_circle(origin+Vector2(map_actor.x,map_actor.z)*sc,5,PAPER)
 	for p in map_positions:
 		minimap.draw_circle(origin+Vector2(p.x,p.z)*sc,4,MINT)
 	minimap.draw_string(mono_font,Vector2(20,329),"NORTH ↑    "+bindings.describe("map")+"  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
+
+func _draw_refuges(origin: Vector2, factor: float) -> void:
+	var home := EyesThirdApparatus.BASE_REFUGE
+	minimap.draw_circle(origin+Vector2(home.x,home.z)*factor,3.*factor,MINT,false,1.,true)
+	for i in 3:
+		var row: Array = map_refuges[i]
+		var point := EyesThirdApparatus.LAMP_POSITIONS[i]
+		var at := origin+Vector2(point.x,point.z)*factor
+		var tint := MINT if row[1] else (PAPER if row[2] else GOLD)
+		if row[1]:
+			minimap.draw_arc(at,3.*factor,0.,TAU,36,MINT,1.,true)
+		minimap.draw_circle(at,8,Color("0d1a19"))
+		minimap.draw_circle(at,8,tint,false,2. if row[2] else 1.,true)
+		minimap.draw_string(mono_font,at+Vector2(-7,4),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,14,12,tint)
+		if row[0]:
+			point = EyesThirdApparatus.CELL_POSITIONS[i]
+			at = origin+Vector2(point.x,point.z)*factor
+			var rect := Rect2(at-Vector2(7,7),Vector2(14,14))
+			minimap.draw_rect(rect,Color("0d1a19"))
+			minimap.draw_rect(rect,GOLD,false,1.3)
+			minimap.draw_string(mono_font,at+Vector2(-7,4),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,14,12,PAPER)
+	minimap.draw_rect(Rect2(183,22,8,8),GOLD,false,1.3)
+	minimap.draw_string(mono_font,Vector2(197,30),"CELL",HORIZONTAL_ALIGNMENT_LEFT,-1,12,GOLD)
+	minimap.draw_circle(Vector2(245,26),5,MINT,false,1.4)
+	minimap.draw_string(mono_font,Vector2(255,30),"REFUGE",HORIZONTAL_ALIGNMENT_LEFT,-1,12,MINT)
+	minimap.draw_string(mono_font,Vector2(181,329),"OUTER RING = LIT",HORIZONTAL_ALIGNMENT_LEFT,-1,12,MINT)
+
 
 func _draw_whispers(origin: Vector2, scale_value: float) -> void:
 	var placed: Array[Vector2] = []

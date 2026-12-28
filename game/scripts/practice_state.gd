@@ -134,7 +134,7 @@ static func catalogue() -> Array[Dictionary]:
 			"summary": "Carry numbered cells through safe light and align three matching lamps.",
 			"instructions": [
 				"Pick up a numbered cell with E and bring it to the matching numbered lamp along the west side of the arena.",
-				"Carried charge drains outside safe light. The starting refuge and lit lamps recharge it when visible and nearby.",
+				"The fuel line falls while carrying. Stand within 3 m of a visible lit refuge to refill. Look for its outer ring on the map.",
 				"With charge remaining, stand still in reach of the matching lamp and hold E for two continuous seconds.",
 				"Movement, lost reach or empty charge interrupts alignment. Recharge and start a fresh hold; G returns the cell to its source.",
 			],

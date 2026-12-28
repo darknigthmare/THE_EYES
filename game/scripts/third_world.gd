@@ -6,6 +6,7 @@ extends RefCounted
 const Props = preload("res://scripts/third_apparatus.gd")
 const INTERACTION_RADIUS: float = 1.8
 const REFUGE_RADIUS: float = 3.0
+const SHARED_RADIUS := 3.
 const OBSERVATION_SECONDS: float = 2.0
 const STILL_SPEED: float = 0.18
 
@@ -160,7 +161,8 @@ func _still(actor: EyesSurvivor) -> bool:
 
 
 func in_refuge(actor: EyesSurvivor) -> bool:
-	if not _active("silent", "light"):
+	# A banked refuge keeps supplying inspection lamps through escape.
+	if not selection.live or selection.trial_for_slot("silent")!="light":
 		return false
 	if _within(actor, Props.BASE_REFUGE, REFUGE_RADIUS):
 		return true
@@ -168,6 +170,43 @@ func in_refuge(actor: EyesSurvivor) -> bool:
 		if state.light_lit[index] and _within(actor, Props.LAMP_POSITIONS[index], REFUGE_RADIUS):
 			return true
 	return false
+
+
+# A charge in the hands of another carrier or a clear inspection beam
+# lends heat, never transfers charge. Tests use the same geometric cone
+# as the rendered light. No graphics option can turn off this rule.
+func heat_source(actor: EyesSurvivor) -> String:
+	if actor.lamp!=null and actor.lamp.visible:
+		return "lamp"
+	for ally: EyesSurvivor in game.actors:
+		if actor==ally or not _valid(ally):
+			continue
+		var point := actor.target_point()
+		var id := ally.get_instance_id()
+		if state.carried_cell(id)>=0 and state.charge_for(id)>ThirdTrials.EPSILON and actor.global_position.distance_squared_to(ally.global_position)<=SHARED_RADIUS*SHARED_RADIUS:
+			if game.has_sight(ally.target_point(),point):
+				return "shared"
+		var beam := ally.lamp
+		if beam!=null and beam.visible:
+			var ray := point-beam.global_position
+			if ray.length_squared()<=beam.spot_range*beam.spot_range and ray.normalized().dot(-beam.global_basis.z)>cos(deg_to_rad(beam.spot_angle)):
+				if game.has_sight(beam.global_position,point):
+					return "shared"
+	return ""
+
+
+func meter(actor: EyesSurvivor) -> Dictionary:
+	if not _active("silent","light") or not _valid(actor):
+		return {}
+	var id := actor.get_instance_id()
+	var cell: int = state.carried_cell(id)
+	if cell<0:
+		return {}
+	var t := float(state.exposure.get(id,0.))
+	return {"cell":cell,"level":state.charge_for(id),"source":state.warmth.get(id,""),
+		"cold":smoothstep(ThirdTrials.COLD_START,ThirdTrials.COLD_SHIVER,t),"time":t,
+		"shivered":state.shivered.has(id),"align":state.light_holds.get(id,{}).get("progress",0.),
+		"kit":game.kit!=null and game.kit.battery>0.}
 
 
 func _bot_hold(actor: EyesSurvivor) -> Dictionary:
@@ -192,7 +231,14 @@ func step(delta: float) -> void:
 			apparatus.show_carry(actor, -1)
 			continue
 		if _active("silent", "light"):
-			state.update_light_charge(id, delta, in_refuge(actor))
+			var safe := in_refuge(actor)
+			state.update_light_charge(id, delta, safe)
+			if not game.director.is_practice() and state.carried_cell(id)>=0:
+				state.light_contact(id,delta,"refuge" if safe else heat_source(actor))
+			elif safe and state.carried_cell(id)>=0:
+				state.warmth[id] = "refuge"
+			else:
+				state.warmth.erase(id)
 		apparatus.show_carry(actor, state.carried_cell(id))
 		var command: Dictionary = {}
 		if actor == game.player and game.mode == "survivor":

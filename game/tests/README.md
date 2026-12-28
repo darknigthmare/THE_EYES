@@ -357,3 +357,13 @@ Windows platform and each case. It explicitly reports headless mode and that a
 graphical hardware playtest has not been performed. The final publication job
 rechecks the report and hashes before creating a new versioned prerelease.
 Existing releases and tags are preserved.
+
+### Western refuge circuit
+
+`test_refuge.gd` runs the isolated carrier clock, recharge on both sides
+of cover, a second carrier, the field cone, the visual readouts, a warned
+outage, an Eye map and an untimed Workshop drill. The alarm scene checks
+the actual sector and noise memory. `capture_refuge.gd` compares the
+numbered dock and pilot, the hands at 100, 32 and 0 percent, an active
+warning, the map, the inspection beam and a charged post. These are staged
+views, separate from the two live `test_third_survivor_route.gd` sessions.
