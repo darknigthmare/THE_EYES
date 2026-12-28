@@ -227,7 +227,9 @@ Set the atmosphere and effects levels independently.
 Pick Low, Balanced, High or Ultra, then fine-tune the 3D resolution, frame
 cap and reactive lighting. The 2D text stays at display resolution.
 All four presets share the same ACES tone curve and a subdued colour grade.
-High and Ultra soften the moon shadows and add a restrained glow to lamps.
+High and Ultra soften the moon shadows, add a restrained glow to lamps
+and simulate short bursts of sparks and wooden splinters on the GPU.
+Lower profiles keep the same cues with a smaller CPU burst.
 The interface is drawn separately so warnings retain their original colours.
 
 Run **BENCHMARK_1080P.cmd** from an extracted Windows candidate to sample

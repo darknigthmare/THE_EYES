@@ -28,6 +28,7 @@ func apply(game, settings: Dictionary) -> void:
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	view.scaling_3d_scale = settings.scale_3d * 0.01
 	view.msaa_3d = SAMPLES[level]
+	game.arena.emissions.tier = level
 	view.positional_shadow_atlas_size = ATLAS[level]
 	game.arena.moon.shadow_enabled = level > 0
 	game.arena.moon.directional_shadow_max_distance = 36.0 if level == 1 else 58.0

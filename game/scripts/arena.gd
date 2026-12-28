@@ -28,6 +28,7 @@ var trap_ticks: Array[MultiMeshInstance3D] = []
 var door_seals: Dictionary = {}
 var door_trim: Array[MeshInstance3D] = []
 var receivers: Array[MeshInstance3D] = []
+var emissions := preload("res://scripts/particle_spray.gd").new()
 var bursts := Node3D.new()
 var reduced_motion := false
 var portal: MeshInstance3D
@@ -645,45 +646,8 @@ func clear_bursts() -> void:
 		effect.queue_free()
 
 func spray(at: Vector3, tint: Color, radius: float = 0.25, debris: bool = false) -> void:
-	if reduced_motion or bursts.get_child_count() >= 6:
-		return
-	var sparks := CPUParticles3D.new()
-	sparks.emitting = false
-	sparks.one_shot = true
-	sparks.amount = 24
-	sparks.lifetime = 0.72
-	sparks.explosiveness = 0.88
-	sparks.lifetime_randomness = 0.35
-	sparks.position = at
-	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	sparks.emission_sphere_radius = radius
-	sparks.direction = Vector3.UP
-	sparks.spread = 56.0
-	sparks.initial_velocity_min = 1.6
-	sparks.initial_velocity_max = 4.0
-	sparks.gravity = Vector3.DOWN * 7.5
-	sparks.particle_flag_align_y = true
-	sparks.scale_amount_min = 0.45
-	sparks.scale_amount_max = 1.0
-	sparks.scale_amount_curve = Curve.new()
-	sparks.scale_amount_curve.add_point(Vector2(0,1))
-	sparks.scale_amount_curve.add_point(Vector2(1,0))
-	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var shard := BoxMesh.new()
-	shard.size = Vector3(0.045,0.135,0.045)
-	if debris:
-		shard.size = Vector3(0.019,0.124,0.012)
-		shard.material = material(tint,0.82)
-		sparks.angular_velocity_min = -360.0
-		sparks.angular_velocity_max = 360.0
-		sparks.particle_flag_align_y = false
-		sparks.gravity = Vector3.DOWN*9.81
-	else:
-		shard.material = material(tint,0.3,0.1,1.5)
-	sparks.mesh = shard
-	bursts.add_child(sparks)
-	sparks.finished.connect(sparks.queue_free)
-	sparks.emitting = true
+	if not reduced_motion:
+		emissions.emit(bursts,at,tint,radius,debris)
 
 func _process(delta: float) -> void:
 	if visible:

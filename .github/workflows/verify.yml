@@ -135,6 +135,8 @@ jobs:
               images.append({'view': view, 'path': target.relative_to(output).as_posix(),
                   'sha256': hashlib.sha256(data).hexdigest()})
 
+          result = native('spray', 'test_spray.gd', resolution='640x400')
+          assert 'Bright samples: ' in result and 'checks, 0 failures' in result
           result = native('presentation', 'test_presentation.gd')
           assert 'Instance readback: 220 native transforms' in result
           assert 'Spray readback: 14 native transforms' in result
