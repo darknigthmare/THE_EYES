@@ -53,6 +53,13 @@ func _run() -> void:
 	panel.entry.pressed.emit()
 	link = game.direct.link
 	link.response.connect(_response)
+	if target=="eye" and args[3]=="18000":
+		# Deliberately stall ENet polling inside only this scene's build.
+		# A coroutine timer would keep polling and miss the failure.
+		link.begin_view.connect(func(_seats):
+			print("SCENE cold import")
+			OS.delay_msec(18000)
+		,CONNECT_ONE_SHOT)
 	if target=="host":
 		panel.count.select(2)
 		panel.create.pressed.emit()
@@ -96,6 +103,8 @@ func _run() -> void:
 			fail = "survivor did not receive movement and reclaim a seat"
 		if target=="eye" and not paid:
 			fail = "remote blink was not charged"
+		if target=="host" and not link.settling.is_empty():
+			fail = "the game never restored its live connection timeout"
 		if target=="host" and (not moved or not tipped or not reserved or not rejoined or not lit or not healed):
 			fail = "missing movement, signal, AI takeover, return, lamp or dressing"
 	if fail.is_empty():
@@ -181,8 +190,8 @@ func _host() -> void:
 		lit = lit or actor.lamp.visible
 		tipped = tipped or link.referee.signals.has(1)
 		if stamp-mark>7000:
-			fail = "walk moved=%s lamp=%s ping=%s socket=%d phase=%s stick=%s"%[
-				moved,lit,tipped,director.eye_socket,director.phase,actor.remote_move]
+			fail = "walk moved=%s lamp=%s ping=%s socket=%d phase=%s stick=%s eye=%s awaiting=%d"%[
+				moved,lit,tipped,director.eye_socket,director.phase,actor.remote_move,game.direct.human_eye(),link.awaiting.size()]
 			return
 	if state=="menu":
 		if stamp-mark>720:

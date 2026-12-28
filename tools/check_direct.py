@@ -46,7 +46,7 @@ def verify(role, log, code, full):
     print(next(line for line in log.splitlines() if line.startswith("PRIVATE_OK ")))
 
 
-def check(godot, work, logs, scene, full):
+def check(godot, work, logs, scene, full, cold=False):
     logs.mkdir(parents=True, exist_ok=True)
     port = local_port()
     invite = work / "invite"
@@ -54,6 +54,8 @@ def check(godot, work, logs, scene, full):
     deadline = time.monotonic() + (180 if full else 130 if scene else 80)
     script = "play_full" if full else "play_room" if scene else "play_direct"
     guests = [("decline", 0), ("eye", 100), ("survivor", 200)]
+    if scene:
+        guests = [("decline", 0), ("eye", 18000 if cold else 0), ("survivor", 0)]
     if full:
         guests = [("eye", 0)] + [(f"guest{number}", 0) for number in range(1, 7)]
 
@@ -128,9 +130,12 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--full", action="store_true", help="Run eight scenes with competing pickups and rescue.")
     mode.add_argument("--scene", action="store_true", help="Exercise menu, live input and results on every peer.")
+    parser.add_argument("--cold", action="store_true", help="Block one scene build for 18 seconds to test a cold join.")
     args = parser.parse_args()
+    if args.cold and not args.scene:
+        parser.error("--cold requires --scene")
     with tempfile.TemporaryDirectory(prefix="observance-") as work:
-        check(args.godot, Path(work), args.logs or Path(work) / "logs", args.scene, args.full)
+        check(args.godot, Path(work), args.logs or Path(work) / "logs", args.scene, args.full, args.cold)
     print("Private loopback session passed.")
 
 

@@ -22,6 +22,7 @@ var host := false
 var playing := false
 var loading := false
 var awaiting := {}
+var settling := {}
 const LOAD_SECONDS := 45.0
 var address := ""
 var port := Room.PORT
@@ -155,6 +156,7 @@ func close(keep_ticket := false) -> void:
 	playing = false
 	loading = false
 	awaiting.clear()
+	settling.clear()
 	roster = {}
 	sent.clear()
 	last_frame = 0
@@ -236,6 +238,7 @@ func _connected(id: int) -> void:
 
 func _departed(id: int) -> void:
 	print("DIRECT peer disconnected")
+	settling.erase(id)
 	if not host or room==null:
 		return
 	var slot := room.leave(id,_clock())
@@ -430,7 +433,13 @@ func _begin(identities: PackedByteArray) -> void:
 	begin_view.emit(identities)
 
 
-func _normal_timeout(id: int) -> void:
+# Scene construction may have blocked the peer's ENet poll longer than
+# a normal match timeout. Don't retroactively time out its pending acks
+# when the last seat finishes. Observe live traffic in both directions.
+func _settle(id: int) -> void:
+	if not settling.has(id) or _clock()<settling[id]:
+		return
+	settling.erase(id)
 	var peer := wire.get_peer(id)
 	if peer!=null:
 		peer.set_timeout(32,6000,15000)
@@ -442,7 +451,7 @@ func _unlock() -> void:
 	loading = false
 	for id in room.owners:
 		if room.online(room.slot_of(id)):
-			_normal_timeout(id)
+			settling[id] = _clock()+2.0
 			_play.rpc_id(id)
 	view_started.emit()
 
@@ -456,7 +465,7 @@ func _loaded(epoch: int) -> void:
 	if loading:
 		_unlock()
 	else:
-		_normal_timeout(id)
+		settling[id] = _clock()+2.0
 		_play.rpc_id(id)
 
 
@@ -465,14 +474,16 @@ func _play() -> void:
 	if host or not playing or not loading:
 		return
 	loading = false
-	_normal_timeout(Room.HOST)
+	settling[Room.HOST] = _clock()+2.0
 	view_started.emit()
 
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func _move(epoch: int, seq: int, stick: Vector2, aim: Vector2, buttons: int, socket: int, held: int) -> void:
 	if host and playing and not loading and not awaiting.has(api.get_remote_sender_id()):
-		referee.navigate(api.get_remote_sender_id(),epoch,seq,stick,aim,buttons,socket,referee.game.elapsed,held)
+		var id := api.get_remote_sender_id()
+		if referee.navigate(id,epoch,seq,stick,aim,buttons,socket,referee.game.elapsed,held):
+			_settle(id)
 
 
 @rpc("any_peer","call_remote","unreliable_ordered",2)
@@ -513,6 +524,8 @@ func _receive(frame: Dictionary) -> void:
 	if frame.get("phase") not in Views.PHASES:
 		return
 	var first := last_frame==0
+	if not loading:
+		_settle(Room.HOST)
 	last_frame = frame.rev
 	if frame.phase=="ended":
 		playing = false
