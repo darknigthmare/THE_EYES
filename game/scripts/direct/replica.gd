@@ -133,15 +133,19 @@ func apply(data: Dictionary) -> bool:
 		game.arena.workshop.deposit(game.arena,d.motes_delivered,first)
 		if not first:
 			game.soundscape.play("deposit",1.0,-12)
+			game.soundscape.machine("float",d.motes_delivered)
 	if not first and data.progress[2]>last.progress[2]:
 		game.arena.relay_wheel.rotation.z += (data.progress[2]-last.progress[2])*TrialDirector.RELAY_SECONDS*2.0
 		if floori(data.progress[2]*3)>floori(last.progress[2]*3):
 			game.soundscape.play("checkpoint",1.0,-12)
+			game.soundscape.machine("pawl")
 	if first or data.phase!=last.phase:
 		game.arena.open_exit(data.phase=="escape" or data.seals==7,first)
 		if data.phase=="escape":
 			game.ui.toast("The north door is open.",5)
-			game.soundscape.play("exit",1,-7)
+			if not first:
+				game.soundscape.play("exit",1,-7)
+				game.soundscape.machine("tumbler")
 		elif data.phase=="hunt":
 			game.ui.toast("The observance begins.",3)
 	_actors(data)
@@ -297,6 +301,7 @@ func _symbol(value: Array) -> void:
 	game.ui.show_echo_step(cue[1],note,not game.echo_showing)
 	if cue[1]>=0:
 		game.soundscape.play("echo",1.0+cue[1]*0.16,-12)
+		game.soundscape.machine("treadle",cue[1])
 
 
 func _clock() -> void:
@@ -410,6 +415,7 @@ func echo(action: String, glyph := 0) -> void:
 		return
 	if action=="echo":
 		game.arena.show_echo(glyph,0.31)
+		game.soundscape.machine("treadle",glyph)
 	link.send_action(action,glyph,cue[0])
 
 

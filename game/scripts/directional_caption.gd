@@ -12,11 +12,13 @@ const LABELS := {
 	"hoist":"Partition moving", "bridge":"Bridge locks", "splinter":"Timber splits",
 	"pebble":"A small stone skips", "probe":"Probe makes contact", "paper":"Paper turns",
 	"witness":"A rustle of cloth", "stamp":"Stamp strikes paper", "capacitor":"Energy restored",
-	"clamp":"A latch closes", "cut":"Wire cut"
+	"clamp":"A latch closes", "cut":"Wire cut",
+	"pane":"Fingers against glass", "float":"Air bubbles in glass", "treadle":"A key depresses",
+	"pawl":"A ratchet catches", "tumbler":"The lift opens"
 }
 const DIRECTIONS := ["AHEAD","FRONT RIGHT","RIGHT","BEHIND RIGHT","BEHIND","BEHIND LEFT","LEFT","FRONT LEFT"]
 const URGENT := ["tension","shadow","rattle","inhale","switchgear","hoist"]
-const CLOSE := ["paper","clamp","stamp","cut","witness","locate","lunge"]
+const CLOSE := ["pane","float","pawl","treadle","paper","clamp","stamp","cut","witness","locate","lunge"]
 var enabled := true
 var remaining := 0.0
 var key := ""

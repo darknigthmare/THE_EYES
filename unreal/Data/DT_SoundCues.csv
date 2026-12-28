@@ -71,4 +71,9 @@ switchgear,switchgear.wav,1,0,6500,True,Power cuts out
 thread,thread.wav,1,0,6500,True,Silk pulled taut
 typewheel,typewheel.wav,1,90,6500,False,
 witness,witness.wav,1,0,6500,False,A rustle of cloth
+float,float.wav,1,0,6500,False,Air bubbles in glass
+pane,pane.wav,1,0,1900,False,Fingers against glass
+pawl,pawl.wav,1,0,6500,False,A ratchet catches
+treadle,treadle.wav,1,70,6500,False,A key depresses
+tumbler,tumbler.wav,1,0,6500,False,The lift opens
 ambience,ambience.wav,1,0,0,False,

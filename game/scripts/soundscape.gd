@@ -11,15 +11,16 @@ const CUES = [
 	"ratchet","escapement","porcelain","slate",
 	"arm","bridge","capacitor","chain","cinder","clamp","gauze","gimbal","hoist","iris",
 	"paper","pebble","press","probe","resonance","reversal","shutter","siphon","stamp",
-	"switchgear","thread","typewheel","witness"
+	"switchgear","thread","typewheel","witness",
+	"float","pane","pawl","treadle","tumbler"
 ]
-const DECAY_RANGE = {"drip":22.0, "apparition":33.0, "scrape":42.0, "hollow":42.0, "wings":16.0}
+const DECAY_RANGE = {"pane":19.0, "drip":22.0, "apparition":33.0, "scrape":42.0, "hollow":42.0, "wings":16.0}
 const STEP_FINISH := {"carnival":"board","archive":"tile","dollhouse":"parquet","void":"flagstone"}
 const PLATE_FINISH := {"carnival":"ratchet","archive":"escapement","dollhouse":"porcelain","void":"slate"}
 const VOICES = {"echo":4, "pickup":2, "warning":2, "seal":3, "deposit":2, "splash":3, "lunge":2, "inhale":2, "rattle":2}
-const COOLDOWN_MS = {"iris":5500,"shutter":115,"typewheel":90,"paper":320,"gauze":420,"capacitor":2000,"pickup":80, "hurt":120, "fail":120, "warning":100}
+const COOLDOWN_MS = {"treadle":70,"iris":5500,"shutter":115,"typewheel":90,"paper":320,"gauze":420,"capacitor":2000,"pickup":80, "hurt":120, "fail":120, "warning":100}
 const FOREGROUND = ["arm","press","chain","cinder","resonance","reversal","siphon","thread","switchgear","inhale","rattle","lunge","warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
-const INTERACTIONS = ["switchgear","bridge","clamp","gauze","gimbal","hoist","paper","shutter","pebble","probe","typewheel","stamp","splinter","splash","short","fail","hidden","checkpoint","deposit","cut","retract","recover","pickup","drop","blink"]
+const INTERACTIONS = ["treadle","float","tumbler","pawl","switchgear","bridge","clamp","gauze","gimbal","hoist","paper","shutter","pebble","probe","typewheel","stamp","splinter","splash","short","fail","hidden","checkpoint","deposit","cut","retract","recover","pickup","drop","blink"]
 const ROOM_SOUNDS = {
 	"rumble": {"interval":Vector2(12,21), "gain":-18.0},
 	"duct": {"interval":Vector2(9,16), "gain":-19.0},
@@ -375,6 +376,20 @@ func _route_source(source: AudioStreamPlayer3D, listener: Vector3, space: Physic
 		return
 	if source.bus != bus:
 		source.bus = bus
+
+# Secondary mechanical transients use real instrument positions. Keep the
+# objective signals independent of the listener's range and occlusion.
+func machine(key: String, index := 0) -> void:
+	match key:
+		"float":
+			play_at(key,EyesArena.STATIONS.silent+Vector3((index-2)*0.462,2.18,-0.223),1.0,-15.0)
+		"pawl":
+			play_at(key,EyesArena.STATIONS.relay+Vector3(0,1.85,0.741),1.0,-14.0)
+		"treadle":
+			play_at(key,EyesArena.STATIONS.echoes+Vector3((index-1.5)*0.341,1.858,0.414),1.0,-20.0)
+		"tumbler":
+			play_at(key,Vector3(0,1.91,-23.08),1.0,-11.0)
+
 
 func play(key: String, pitch: float = 1.0, volume: float = -10.0) -> void:
 	_play(key,Vector3.INF,pitch,volume)

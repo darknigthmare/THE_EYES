@@ -4,7 +4,7 @@ extends Node3D
 
 const DreadProfile := preload("res://scripts/dread_profile.gd")
 const Realm = preload("res://scripts/realm_plan.gd")
-const DURATION := {"apparition":3.6,"wings":2.8,"scrape":3.2,"hollow":3.6}
+const DURATION := {"pane":3.6,"apparition":3.6,"wings":2.8,"scrape":3.2,"hollow":3.6}
 const RIPPLE_SECONDS := 0.88
 const GRAVITY := 9.81
 const STILL := Vector3(0,0,-1)
@@ -30,6 +30,7 @@ var _film := ShaderMaterial.new()
 var _veil := ShaderMaterial.new()
 var _drop: MeshInstance3D
 var _figure: MeshInstance3D
+var _effect: ShaderMaterial
 var _rng := RandomNumberGenerator.new()
 var _drip_in := 0.0
 var _haunt_in := 0.0
@@ -396,7 +397,7 @@ func local_pressure() -> float:
 
 
 func available_for_illusion() -> bool:
-	return not _figure.visible and (_dread==null or _dread.quiet<=0.0)
+	return _effect==null and (_dread==null or _dread.quiet<=0.0)
 
 
 func reserve_attention(seconds: float) -> void:
@@ -415,7 +416,7 @@ func activate(sound) -> void:
 
 func _reset_motion() -> void:
 	_dread = null
-	_figure.hide()
+	_clear_illusion()
 	_drop.hide()
 	_film.set_shader_parameter("ripple",STILL)
 	_ripple = -1.0
@@ -439,7 +440,7 @@ func _physics_process(delta: float) -> void:
 	_tick_water(delta)
 	_splash(delta)
 	_tracks.advance(delta)
-	if _figure.visible:
+	if _effect!=null:
 		_tick_illusion(delta)
 	elif _haunt_in > 0.0:
 		_haunt_in -= delta
@@ -447,7 +448,8 @@ func _physics_process(delta: float) -> void:
 		_haunt_in = _rng.randf_range(4.0,9.0)
 		var kind := _dread.choose(_rng) if _dread != null else "apparition"
 		if kind == "apparition":
-			_seek_wall()
+			if not _seek_pane():
+				_seek_wall()
 		else:
 			_seek_periphery(kind)
 
@@ -455,7 +457,7 @@ func _physics_process(delta: float) -> void:
 func _tick_illusion(delta: float) -> void:
 	_age += delta
 	var t := minf(1.0,_age/float(DURATION[_kind]))
-	_figure.material_override.set_shader_parameter("phase",t)
+	_effect.set_shader_parameter("phase",t)
 	var point := _origin
 	if _kind == "wings":
 		point += _flight*t + Vector3.UP*(0.62*sin(t*PI))
@@ -471,10 +473,17 @@ func _tick_illusion(delta: float) -> void:
 		var urgent: bool = _dread.quiet > 0.0 or _sound.foreground_active()
 		if urgent or _focus > 0.16 or _presence < 1.0:
 			_presence = maxf(0.0,_presence-delta*(8.0 if urgent else 2.8))
-			_figure.material_override.set_shader_parameter("presence",_presence)
+			_effect.set_shader_parameter("presence",_presence)
 		_sound.track_illusion(_kind,point,_presence if t < 1.0 else 0.0)
 	if t >= 1.0 or _presence <= 0.0:
-		_figure.hide()
+		_clear_illusion()
+
+
+func _clear_illusion() -> void:
+	if _effect!=null:
+		_effect.set_shader_parameter("presence",0.0)
+		_effect = null
+	_figure.hide()
 
 
 func _tick_water(delta: float) -> void:
@@ -498,6 +507,43 @@ func _tick_water(delta: float) -> void:
 			_drop.show()
 			_fall = 0.0
 			_drip_in = _rng.randf_range(0.34,4.6)
+
+
+func _seek_pane() -> bool:
+	# Only the survivor's room has a dread profile. Never reveal what is
+	# really on the other side of a partition, even when the figure fades.
+	if get_parent()!=_arena or _dread==null:
+		return false
+	var camera := get_viewport().get_camera_3d()
+	if camera==null:
+		return false
+	var eye := camera.global_position
+	var panes: Array = _arena.ward.panes
+	var start := _rng.randi_range(0,panes.size()-1)
+	var space := camera.get_world_3d().direct_space_state
+	var probes := 0
+	for i in panes.size():
+		var pane: MeshInstance3D = panes[(start+i)%panes.size()]
+		var local := pane.to_local(eye)
+		if local.z<1.6 or local.z>12.5 or absf(local.x)>8.1:
+			continue
+		var first := _rng.randi_range(0,4)
+		for column in 5:
+			var x := float((first+column)%5-2)*1.24
+			var target := pane.to_global(Vector3(x,-0.36,0.154))
+			var cosine := eye.direction_to(target).dot(-camera.global_basis.z)
+			if cosine>0.942 or cosine<0.58 or not camera.is_position_in_frustum(target):
+				continue
+			var ray := PhysicsRayQueryParameters3D.create(eye,target,1)
+			if space.intersect_ray(ray).is_empty():
+				var frost := pane.material_override as ShaderMaterial
+				frost.set_shader_parameter("aperture",x)
+				_present("pane",null,frost,target)
+				return true
+			probes += 1
+			if probes==3:
+				return false
+	return false
 
 
 func _seek_wall() -> void:
@@ -586,16 +632,19 @@ func _present(kind: String, mesh: Mesh, material: ShaderMaterial, point: Vector3
 	_haunt_in = _rng.randf_range(53.0,119.0)
 	if _dread != null:
 		_haunt_in *= lerpf(1.0,0.48,_dread.pressure)
-		_dread.last = kind
+		_dread.last = "apparition" if kind=="pane" else kind
 	_kind = kind
 	_origin = point
 	_age = 0.0
 	_focus = 0.0
 	_presence = 1.0
-	_figure.mesh = mesh
-	_figure.material_override = material
-	_figure.global_position = point
+	_clear_illusion()
+	_effect = material
+	if mesh!=null:
+		_figure.mesh = mesh
+		_figure.material_override = material
+		_figure.global_position = point
+		_figure.show()
 	material.set_shader_parameter("presence",1.0)
 	material.set_shader_parameter("phase",0.0)
-	_figure.show()
-	_sound.play_at(kind,point,_rng.randf_range(0.93,1.07),-15)
+	_sound.play_at(kind,point,1.0 if kind=="pane" else _rng.randf_range(0.93,1.07),-15)

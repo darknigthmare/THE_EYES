@@ -107,3 +107,26 @@ Review `capture_works.gd` for the approach, two seals, release, interior
 and close-up. `test_world.gd` moves the survivor capsule against both sides
 and the centre in both phases. `test_foundry.gd` checks all four castings,
 light barriers, order of motion, immediate presentation and reset.
+
+## Receiving ward
+
+`drawers.res` has 6,934 triangles at arm's length. Each of the six cabinets
+shares one copy. The top of the collider is 1.60 m above the floor, just under
+the rolled zinc edge. `screen.res` has 15,996 triangles, including the pair
+of posts and two faces. All four observation screens use the same resource.
+Both meshes have two coarser index sets. The piers keep their individual
+collision bodies. See `test_foundry.gd` for rays across each cover.
+
+Each side of a partition has its own opaque pane. A local effect can approach
+one of its five bays. A sight test to the outside of the glass rejects hidden
+contacts. An intervening wall, a protected survivor, a real alert or direct
+focus prevents or ends the sighting. The projected head, fingers and shoulders
+have different depth and softness. No actor, input or actual line of sight can
+pass through this material.
+
+`capture_ward.gd` stages the hand, the approach at standing height and a
+crouching view of a cabinet. `test_dread.gd` tests the live selector, motion
+settings and muted priority rules separately. The `pane` effect is one
+positional source controlled by the same envelope as the sighting. The other
+four original transients (`float`, `pawl`, `treadle`, `tumbler`) stay at the
+relevant fitting. The cue for an Echo key never leaves its local puzzle view.

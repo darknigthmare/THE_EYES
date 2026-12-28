@@ -54,7 +54,7 @@ func _run() -> void:
 	bank.set_physics_process(false)
 	await process_frame
 	bank.ambience.stop()
-	_check(bank.sounds.size()==72 and bank.sounds.size()==bank.CUES.size(),"all 72 effects plus ambience")
+	_check(bank.sounds.size()==77 and bank.sounds.size()==bank.CUES.size(),"all 77 effects plus ambience")
 	for id in bank.sounds:
 		var clip := bank.sounds[id] as AudioStreamWAV
 		_check(clip!=null and not clip.stereo and clip.mix_rate==44100 and clip.get_length()>0.05,id+" finite positional source")
@@ -106,13 +106,25 @@ func _run() -> void:
 	bank._probe_sources()
 	_check(bank._reverb.room_size==size,"leaving a record restores the main hall")
 	bank.clear_effects()
+	var fixed := {"tumbler":Vector3(0,1.91,-23.08),"float":Vector3(-16.538,2.18,-13.223),
+		"pawl":Vector3(0,1.85,14.741),"treadle":Vector3(17.5115,1.858,-12.586)}
+	for id in fixed:
+		bank.machine(id,3)
+		var emitted: AudioStreamPlayer3D = bank._voices[id+"_world"][0]
+		_check(emitted.stream==bank.sounds[id] and emitted.global_position.is_equal_approx(fixed[id]),id+" at the mechanism")
+	bank.play_at("pane",SOURCE)
+	var pane: AudioStreamPlayer3D = bank._voices.pane_world[0]
+	_check(pane.max_distance==19 and bank._bed_levels.has(pane),"glass contacts are local ambience")
+	bank.track_illusion("pane",SOURCE,0.0)
+	_check(not pane.playing,"ending a contact stops the glass")
+	bank.clear_effects()
 	bank.set_enabled(false)
 	camera.position = Vector3.ZERO
 	_captions()
 	# The dummy mixer runs in wall time even with --fixed-fps. Its live
 	# playbacks can outlast the entire physics test on a fast CI runner.
 	var sources: Array[WeakRef] = [weakref(bank.ambience.stream)]
-	for id in ["witness","rattle","hoist","press","cinder","siphon","thread","bridge"]:
+	for id in ["witness","rattle","hoist","press","cinder","siphon","thread","bridge","tumbler","float","pawl","treadle","pane"]:
 		sources.append(weakref(bank.sounds[id]))
 	bank.stop_all()
 	scene.queue_free()

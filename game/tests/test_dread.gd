@@ -137,6 +137,47 @@ func _run() -> void:
 	_check(not room._figure.visible and room._dread.quiet > 1, "silent trap telegraph retains priority")
 
 	cases += 1
+	camera.fov = 78.0
+	camera.global_position = Vector3(9,1.66,10.05)
+	camera.look_at(Vector3(9,2.1,6.5))
+	audio._physics_process(3.0)
+	audio.observe_player(3.0,player,false,true)
+	audio.captions.tick(3.0)
+	await physics_frame
+	var panes: Array = arena.ward.panes
+	var window := panes.back().material_override as ShaderMaterial
+	_check(room._seek_pane() and room._effect==window,"first visible frosted pane chosen on near face")
+	_check(not room._figure.visible and not room.available_for_illusion() and room.get_children()==original_slots,"glass reserves attention without another figure")
+	_check(room._kind=="pane" and room._dread.last=="apparition" and audio.captions.key=="pane","silent directional contact without a repeat appearance")
+	_check(absf(window.get_shader_parameter("aperture"))>0.0,"contact starts outside the player's focus")
+	room._physics_process(1.44)
+	_check(is_equal_approx(window.get_shader_parameter("phase"),0.4) and is_equal_approx(window.get_shader_parameter("presence"),1.0),"muted figure approaches glass")
+	camera.look_at(room._origin)
+	room._physics_process(0.19)
+	room._physics_process(0.31)
+	_check(room._effect==null and is_zero_approx(window.get_shader_parameter("presence")),"direct gaze dissolves pane contact")
+	camera.look_at(Vector3(9,2.1,6.5))
+	var curtain := arena.box(Vector3(9,2.2,8.73),Vector3(12,5,0.2),arena.mats.iron,true)
+	await physics_frame
+	await physics_frame
+	_check(not room._seek_pane(),"intervening shelter prevents a contact")
+	curtain.queue_free()
+	await physics_frame
+	await physics_frame
+	_check(room._seek_pane(),"pane is available when clear")
+	room.reserve_attention(2.0)
+	room._physics_process(0.2)
+	_check(room._effect==null and is_zero_approx(window.get_shader_parameter("presence")),"priority cue clears contact")
+	audio.observe_player(3.0,player,false,true)
+	_check(room._seek_pane(),"reduced-motion test has a contact in flight")
+	arena.reduced_motion = true
+	room._physics_process(0.1)
+	_check(room._effect==null and is_zero_approx(window.get_shader_parameter("presence")) and not room._seek_pane(),"comfort clears the glass")
+	arena.reduced_motion = false
+	room._physics_process(0.1)
+	audio.observe_player(0.1,player,true,true)
+
+	cases += 1
 	var before: float = room._dread.quiet
 	paused = true
 	audio.observe_player(5.0,player,false,true)

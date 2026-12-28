@@ -97,6 +97,33 @@ func _indicators() -> void:
 	_check(is_equal_approx(works.needle.rotation_degrees.z,-126.0),"needle reaches the stop")
 
 
+func _ward() -> void:
+	cases += 1
+	var ward = arena.ward
+	var previous := total
+	_check(ward.cabinets.size()==6 and ward.screens.size()==4 and ward.panes.size()==8,"receiving room assembly counts")
+	_model(ward.cabinets[0])
+	_model(ward.screens[0])
+	_check(total-previous<24500,"two additional shared meshes within the cover budget")
+	for cabinet: MeshInstance3D in ward.cabinets:
+		var p := cabinet.global_position-Vector3.UP*0.8
+		_check(cabinet.mesh==ward.cabinets[0].mesh and cabinet.find_children("*","OccluderInstance3D",true,false).size()==1,"reused drawers retain occluder "+cabinet.name)
+		_check(not game.has_sight(p+Vector3(0,1.59,2),p+Vector3(0,1.59,-2)) and game.has_sight(p+Vector3(0,1.63,2),p+Vector3(0,1.63,-2)),"low cover stays 1.60 metres "+cabinet.name)
+		_check(game.navigation.is_point_solid(Vector2i(roundi(p.x),roundi(p.z))),"cabinet anchor is blocked in the AI grid")
+	for wall: MeshInstance3D in ward.screens:
+		_check(wall.mesh==ward.screens[0].mesh and wall.find_children("*","StaticBody3D",true,false).size()==3,"central panel and two piers "+wall.name)
+		for x in [-3.6,0.0,3.6]:
+			var at := wall.to_global(Vector3.RIGHT*x)
+			_check(not game.has_sight(at+Vector3.BACK,at+Vector3.FORWARD),"opaque for physics at "+str(at))
+		var edge := wall.global_position+Vector3.RIGHT*3.99
+		_check(game.has_sight(edge+Vector3.BACK,edge+Vector3.FORWARD),"open beyond the pier")
+	var unique := {}
+	for pane: MeshInstance3D in ward.panes:
+		var frost := pane.material_override as ShaderMaterial
+		_check(pane.mesh==ward.glass and not unique.has(frost) and is_zero_approx(frost.get_shader_parameter("presence")),"independent resting panes "+pane.name)
+		unique[frost] = true
+
+
 func _lift() -> void:
 	cases += 1
 	var hoist = arena.lift
@@ -166,6 +193,7 @@ func _run() -> void:
 	works = arena.workshop
 	_bays()
 	_indicators()
+	_ward()
 	_lift()
 	_reset()
 	game.soundscape.stop_all()

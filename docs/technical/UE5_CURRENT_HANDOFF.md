@@ -36,7 +36,7 @@ Create `IMC_Common`, `IMC_Survivor`, `IMC_Eye`, `IMC_Watch` and `IMC_Echo`. The 
 
 Join hazard, summon and item identities through TR, MN and IT numbers. `DT_Hazards.BaseDamage` excludes conditional state effects. A zero value still permits the documented interruption, siphon or delay. Use `DT_Summons.SelectionOrder` for the UI, the actor component for hearing and vision, and a short-lived target reservation for pursuit. Followers must lose a hidden witness after the evidence expires.
 
-Import the original wave files from `game/assets/audio`. Check the 73 `SourceFile` entries. Route `ambience` through a looping room submix. Share a two-voice step concurrency group across surface finishes. Reserve separate voices for warning cues. Sound attenuation uses centimetres. Drive the caption from the received acoustic cue and the listener's heading. A caption cannot reveal an unseen actor's identity.
+Import the original wave files from `game/assets/audio`. Check the 78 `SourceFile` entries. Route `ambience` through a looping room submix. Share a two-voice step concurrency group across surface finishes. Reserve separate voices for warning cues. Sound attenuation uses centimetres. Drive the caption from the received acoustic cue and the listener's heading. A caption cannot reveal an unseen actor's identity.
 
 Use `BPI_TrialInteraction` for a targeted action. Bind a widget to its own `OnSnapshotChanged` dispatcher and unbind on Destruct. GameState carries public phase and deadlines. Private cues, offers and command results return through the owning controller. Use [the authority and persistence contract](NETWORK_AND_SAVE_CONTRACTS.md) for admission, leases and reconnect.
 

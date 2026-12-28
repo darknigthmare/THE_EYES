@@ -2,6 +2,7 @@ class_name EyesArena
 extends Node3D
 ## Physical observatory and its shared inspection-hall materials.
 
+const Ward = preload("res://scripts/ward.gd")
 const SOCKETS: Array[Vector3] = [Vector3(0,8,-21),Vector3(23,8,0),Vector3(0,8,21),Vector3(-23,8,0)]
 const STATIONS: Dictionary = {"silent":Vector3(-17,0,-13),"echoes":Vector3(17,0,-13),"relay":Vector3(0,0,14)}
 const MOTE_POSITIONS: Array[Vector3] = [Vector3(-21,0,9),Vector3(20,0,9),Vector3(14,0,-3)]
@@ -27,6 +28,7 @@ var receivers: Array[MeshInstance3D] = []
 var bursts := Node3D.new()
 var reduced_motion := false
 var portal: MeshInstance3D
+var ward := Ward.new()
 var lift := preload("res://scripts/lift.gd").new()
 var relay_wheel: Node3D
 var workshop := preload("res://scripts/workshop.gd").new()
@@ -400,17 +402,7 @@ func _architecture() -> void:
 	observance_mark = inscription("THE FIRST\nOBSERVANCE",Vector3(0,4.5,2.78),Color("dfd0ae"),38)
 	observance_mark.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	observance_mark.pixel_size = 0.01
-	# Four high partitions; side openings maintain one connected circulation ring.
-	for x in [-9,9]:
-		for z in [-6.5,6.5]:
-			box(Vector3(x,2.2,z),Vector3(7.2,4.4,0.8),mats.stone,true)
-			box(Vector3(x,4.5,z),Vector3(7.6,0.2,1),mats.brass)
-			for end_x in [-3.6,3.6]:
-				box(Vector3(x+end_x,2.35,z),Vector3(0.65,4.7,1.2),mats.dark,true)
-	# Lower covers permit crouch counterplay and safe observation.
-	for p in [Vector3(-18,0,-3),Vector3(18,0,-3),Vector3(-7,0,17),Vector3(7,0,17),Vector3(-7,0,-17),Vector3(7,0,-17)]:
-		box(p+Vector3(0,0.8,0),Vector3(2.5,1.6,1.3),mats.dark,true)
-		box(p+Vector3(0,1.62,0),Vector3(2.6,0.1,1.4),mats.brass)
+	ward.build(self)
 	# Ground inlays are directional and never mistaken for lethal hazards.
 	for x in [-24,24]:
 		box(Vector3(x,0.05,0),Vector3(0.045,0.025,44),mats.brass)

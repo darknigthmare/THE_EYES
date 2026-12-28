@@ -244,8 +244,8 @@ func _build_navigation() -> void:
 	for x in [-9,9]:
 		for z in [-6.5,6.5]:
 			_block_rect(Vector2(x,z),Vector2(8.6,2.0))
-	for p in [Vector2(-18,-3),Vector2(18,-3),Vector2(-7,17),Vector2(7,17),Vector2(-7,-17),Vector2(7,-17)]:
-		_block_rect(p,Vector2(3.4,2.2))
+	for p: Vector3 in EyesArena.Ward.LOW:
+		_block_rect(Vector2(p.x,p.z),Vector2(3.4,2.2))
 	for key in EyesArena.STATIONS:
 		var p: Vector3 = EyesArena.STATIONS[key]
 		_block_rect(Vector2(p.x,p.z),Vector2(2.0,2.0))
@@ -1598,6 +1598,7 @@ func _update_echo(delta: float) -> void:
 	if index != echo_last_step:
 		echo_last_step = index
 		soundscape.play("echo",1.0+director.echo_sequence[index]*0.16,-12)
+		soundscape.machine("treadle",director.echo_sequence[index])
 
 func _echo_input(symbol: int) -> void:
 	if direct.replica!=null and director.phase!="ended":
@@ -1607,6 +1608,7 @@ func _echo_input(symbol: int) -> void:
 		return
 	var correct = director.input_echo(symbol)
 	arena.show_echo(symbol,0.31)
+	soundscape.machine("treadle",symbol)
 	if director.seals.echoes:
 		_close_echo()
 	elif correct:
@@ -1985,6 +1987,8 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 			arena.open_exit(true)
 			ui.toast("RAGE  /  +20 energy, faster recovery. The north door is open." if director.rage else "THREE SEALS BROKEN — the north door is open.",6)
 			soundscape.play("exit",1.0,-7)
+			if inspection==null:
+				soundscape.machine("tumbler")
 			if inspection != null:
 				inspection.open_exit()
 			arena.spray((inspection.exit_point if inspection != null else EyesArena.EXIT_POSITION)+Vector3.UP*2.0,Color("89d8c5"),1.45)
@@ -2006,8 +2010,10 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 		ui.toast("Whisper delivered  /  %d of 3" % payload.delivered,3)
 		arena.workshop.deposit(arena,payload.delivered)
 		soundscape.play("deposit",1.0,-12)
+		soundscape.machine("float",payload.delivered)
 	elif kind == "relay_checkpoint":
 		soundscape.play("checkpoint",1.0,-12)
+		soundscape.machine("pawl")
 		arena.spray(EyesArena.STATIONS.relay+Vector3.UP*2,Color("dfbd79"))
 	elif kind in ["vault_pickup","vault_deposit","ember_taken","ritual_vessel"]:
 		soundscape.play("deposit" if kind in ["vault_deposit","ritual_vessel"] else "pickup",1.0,-14)

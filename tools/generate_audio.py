@@ -459,6 +459,75 @@ def generate_institution():
     write("resonance", 1.36, resonance)
 
 
+def generate_ward():
+    """Foley synchronized to the visible travel of the receiving machinery."""
+    # The palm approaches, contacts wired glass, then drags down the film.
+    # An unpitched movement of air precedes the contact at 1.4 seconds.
+    duct, pane, wire = band(187, 39), band(386, 8), band(1806, 12)
+    hand, smear, skin = band(87, 12), band(796, 98), band(2564, 540)
+    def visitor(t, d, rng):
+        n = rng.uniform(-1, 1)
+        haze = pulse(t, 0, 1.71)+.5*pulse(t, 2.26, 1.23)
+        hit = 0.
+        for at, force in ((1.317,.24),(1.382,.37),(1.425,.93),(1.463,.16),(1.499,.31)):
+            a = t-at
+            if a>0:
+                hit += force*min(1., a*660)*math.exp(-76*a)
+        drag = pulse(t, 1.932, .79)*(.41+.59*math.sin(111*t+18*math.sin(17*t))**4)
+        wet = .18*duct(n*haze)+.18*smear(n*drag)+.098*skin(n*(drag+.28*haze))
+        glass = .58*pane(n*hit)+.33*wire(n*hit)+.65*hand(n*(hit+.21*drag))
+        return math.tanh((wet+glass)*1.41)*min(1., (d-t)*12)
+    write("pane", 3.51, visitor)
+
+    # Release the three dogs, retract the plate and hit the upper stop.
+    lift, rail = band(57, 8), band(329, 15)
+    pins, grit = band(692, 20), band(3579, 421)
+    def tumbler(t, d, rng):
+        n = rng.uniform(-1, 1)
+        impacts = sum(k*pulse(t, at, .057) for at, k in
+                      ((.035,.66),(.186,.47),(.247,.34),(.362,.84),(1.606,1.),(1.686,.39)))
+        speed = pulse(t, .39, 1.24)**.59
+        grind = speed*(.42+.58*math.sin(84*t+14*math.sin(t*5))**4)
+        force = impacts+.24*grind
+        return math.tanh(.51*lift(n*(force+.47*speed))+.39*rail(n*force)
+                         +.29*pins(n*impacts)+.13*grit(n*(.38*impacts+grind)))*min(1.,(d-t)*9)
+    write("tumbler",2.01,tumbler)
+
+    # A charged chamber displaces air. Small bubbles become shorter as the
+    # brass float rises. A final ring comes from the stem hitting its stop.
+    air, siphon = band(5202, 1730), band(483, 211)
+    stop, stem = band(192, 21), band(2108, 11)
+    bubbles = [(.027+i*.041+math.sin(4*i)*.011, 510+43*i+310*math.sin(i*1.35)) for i in range(14)]
+    def float_stop(t, d, rng):
+        n = rng.uniform(-1, 1)
+        pressure = pulse(t, .012, .621)
+        bubble = 0.
+        for start, freq in bubbles:
+            a = t-start
+            if 0.<a<.091:
+                bubble += math.sin(math.tau*a*freq*(1.+a*2.9))*min(a*460.,1.)*math.exp(-56*a)
+        impact = pulse(t,.6,.046)+.37*pulse(t,.672,.027)
+        return (.096*air(n*pressure)+.105*pressure*bubble+.24*siphon(n*pressure)
+                +.42*stop(n*impact)+.31*stem(n*impact))*min(1.,(d-t)*19)
+    write("float", .982, float_stop)
+
+    wood, leather, valve = band(333,32), band(1308,286), band(3153,793)
+    def treadle(t, d, rng):
+        n = rng.uniform(-1,1)
+        attack = pulse(t,0,.043)+.21*pulse(t,.047,.021)
+        exhaust = pulse(t,.027,.175)
+        return (.41*wood(n*attack)+.27*leather(n*attack)+.12*valve(n*exhaust))*min(1.,(d-t)*41)
+    write("treadle", .25, treadle)
+
+    pin, axle, stop = band(2863,68), band(158,14), band(596,17)
+    def pawl(t, d, rng):
+        n = rng.uniform(-1,1)
+        click = pulse(t,.002,.023)+.33*pulse(t,.045,.02)
+        load = pulse(t,.087,.07)+.57*pulse(t,.174,.031)
+        return (.34*pin(n*click)+.49*axle(n*load)+.35*stop(n*(load+.32*click)))*min(1.,(d-t)*21)
+    write("pawl", .461, pawl)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -477,6 +546,7 @@ def main():
     generate_steps()
     generate_return_plates()
     generate_institution()
+    generate_ward()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 
