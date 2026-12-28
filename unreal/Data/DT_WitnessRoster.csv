@@ -1,0 +1,9 @@
+Name,MenuIndex,DisplayName,RoleId,Trade,WalkCmPerSecond,SprintCmPerSecond,Stamina,FootstepScale,Ability,DurationSeconds,CooldownSeconds
+SV01,0,Mara Vale,Veil,Surveyor,440,700,100,0.55,Quiet Step   /   Quieter for 5s. The Eye can still see you.,5,25
+SV02,4,Ivo Mercer,Veil,Stagehand,440,700,100,0.55,Quiet Step   /   Quieter for 5s. The Eye can still see you.,5,25
+SV03,1,Nadiya Sayegh,Tinker,Repairer,420,660,100,0.9,Overclock   /   8s of faster Relay work or a Clock hint.,8,25
+SV04,5,Tomas Venn,Tinker,Horologist,420,660,100,0.9,Overclock   /   8s of faster Relay work or a Clock hint.,8,25
+SV05,2,June Arlen,Runner,Courier,460,800,135,1,Second Wind   /   Move 25% faster for 5s. Still vulnerable.,5,22
+SV06,6,Elias Rook,Runner,Rescue climber,460,800,135,1,Second Wind   /   Move 25% faster for 5s. Still vulnerable.,5,22
+SV07,3,Ada Fen,Keeper,Night nurse,430,690,100,0.85,Mend   /   Up to 30 health. Rescue a downed ally first.,1,35
+SV08,7,Soren Bell,Keeper,Community organiser,430,690,100,0.85,Mend   /   Up to 30 health. Rescue a downed ally first.,1,35

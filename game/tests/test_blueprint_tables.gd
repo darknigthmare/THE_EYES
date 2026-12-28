@@ -1,0 +1,340 @@
+extends SceneTree
+## Build deterministic, scalar DataTable sources from the runnable rules.
+## Ordinary test runs are read-only. No Unreal Editor or C++ module required.
+const Lobby = preload("res://scripts/observance_rules.gd")
+const Workshop = preload("res://scripts/practice_state.gd")
+const Accounts = preload("res://scripts/witness_accounts.gd")
+const Plans = preload("res://scripts/record_plan.gd")
+const Threat = preload("res://scripts/hazard_array.gd")
+const Hunter = preload("res://scripts/hunter.gd")
+const Kit = preload("res://scripts/field_kit.gd")
+const Inputs = preload("res://scripts/controls.gd")
+const Captions = preload("res://scripts/directional_caption.gd")
+const EDITION := "0.9.0"
+const BLUEPRINTS := {
+	"silent":"Silent","echoes":"Echoes","relay":"Relay","vault":"MemoryVault",
+	"ritual":"RitualCircle","clock":"ClockRoom","light":"LightInDarkness",
+	"strings":"StringsOfDespair","chimes":"ChimesOfDoom",
+	"labyrinth":"LabyrinthOfShadows","threads":"ThreadsOfFate","illusions":"BridgeOfIllusions",
+	"glass":"GlassSymphony","babel":"TowerOfBabel","mirrors":"MirrorsOfDeceit","abyss":"AbyssWalk",
+	"chains":"WardensChains","marionette":"MarionettesDance","spiral":"SpiralStairs",
+	"time":"StringsOfTime","gauntlet":"Gauntlet","carousel":"InfernalCarousel",
+	"masks":"MasksOfFear","bone":"BoneBridge","whispers":"WhispersOfTheVoid"
+}
+const ITEMS := ["mote","lamp","pebble","brace","dressing","cutter","probe","ember","support","vessel","mask","relic"]
+const KEY_NAMES := {KEY_1:"One",KEY_2:"Two",KEY_3:"Three",KEY_4:"Four",KEY_5:"Five",KEY_6:"Six",
+	KEY_SHIFT:"LeftShift",KEY_CTRL:"LeftControl",KEY_SPACE:"SpaceBar",KEY_ESCAPE:"Escape",KEY_TAB:"Tab",
+	-MOUSE_BUTTON_LEFT:"LeftMouseButton",-MOUSE_BUTTON_RIGHT:"RightMouseButton",
+	-MOUSE_BUTTON_WHEEL_UP:"MouseScrollUp",-MOUSE_BUTTON_WHEEL_DOWN:"MouseScrollDown"}
+const BUTTON_NAMES := ["FaceButton_Bottom","FaceButton_Right","FaceButton_Left","FaceButton_Top",
+	"Special_Left","","Special_Right","LeftThumbstick","RightThumbstick","LeftShoulder","RightShoulder",
+	"DPad_Up","DPad_Down","DPad_Left","DPad_Right"]
+const KINDS := {"n":"Name","s":"String","b":"Boolean","f":"Float","i":"Integer"}
+var repository := ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
+var catalogue: Dictionary
+var failures := 0
+var count := 0
+var tables := {}
+var schema := ""
+
+
+func _initialize() -> void:
+	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(repository+"/data/design_catalog.json"))
+	if not doc is Dictionary or not doc.has("godot_candidate"):
+		printerr("FAIL: run from a source checkout with the design catalogue.")
+		quit(1)
+		return
+	catalogue = doc
+	_observances()
+	_anchors()
+	_legacy()
+	_people()
+	_powers()
+	_equipment()
+	_controls()
+	_sounds()
+	if failures>0:
+		quit(1)
+		return
+	var write := OS.get_cmdline_user_args()==PackedStringArray(["--write"])
+	schema = "# Current Blueprint row structures\n\nGenerated from the playable rules by [the handoff test](../../game/tests/test_blueprint_tables.gd). "
+	schema += "The first column in each CSV is the row key. Omit it from the structure. Lengths use centimetres and speeds use centimetres per second. "
+	schema += "Keys and asset names are identifiers. Use an editor-owned registry for the actual class references.\n"
+	for id in tables:
+		_render(id,write)
+	_output("SCHEMAS.md",schema,write)
+	print("Blueprint tables: %d generated tables, %d rows, %d failures"%[tables.size(),count,failures])
+	quit(1 if failures>0 else 0)
+
+
+func _verify(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("FAIL: "+message)
+
+
+func _table(id: String, structure: String, columns: String) -> void:
+	tables[id] = {"structure":structure,"columns":columns.split(" "),"rows":[],"ids":{}}
+
+
+func _add(id: String, row: Array) -> void:
+	var table: Dictionary = tables[id]
+	var key := str(row[0]).to_lower()
+	var label := id+"/"+key
+	_verify(not key.is_empty() and not table.ids.has(key) and key!="none",label+" needs a unique FName")
+	table.ids[key] = true
+	if row.size()!=table.columns.size()+1:
+		_verify(false,label+" wrong column count")
+		return
+	for i in table.columns.size():
+		var field: String = table.columns[i]
+		var item: Variant = row[i+1]
+		var valid := false
+		match field.get_slice(":",1):
+			"i": valid = item is int
+			"f": valid = (item is int or item is float) and is_finite(float(item))
+			"b": valid = item is bool
+			"n": valid = item is String and item.is_valid_identifier()
+			"s": valid = item is String and not "\n" in item and not "\r" in item
+		_verify(valid,label+" invalid "+field+" = "+str(item))
+	table.rows.append(row)
+	count += 1
+
+
+func _cell(value: Variant) -> String:
+	if value is bool:
+		return "True" if value else "False"
+	if value is float:
+		return str(snappedf(value,0.00001)).trim_suffix(".0")
+	var text := str(value)
+	return "\""+text.replace("\"","\"\"")+"\"" if "," in text or "\"" in text else text
+
+
+func _render(id: String, write: bool) -> void:
+	var table: Dictionary = tables[id]
+	var columns := PackedStringArray(["Name"])
+	schema += "\n## [DT_%s](DT_%s.csv)\n\nCreate **ST_%sRow** for %d rows.\n\n"%[id,id,table.structure,table.rows.size()]
+	schema += "| Member | Blueprint type |\n| --- | --- |\n"
+	for definition in table.columns:
+		var name: String = definition.get_slice(":",0)
+		columns.append(name)
+		schema += "| "+name+" | "+KINDS[definition.get_slice(":",1)]+" |\n"
+	var text := ",".join(columns)+"\n"
+	for row in table.rows:
+		text += ",".join(row.map(_cell))+"\n"
+	_output("DT_"+id+".csv",text,write)
+
+
+func _output(name: String, content: String, write: bool) -> void:
+	var path := repository+"/unreal/Data/"+name
+	if write:
+		var file := FileAccess.open(path,FileAccess.WRITE)
+		if file:
+			file.store_string(content)
+			file.close()
+	_verify(FileAccess.file_exists(path) and FileAccess.get_file_as_string(path).replace("\r\n","\n")==content,
+		name+" is stale. Review source rules, then run test_blueprint_tables.gd -- --write.")
+
+
+func _observances() -> void:
+	var by_id: Dictionary = catalogue.godot_candidate.workshop_and_match_trial_ids
+	var card: Array = Workshop.catalogue()
+	_verify(card.size()==25 and BLUEPRINTS.size()==25 and by_id.size()==25,"exactly 25 distinct trial IDs")
+	_table("TrialRegistry","TrialRegistry","CatalogueId:n SlotId:n BlueprintAssetName:n")
+	_table("PracticeDrills","PracticeDrill","CatalogueId:n SlotId:n DisplayOrder:i DisplayName:s LearningGoal:s RulesVersion:s")
+	_table("TrialSteps","TrialStep","TrialId:n StepNumber:i Instruction:s")
+	_table("TrialPrompts","TrialPrompt","Controls:s Checkpoints:s")
+	for i in card.size():
+		var item: Dictionary = card[i]
+		var id: String = item.trial_id
+		var number: Variant = by_id.find_key(id)
+		_verify(item.slot_id==Lobby.Trials.slot_for_trial(id) and number!=null,"slot and catalogue join "+id)
+		_add("TrialRegistry",[id,number,item.slot_id,"BP_Trial"+BLUEPRINTS[id]])
+		_add("PracticeDrills",[id,number,item.slot_id,i+1,item.title,item.summary,EDITION])
+		for j in item.instructions.size():
+			_add("TrialSteps",[id+"_"+str(j+1),id,j+1,item.instructions[j]])
+		_add("TrialPrompts",[id,item.controls,item.checkpoints])
+	_table("TrialSlots","TrialSlot","BayId:n FirstTrialId:n SecondTrialId:n ThirdTrialId:n")
+	for slot in Lobby.Trials.SLOT_VARIANTS:
+		var corner: String = {"silent":"northwest","echoes":"northeast","relay":"south"}[slot]
+		_add("TrialSlots",[slot,corner]+Lobby.Trials.SLOT_VARIANTS[slot])
+	_table("Contracts","Contract","DisplayName:s NorthwestVariant:i NortheastVariant:i SouthVariant:i SealCount:i RulesVersion:s")
+	_table("TrialPools","TrialPool","ContractId:n TrialId:n PoolOrder:i")
+	for contract in Lobby.CARDS:
+		var variant: int = {"first":0,"second":1,"third":2,"mix":-1}.get(contract,-2)
+		_add("Contracts",[contract,Lobby.CARDS[contract],variant,variant,variant,3,EDITION])
+		if variant==-2:
+			var pool := Lobby.options(contract,0)
+			_verify(pool.size()>=3,"sufficient distinct annex choices for "+contract)
+			for index in pool.size():
+				var trial: String = pool[index]
+				_verify(trial in Lobby.Trials.Annex.IDS,"valid inspection trial")
+				_add("TrialPools",[contract+"_"+trial,contract,trial,index+1])
+	_table("ModeDefaults","ModeDefault","DisplayName:s ContractId:n FirstStage:i SurvivorCount:i EyeController:n DifficultyId:n HuntSeconds:f RecoveryId:n AssistId:n Temptation:b")
+	for id in Lobby.NAMES:
+		var rule := Lobby.preset(id,1)
+		_verify(Lobby.problem(rule).is_empty(),"playable preset "+id)
+		_add("ModeDefaults",[id,Lobby.NAMES[id],rule.contract,rule.stage,rule.count,rule.eye,rule.difficulty,0 if id=="training" else rule.hunt,rule.recovery,rule.assist,rule.temptation])
+	_table("Campaign","Campaign","ActNumber:i Title:s BeforeText:s AfterText:s")
+	_table("Records","Record","RealmId:n Side:n FloorHeightCm:f RoomTitle:s ShiftSeconds:f DocumentTitle:s Account:s")
+	for i in Lobby.CHAPTERS.size():
+		var realm: String = Lobby.CHAPTERS[i]
+		var act: Dictionary = Accounts.ACTS[i]
+		_add("Campaign",[realm,i+1,act.name,act.before,act.after])
+		for j in 2:
+			var number := 2*i+j
+			var record: Array = Accounts.RECORDS[number]
+			_add("Records",["record_%02d"%(number+1),realm,"west" if j==0 else "east",
+				(1 if j==0 else -1)*Lobby.Realms.HEIGHT*100,Plans.NAMES[realm][j],Plans.SHIFTS[realm],record[0],record[1]])
+
+
+
+func _people() -> void:
+	_table("WitnessRoster","Witness","MenuIndex:i DisplayName:s RoleId:n Trade:s WalkCmPerSecond:f SprintCmPerSecond:f Stamina:f FootstepScale:f Ability:s DurationSeconds:f CooldownSeconds:f")
+	_table("WitnessLines","WitnessLine","Arrival:s FirstLine:s SecondLine:s ThirdLine:s Offer:s Reveal:s Success:s Loss:s")
+	for source in catalogue.survivors:
+		var role: String = source.archetype_id.capitalize()
+		var body: Dictionary = EyesSurvivor.ARCHETYPES[role]
+		var index: int = EyesSurvivor.ARCHETYPES.keys().find(role)
+		if source.name!=body.name:
+			index += 4
+			_verify(EyesSurvivor.ALTERNATES[role]==source.name,"second witness "+role)
+		var person: Dictionary = Accounts.PEOPLE[index]
+		_verify(source.name==person.name,"person to role mapping")
+		_add("WitnessRoster",[source.id,index,person.name,role,person.trade,
+			body.speed*100,body.sprint*100,body.stamina,body.noise,EyesSurvivor.ABILITIES[role],
+			EyesSurvivor.DURATIONS[role],EyesSurvivor.COOLDOWNS[role]])
+		_add("WitnessLines",[source.id,person.arrival]+person.talk+[person.offer,person.reveal]+person.end)
+
+
+func _powers() -> void:
+	_table("EyePowers","EyePower","EnergyCost:f CooldownSeconds:f RequiresLineOfSight:b")
+	for power in TrialDirector.POWER_SPECS:
+		var spec: Dictionary = TrialDirector.POWER_SPECS[power]
+		_add("EyePowers",[power,spec.cost,spec.cooldown,spec.requires_los])
+	_table("MatchPresets","MatchPreset","PreparationSeconds:f HuntSeconds:f EscapeSeconds:f EnergyMaximum:f EnergyRegenPerSecond:f MotesRequired:i EchoLength:i RelayWorkSeconds:f")
+	for key in TrialDirector.DIFFICULTY_SPECS:
+		var spec: Dictionary = TrialDirector.DIFFICULTY_SPECS[key]
+		_add("MatchPresets",[key,TrialDirector.PREPARATION_SECONDS,spec.hunt,spec.escape,
+			TrialDirector.MAX_ENERGY,TrialDirector.ENERGY_PER_SECOND,3,4,TrialDirector.RELAY_SECONDS])
+	_table("ExtendedRules","ExtendedRules","PreparationSeconds:f EscapeSeconds:f CommandRecovery:f RageRefill:f RageExtraPerSecond:f")
+	_add("ExtendedRules",["observance",Lobby.PREP,Lobby.ESCAPE,TrialDirector.COMMAND_RECOVERY,TrialDirector.RAGE_REFILL,TrialDirector.RAGE_REGEN])
+	_table("Hazards","Hazard","CatalogueId:n DisplayName:s Counter:s SoundId:n BaseDamage:f WarningSeconds:f ActiveSeconds:f CoolingSeconds:f")
+	for i in Threat.ORDER.size():
+		var id: String = Threat.ORDER[i]
+		var sound: String = Threat.SOUNDS[id]
+		_verify(catalogue.traps[i].id=="TR%02d"%(i+1) and sound in EyesSoundscape.CUES,"registered hazard and cue "+id)
+		_add("Hazards",[id,catalogue.traps[i].id,Threat.NAMES[id],Threat.ESCAPE[id],sound,
+			Threat.DAMAGE.get(id,0.0),EyesArena.TRAP_WARNING,Threat.ACTIVE,Threat.COOL])
+	_table("Summons","Summon","CatalogueId:n SelectionOrder:i DisplayName:s Counter:s RadiusCm:f SpeedCmPerSecond:f")
+	for i in Hunter.KINDS.size():
+		var kind: String = Hunter.KINDS[i]
+		_verify(catalogue.minions[i].title=="The "+kind,"minion names")
+		_add("Summons",[kind,catalogue.minions[i].id,i+1,catalogue.minions[i].title,Hunter.WARNING[kind],100*Hunter.RADIUS[kind],100*Hunter.SPEED[kind]])
+
+
+func _equipment() -> void:
+	_table("FieldItems","FieldItem","CatalogueId:n DisplayName:s SlotId:n Instructions:s")
+	var notes := {
+		"mote":["cargo","Carry to the north-west altar."],"lamp":["lamp","Use light to repel a siphon. Recharge at the rack."],
+		"dressing":["dressing","Hold still and apply the dressing."],"ember":["cargo","Ignite vessels in the indicated order."],
+		"support":["cargo","Fit the engraved supports to the bridge."],"relic":["cargo","Return the exact relic to its cradle."]
+	}
+	for i in ITEMS.size():
+		var id: String = ITEMS[i]
+		var entry: Dictionary = catalogue.items[i]
+		_verify(entry.id=="IT%02d"%(i+1),"item registry "+id)
+		if Kit.TOOLS.has(id):
+			_add("FieldItems",[id,entry.id,Kit.TOOLS[id],"utility",Kit.DIRECTIONS[id]])
+		else:
+			_add("FieldItems",[id,entry.id,entry.title,notes[id][0],notes[id][1]])
+	_table("Signals","Signal","SelectionOrder:i Caption:s SquadOrder:n")
+	for i in Kit.PINGS.size():
+		var caption: String = Kit.PINGS[i]
+		var order: String = {"Objective":"work","Follow":"follow","Wait":"hold"}.get(caption,"unchanged")
+		_add("Signals",[caption.to_snake_case(),i+1,caption,order])
+
+
+func _controls() -> void:
+	_table("Controls","Control","ActionLabel:s ContextMask:i DefaultKey:n DefaultPad:n MappingId:n Trigger:n")
+	for id in Inputs.ACTIONS:
+		var row: Array = Inputs.ACTIONS[id]
+		var key: String = KEY_NAMES.get(row[2],OS.get_keycode_string(row[2]) if row[2]>0 else "")
+		var pad := "QuickMenu"
+		var button: int = row[3]
+		if button>0:
+			pad = "Gamepad_"+BUTTON_NAMES[button-1]
+		elif button<0:
+			pad = "Gamepad_LeftTrigger" if button==-JOY_AXIS_TRIGGER_LEFT-1 else "Gamepad_RightTrigger"
+		elif Inputs.AXES.has(id):
+			pad = "Gamepad_LeftY" if id in ["move_forward","move_back"] else "Gamepad_LeftX"
+		var policy := "Continuous" if Inputs.AXES.has(id) else ("PressRelease" if id in Inputs.TOGGLES or id in ["jump","tool"] else "Press")
+		_add("Controls",[id,row[0],row[1],key,pad,"Eyes_"+id,policy])
+
+
+func _sounds() -> void:
+	_table("SoundCues","SoundCue","SourceFile:s Voices:i DebounceMs:i DistanceCm:f Foreground:b Caption:s")
+	for id in EyesSoundscape.CUES:
+		var step: bool = id=="step" or id in EyesSoundscape.STEP_FINISH.values()
+		var path: String = id+".wav"
+		_verify(FileAccess.file_exists("res://assets/audio/"+path),"source wave "+path)
+		_add("SoundCues",[id,path,2 if step else EyesSoundscape.VOICES.get(id,1),
+			75 if step else EyesSoundscape.COOLDOWN_MS.get(id,0),
+			1500 if step else 100*EyesSoundscape.DECAY_RANGE.get(id,65.0),id in EyesSoundscape.FOREGROUND,Captions.LABELS.get(id,"")])
+	_add("SoundCues",["ambience","ambience.wav",1,0,0,false,""])
+
+
+
+func _anchors() -> void:
+	_table("ObservatoryAnchors","ObservatoryAnchor","OwnerId:n AnchorKind:n Ordinal:i ForwardCm:f RightCm:f UpCm:f")
+	_places("world","entrance",[EyesArena.SPAWN])
+	_places("world","exit",[EyesArena.EXIT_POSITION])
+	_places("world","plate",EyesArena.TRAP_POSITIONS)
+	_places("world","socket",EyesArena.SOCKETS)
+	for id in EyesArena.STATIONS:
+		_places(id,"station",[EyesArena.STATIONS[id]])
+	_places("silent","mote",EyesArena.MOTE_POSITIONS)
+	_places("vault","desk",[EyesTrialApparatus.VAULT_DESK])
+	_places("vault","relic",EyesTrialApparatus.RELIC_POSITIONS)
+	_places("vault","cradle",EyesTrialApparatus.CRADLE_POSITIONS)
+	_places("ritual","center",[EyesTrialApparatus.RITUAL_CENTER])
+	_places("ritual","ember",[EyesTrialApparatus.EMBER_POSITION])
+	_places("ritual","vessel",EyesTrialApparatus.VESSEL_POSITIONS)
+	_places("clock","center",[EyesTrialApparatus.CLOCK_CENTER])
+	_places("clock","lever",EyesTrialApparatus.CLOCK_LEVERS)
+	_places("light","refuge",[EyesThirdApparatus.BASE_REFUGE])
+	_places("light","cell",EyesThirdApparatus.CELL_POSITIONS)
+	_places("light","lamp",EyesThirdApparatus.LAMP_POSITIONS)
+	_places("strings","desk",[EyesThirdApparatus.STRINGS_DESK])
+	_places("strings","rope",EyesThirdApparatus.ROPE_POSITIONS)
+	_places("chimes","desk",[EyesThirdApparatus.CHIMES_DESK])
+	_places("chimes","bell",EyesThirdApparatus.BELL_POSITIONS)
+
+
+func _places(owner: String, kind: String, places: Array) -> void:
+	for i in places.size():
+		var p: Vector3 = places[i]
+		var ue := Vector3(-p.z,p.x,p.y)*100.0
+		_verify(Vector3(ue.y,ue.z,-ue.x).is_equal_approx(p*100.0),"location round trip "+owner)
+		_add("ObservatoryAnchors",[owner+"_"+kind+"_%02d"%i,owner,kind,i,ue.x,ue.y,ue.z])
+
+
+func _legacy() -> void:
+	_table("AlternateTrialDefaults","AlternateTrialDefaults","RelicPoolCount:i VaultTargetCount:i RitualVesselCount:i RitualHoldSeconds:f RitualCheckpointA:i RitualCheckpointB:i ActorAttemptCooldownSeconds:f ClockHandCount:i ClockPositions:i ClockCommandCooldownSeconds:f")
+	_add("AlternateTrialDefaults",["prototype_0_2",TrialSet.RELIC_NAMES.size(),EyesTrialApparatus.CRADLE_POSITIONS.size(),
+		EyesTrialApparatus.VESSEL_POSITIONS.size(),TrialSet.RITUAL_HOLD_SECONDS,2,4,TrialSet.ACTOR_COMMAND_SECONDS,
+		TrialSet.CLOCK_TRANSFORMS.size(),TrialSet.CLOCK_STEPS,TrialSet.CLOCK_COMMAND_SECONDS])
+	_table("ClockLevers","ClockLever","LeverIndex:i HandADelta:i HandBDelta:i HandCDelta:i")
+	for i in TrialSet.CLOCK_TRANSFORMS.size():
+		var turns := TrialSet.CLOCK_TRANSFORMS[i]
+		_add("ClockLevers",["lever_"+"abc"[i],i,turns.x,turns.y,turns.z])
+	_table("ThirdTrialDefaults","ThirdTrialDefaults","CellCount:i RefugeCount:i LampChargeMaximum:f LampDrainPerSecond:f LampRechargePerSecond:f RefugeRadiusCm:f ActionRangeCm:f AlignmentSeconds:f StringStageCount:i RopesPerStage:i StringCutSeconds:f SafetyCatchSeconds:f BellCount:i PhraseCount:i NotesPerPhrase:i BellCooldownSeconds:f DamperCooldownSeconds:f NormalNoise:f DampedNoise:f WrongNoise:f BotObservationSeconds:f")
+	_add("ThirdTrialDefaults",["prototype_0_4",EyesThirdApparatus.CELL_POSITIONS.size(),EyesThirdApparatus.LAMP_POSITIONS.size(),
+		ThirdTrials.LIGHT_CAPACITY,ThirdTrials.LIGHT_DRAIN_PER_SECOND,ThirdTrials.LIGHT_RECHARGE_PER_SECOND,100*EyesThirdWorld.REFUGE_RADIUS,
+		100*EyesThirdWorld.INTERACTION_RADIUS,ThirdTrials.LIGHT_HOLD_SECONDS,3,EyesThirdApparatus.ROPE_POSITIONS.size(),
+		ThirdTrials.STRINGS_HOLD_SECONDS,ThirdTrials.STRINGS_CATCH_SECONDS,EyesThirdApparatus.BELL_POSITIONS.size(),2,4,
+		ThirdTrials.CHIMES_COMMAND_SECONDS,ThirdTrials.DAMPER_COMMAND_SECONDS,6,1,10,2])
+	_table("SquadDefaults","SquadDefaults","HumanSurvivors:i BotSurvivors:i BleedoutSeconds:f RescueSeconds:f RescueHealth:f ProtectionSeconds:f RescueRangeCm:f KeeperRangeCm:f KeeperHealAmount:f KeeperCooldownSeconds:f KeeperIncludesSelf:b KeeperSelfWinsEqualHealth:b RelayCombinedRateMaximum:f RecoveriesPerMember:i")
+	_add("SquadDefaults",["prototype_0_3",1,4,EyesSquadState.BLEED_SECONDS,EyesSquadState.REVIVE_SECONDS,
+		EyesSquadState.REVIVE_HEALTH,EyesSquadState.REVIVE_PROTECTION,100*EyesSquadWorld.RESCUE_RADIUS,100*EyesSquadWorld.HEAL_RADIUS,
+		30,EyesSurvivor.COOLDOWNS.Keeper,true,true,1.8,1])

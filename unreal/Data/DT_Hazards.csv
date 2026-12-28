@@ -1,0 +1,11 @@
+Name,CatalogueId,DisplayName,Counter,SoundId,BaseDamage,WarningSeconds,ActiveSeconds,CoolingSeconds
+needles,TR01,Needle bed,Leave ring,trap,35,1.5,1.2,3
+press,TR02,Shutter press,Leave jaws,press,33,1.5,1.2,3
+cinder,TR03,Cinder jet,Leave strip,cinder,29,1.5,1.2,3
+arm,TR04,Pendulum arm,Crouch,arm,28,1.5,1.2,3
+burst,TR05,Resonance,Hold U to shield,resonance,18,1.5,1.2,3
+floor,TR06,False floor,Probe or flee,splinter,24,1.5,1.2,3
+chain,TR07,Chain surge,Reach teal anchor,chain,23,1.5,1.2,3
+rewind,TR08,Rewind clutch,Brace or cut,reversal,0,1.5,1.2,3
+siphon,TR09,Light siphon,L  Lamp,siphon,0,1.5,1.2,3
+thread,TR10,Delay thread,Duck or cut,thread,0,1.5,1.2,3

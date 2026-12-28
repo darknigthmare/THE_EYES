@@ -43,6 +43,7 @@ godot --headless --path game --editor --import
 | `test_soundscape.gd` | Audio buses, wall occlusion, breath, ducking, profile changes and lifecycle |
 | `test_binaural.gd` | Stereo impulse readback, timing, lateral attenuation, head turn and filtered voice limits |
 | `test_benchmark.gd` | Two fixed reference cameras, held input and focus loss, 24 paired realm runs, independent medians and file isolation |
+| `test_blueprint_tables.gd` | Compares 26 UE5 DataTable import sources and schemas to playable Godot rules and catalogue IDs. Requires the source checkout. |
 | `test_controls.gd` | Physical keys, mouse buttons, synthetic gamepad navigation and axes, trigger hysteresis, swaps, backup recovery, input routing, toggles, signals and assisted Workshop attempts |
 | `test_settings.gd` | Graphics profiles, independent trims, frame limits, captions, light recycling, config migration and 720p HUD bounds across all 25 trial titles |
 | `test_hunters.gd` | Five species, sound, occlusion, cooldowns, joint lengths, admission and counterplay |

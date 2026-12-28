@@ -1,0 +1,53 @@
+# THE EYES · Current UE5 handoff
+
+The [Blueprint shell](../../unreal/README.md) contains Enhanced Input and Niagara configuration and the source tables. This document describes the editor work and its acceptance checks. No target engine minor version, imported assets, compiled graphs, play-in-editor results or packaging evidence are recorded here. Keep the existing Blueprint gameplay constraint.
+
+## Import and identity
+
+1. Open a copy of the project in the target UE5 editor and record its full version. Keep the project content-only. Create `/Game/TheEyes/Data/Structs` and `/Game/TheEyes/Data/Tables`.
+2. Use [the current field list](../../unreal/Data/SCHEMAS.md). For each table create its Blueprint Structure. Match member types exactly, omit the CSV key `Name` and save the structure. Import as a DataTable, leave warnings enabled and resolve each unmatched header. Reimport a previous asset only after retaining a compatible copy.
+3. In an Editor Utility Widget add `Get Data Table Row Names` → `For Each Loop` → `Get Data Table Row`. Report missing references before attempting play. Compare `CatalogueId` and `SlotId` for each pair of trial and drill rows. Require 25 unique pairs, stable T-numbers and a contiguous 1–25 display order. Join steps by `TrialId` and sort numerically on `StepNumber`. The 85 steps and 25 checkpoint texts come from the same catalogue as the Workshop.
+4. Create `BP_TrialBase` children using `BlueprintAssetName`. Store each actual soft class reference in an editor-owned registry keyed by trial ID. Resolve and load the chosen classes on the server before admission. Reject missing or abstract classes. Never construct a package path from input or a network string.
+5. The world called *Labyrinth of Shadows* uses runtime ID `archive`. Trial T01 uses `labyrinth`. Treat the two identifier domains independently. Each witness row is keyed by its SV number. `MenuIndex` is zero-based, with the alternate cast at indices 4–7. Use the same key for the line row. Dialogue, occupation and appearance cannot alter the role statistics.
+
+## Building the slice
+
+In `BP_ObservatoryLayout` expose a DataTable and a local root transform. Use the Construction Script to preview marker components, with a deterministic name from the row key. Remove prior preview components on reconstruction. Spawn gameplay actors only on server BeginPlay.
+
+1. For the 59 `DT_ObservatoryAnchors` markers, select `world` or an active trial row. Build `Make Vector(ForwardCm, RightCm, UpCm)` → `Transform Location` using the local root. Origins follow Godot metres `(x, y, z)` → Unreal centimetres `(−100z, 100x, 100y)`. North is +X. The north door is at (2200, 0, 0), the first socket at (2100, 0, 800). The north-west altar is at (1300, −1700, 0).
+2. Keep zero-based `Ordinal` within each kind. An entrance marker is floor contact. Apply the character capsule's half-height in the pawn spawn function. A socket marker is the iris pivot. Apply the camera offset in the Eye pawn. Avoid stacking unused alternative devices at a shared bay.
+3. `BP_EyesGameMode` → `ResolveContract` loads `DT_Contracts`. For 0–2 choose the matching fixed variant from each `DT_TrialSlots` row. For −1 select one candidate per slot using the gameplay stream. For −2 filter `DT_TrialPools` by `ContractId`, sort by `PoolOrder` and draw three distinct trials without replacement. Validate the final three IDs and publish the resolved layout. A seed alone cannot guarantee identical random streams across engines.
+4. The sixteen annex trials share one operating station at a time. On accepted completion bank one seal, disable the previous station, clear live holds and move through the return passage when required. Rebuild the next stage on the authority. Cards and meshes consume an explicit stage revision. The two optional record rooms per realm use `DT_Records`. Reading a document never changes the three-seal count.
+5. `DT_MatchPresets` retains quick-play timings. Register games start with `DT_ModeDefaults` and `DT_ExtendedRules`. The Campaign uses `ActNumber`. Endless consumes the next authored contract and applies the capped tier in `observance_rules.gd`. Training has no victory clock. No training or slowed Workshop time enters competitive records.
+
+## Enhanced Input
+
+Create `IMC_Common`, `IMC_Survivor`, `IMC_Eye`, `IMC_Watch` and `IMC_Echo`. The binding table uses context bits 1 for a survivor, 2 for the Eye, 4 for spectating and 8 for Echo answers. `QuickMenu` is a route through the command list. Leave that device mapping empty.
+
+1. On the local `BP_EyesPlayerController` invoke `RefreshInput` from BeginPlay and from `On Possessed Pawn Changed`. Start with `Is Local Controller` → `Get Enhanced Input Local Player Subsystem` → `Is Valid`. Remove the previously active game context, release held verbs and clear stale help prompts. Add common actions at priority 0 and the one active role at 10. Entering a glyph prompt replaces the role context with `IMC_Echo` at 20. Menu navigation gets priority 30. Restore only after the overlay closes.
+2. Create `IA_Move` and `IA_Look` as Axis2D. In the mapping context, D supplies +X, A uses Negate, W uses Swizzle YXZ, S uses Negate and Swizzle YXZ. Bind the left stick once as a 2D axis with a radial dead zone. The four movement rows describe physical key slots. Bind mouse delta and the right stick to look, applying delta time only to the stick rate. Clamp pitch and apply the player's inversion.
+3. For the remaining intents create Boolean actions. Continuous input uses Triggered. Discrete intent uses Started. For PressRelease use both Completed and Canceled to stop work or cancel aiming. Start the server lease only after a legal interaction. A local toggle changes which event ends the action. It cannot change the work speed.
+4. Enable Enhanced Input User Settings. Register each mapping context with User Settings. Assign a unique player-mappable name from `MappingId`, adding the device slot for multiple mappings. Build a conflict preview from the intersection of context masks. Confirm an exchange before `Map Player Key`, then `Apply Settings` and `Save Settings`. Use `UnMap Player Key` for reset. Keep Escape and Start available during reassignment.
+5. In PIE inspect `showdebug enhancedinput` in both the host and a client viewport. Verify possession, reconnect, opening/closing Echo and the noninteractive spectator transition. In a functional test inject a half-deflected move, change contexts while holding a trigger, and observe a single release and no second role command.
+
+## Threats, sound and results
+
+`BP_EyeCommandComponent` on the owned controller sends the selected action and aim. GameMode resolves line of sight, energy, shared recovery and target-specific checks before using `DT_EyePowers`. A rate rejection spends no energy. Witness and Blackout each have a separate telegraph and lifetime. Keep the source actor and its valid effects authoritative. Presentation can suppress camera flashes independently.
+
+Join hazard, summon and item identities through TR, MN and IT numbers. `DT_Hazards.BaseDamage` excludes conditional state effects. A zero value still permits the documented interruption, siphon or delay. Use `DT_Summons.SelectionOrder` for the UI, the actor component for hearing and vision, and a short-lived target reservation for pursuit. Followers must lose a hidden witness after the evidence expires.
+
+Import the original wave files from `game/assets/audio`. Check the 73 `SourceFile` entries. Route `ambience` through a looping room submix. Share a two-voice step concurrency group across surface finishes. Reserve separate voices for warning cues. Sound attenuation uses centimetres. Drive the caption from the received acoustic cue and the listener's heading. A caption cannot reveal an unseen actor's identity.
+
+Use `BPI_TrialInteraction` for a targeted action. Bind a widget to its own `OnSnapshotChanged` dispatcher and unbind on Destruct. GameState carries public phase and deadlines. Private cues, offers and command results return through the owning controller. Use [the authority and persistence contract](NETWORK_AND_SAVE_CONTRACTS.md) for admission, leases and reconnect.
+
+## Evidence required from UE5
+
+| Gate | Expected evidence |
+| --- | --- |
+| Source tables | `test_blueprint_tables.gd` succeeds on a clean checkout. Each row, CSV header and member type matches the generated registry. |
+| Asset compilation | `UnrealEditor-Cmd TheEyes.uproject -run=CompileAllBlueprints -unattended -nullrhi` and review of all project warnings and errors |
+| Asset validation | `UnrealEditor-Cmd TheEyes.uproject -run=DataValidation -unattended` including checks for missing classes, markers and audio |
+| Behavior | PIE and packaged listen-server sessions. Cross-check sealed trials, recovery clocks, sight filtering, final winner and the saved input profile on separate clients. |
+| Presentation | Record engine version, device, graphics driver, frame time percentiles, accessibility settings and representative observer, survivor and Eye captures. |
+
+A successful source check covers the first gate. The others require real Unreal content and editor runs.

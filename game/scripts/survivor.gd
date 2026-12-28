@@ -11,6 +11,8 @@ const ABILITIES := {
 	"Runner":"Second Wind   /   Move 25% faster for 5s. Still vulnerable.",
 	"Keeper":"Mend   /   Up to 30 health. Rescue a downed ally first."
 }
+const COOLDOWNS := {"Veil":25.0,"Tinker":25.0,"Runner":22.0,"Keeper":35.0}
+const DURATIONS := {"Veil":5.0,"Tinker":8.0,"Runner":5.0,"Keeper":1.0}
 const STANDING_HEIGHT := 1.7
 const EYE_HEIGHT := 1.6
 const ARCHETYPES: Dictionary = {
@@ -413,8 +415,8 @@ func use_ability(healing_target: EyesSurvivor = null) -> bool:
 		var query = PhysicsRayQueryParameters3D.create(target_point(),recipient.target_point(),1)
 		if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
 			return false
-	ability_cooldown = {"Veil":25.0,"Tinker":25.0,"Runner":22.0,"Keeper":35.0}[archetype]
-	ability_left = {"Veil":5.0,"Tinker":8.0,"Runner":5.0,"Keeper":1.0}[archetype]
+	ability_cooldown = COOLDOWNS[archetype]
+	ability_left = DURATIONS[archetype]
 	if archetype == "Keeper":
 		recipient.health = minf(100.0,recipient.health+30.0)
 	return true

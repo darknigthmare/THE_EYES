@@ -1,0 +1,8 @@
+Name,SelectionOrder,Caption,SquadOrder
+danger,1,Danger,unchanged
+need_help,2,Need help,unchanged
+objective,3,Objective,work
+follow,4,Follow,follow
+wait,5,Wait,hold
+item,6,Item,unchanged
+ready,7,Ready,unchanged

@@ -1,0 +1,6 @@
+Name,DisplayName,ContractId,FirstStage,SurvivorCount,EyeController,DifficultyId,HuntSeconds,RecoveryId,AssistId,Temptation
+classic,Classic,mix,1,6,ai,standard,720,rescue,normal,False
+campaign,The Missing Names,carnival,1,5,ai,story,720,rescue,guide,False
+endless,Endless Observance,mix,1,5,ai,standard,600,rescue,normal,False
+custom,Custom Observance,mix,1,6,ai,standard,720,rescue,normal,False
+training,The Eye's Apprenticeship,first,1,1,human,standard,0,final,guide,False

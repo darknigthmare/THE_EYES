@@ -1,0 +1,6 @@
+Name,CatalogueId,SelectionOrder,DisplayName,Counter,RadiusCm,SpeedCmPerSecond
+Hollow,MN01,1,The Hollow,LEAVE THE RING,204,312
+Listener,MN02,2,The Listener,CROUCH,205,372
+Reflection,MN03,3,The Reflection,LOOK AT ITS MASK,192,284
+Seamstress,MN04,4,The Seamstress,CROUCH OR CUT,335,253
+Usher,MN05,5,The Usher,STAND STILL OR CROUCH,405,0

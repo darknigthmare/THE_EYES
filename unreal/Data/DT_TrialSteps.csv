@@ -1,0 +1,86 @@
+Name,TrialId,StepNumber,Instruction
+silent_1,silent,1,Find a cyan mote in the arena and press E within reach to pick it up.
+silent_2,silent,2,Carry it to the north-west altar and press E to deliver it.
+silent_3,silent,3,Repeat with the two remaining motes. Each delivery stays banked.
+silent_4,silent,4,Use G if you need to drop your mote. Carrying and movement follow the normal match rules.
+echoes_1,echoes,1,Approach the north-east shrine and press E to open its memory panel.
+echoes_2,echoes,2,Watch the four symbols. Use R to replay the sequence whenever you need it.
+echoes_3,echoes,3,Enter the same order with keys 1–4 or the symbol buttons.
+echoes_4,echoes,4,A wrong symbol resets the current sequence. E or Escape closes the panel.
+relay_1,relay,1,Approach the southern relay and hold E while in reach.
+relay_2,relay,2,Keep holding until its charge fills. A normal survivor needs twelve seconds of active charge.
+relay_3,relay,3,Release E or move away to see unbanked charge decay; the one-third and two-thirds marks stay saved.
+relay_4,relay,4,Tinker's normal machinery advantage still applies. Notebook best times are kept per survivor archetype.
+vault_1,vault,1,"Read the north-west memory desk with E. For eight seconds, it shows the relic required by each of the four numbered cradles."
+vault_2,vault,2,Find that relic among the six on the southern shelves and pick it up with E.
+vault_3,vault,3,Return to the matching cradle and press E. You can carry only one relic at a time.
+vault_4,vault,4,Use the desk again to review the targets. A wrong deposit keeps the relic in your hands; G returns it to its shelf.
+ritual_1,ritual,1,"At the north-east ritual, read the engraved vessel order and take the ember with E."
+ritual_2,ritual,2,Visit each vessel in that order and press E to light it. Correct pairs bank at two and four vessels.
+ritual_3,ritual,3,A wrong unlit vessel rolls back only unbanked progress and returns the ember. Take it again to continue.
+ritual_4,ritual,4,"Once all five are lit, remain grounded inside the central ring for eight continuous seconds. Leaving resets only this final hold."
+clock_1,clock,1,Read the three target numbers at the southern clock. Hands wrap through positions 0–5.
+clock_2,clock,2,"At a lever, E turns forward and R turns backward. A moves A+B, B moves B+C, and C moves C+A."
+clock_3,clock,3,"Match all three hands to their targets, then press E at the centre to submit."
+clock_4,clock,4,Use X at the centre to restore the starting hands if you want to rethink the same puzzle.
+light_1,light,1,Pick up a numbered cell with E and bring it to the matching numbered lamp along the west side of the arena.
+light_2,light,2,Carried charge drains outside safe light. The starting refuge and lit lamps recharge it when visible and nearby.
+light_3,light,3,"With charge remaining, stand still in reach of the matching lamp and hold E for two continuous seconds."
+light_4,light,4,"Movement, lost reach or empty charge interrupts alignment. Recharge and start a fresh hold; G returns the cell to its source."
+strings_1,strings,1,Read the current clue in the north-east bay: it names the left or right pair and a shape family.
+strings_2,strings,2,Inspect the four tags. Circle and Crescent are curved; Triangle and Diamond are angular.
+strings_3,strings,3,Stand still within reach of the matching rope and hold E for two continuous seconds to cut it.
+strings_4,strings,4,Release E before each new cut. A wrong rope causes a three-second catch; correctly completed stages stay banked.
+chimes_1,chimes,1,Visit the southern score and read the current four-note phrase. Its numbers match the four bells.
+chimes_2,chimes,2,Walk to each required bell and press E to strike it in order. Respect the short delay between strikes.
+chimes_3,chimes,3,R toggles the shared damper on the nearby bell. A correct damped strike is quieter; a wrong strike is always loud.
+chimes_4,chimes,4,A wrong note resets only the current phrase. Finish both phrases to complete the trial.
+labyrinth_1,labyrinth,1,Read the open lane and the six-second shift clock.
+labyrinth_2,labyrinth,2,"Walk through the open frame, then use the index lever beyond it."
+labyrinth_3,labyrinth,3,A red lane rejects the crossing. Wait for it to reopen or change lanes.
+labyrinth_4,labyrinth,4,Activate the far exit after all three switches.
+threads_1,threads,1,Attach the sled at the start of each crossing.
+threads_2,threads,2,Walk towards the next anchor. Stop to let the sled catch up before the tether stretches to five metres.
+threads_3,threads,3,Secure both ends with E. A broken tether sends the sled back one stop.
+illusions_1,illusions,1,Match the bank engraving to a tile's symbol and test its support with E.
+illusions_2,illusions,2,A hollow response warns of a fracture. Step away or probe another tile.
+illusions_3,illusions,3,Stand still on a certified tile for one second to lock the span.
+glass_1,glass,1,Inspect a panel with E to start a wave. Only a solid shield stops sound.
+glass_2,glass,2,Stay close to the solid panel until the wave arrives. Crouch at a low shield.
+glass_3,glass,3,Missed waves can be retried. Shut off the far emitter with E.
+babel_1,babel,1,Read the load shown at the tower press.
+babel_2,babel,2,Choose two different supports whose ratings add up to that load. Press E again to remove a choice.
+babel_3,babel,3,Operate the press to test the pair. Replace any unsupported combination.
+mirrors_1,mirrors,1,Read the original arrow and look for the matching direction with a scratch.
+mirrors_2,mirrors,2,"Press E to inspect a mirror, then again to cross it."
+mirrors_3,mirrors,3,Other mirrors can be inspected before you commit. False passages trigger a short warning.
+abyss_1,abyss,1,Use E on the near anchor to enter the marked lane.
+abyss_2,abyss,2,Follow the line. Crouch to brace during gusts. Straying off the beam breaks balance.
+abyss_3,abyss,3,Stand still by the far stabilizer and hold E for one second.
+chains_1,chains,1,Start with the lighter weight. A pin buys eight seconds of slack.
+chains_2,chains,2,Pin the heavier weight before the first latch expires.
+chains_3,chains,3,Pull the middle brake to release the carriage while both pins are set.
+marionette_1,marionette,1,Use E on the stage to preview the real sequence.
+marionette_2,marionette,2,Copy only the action inside square brackets. Ignore broken frames.
+marionette_3,marionette,3,"Bow by crouching, jump, freeze upright or take a step during each response window."
+spiral_1,spiral,1,Use the starting lever to extend a section for ten seconds.
+spiral_2,spiral,2,Walk over the middle tread before operating the landing lever.
+spiral_3,spiral,3,Follow the new rail direction from the locked landing. Retry if the treads retract.
+time_1,time,1,Pick up a vessel. Its twelve seconds of charge begin immediately.
+time_2,time,2,Walk through the gap or use E at the cutter to silence the thread for four seconds.
+time_3,time,3,Contact costs four seconds. Deliver the vessel before its charge expires.
+gauntlet_1,gauntlet,1,Cross the first marked line when the grid is dark.
+gauntlet_2,gauntlet,2,Stand on the plate to hold the second gate open for five seconds.
+gauntlet_3,gauntlet,3,Crouch through the last sweep. Activate the door after each obstacle.
+carousel_1,carousel,1,"Wait near the south side of the rotating ring, towards the entrance."
+carousel_2,carousel,2,Press E on a passing brake while its window reads OPEN.
+carousel_3,carousel,3,Each secured brake slows the ring. Wait for another unlocked brake.
+masks_1,masks,1,"Choose Still against noise, Hollow against sight or Lantern against darkness."
+masks_2,masks,2,Wear the matching mask at the phantom pedestal and collect its seal.
+masks_3,masks,3,Return it to the central stand before changing masks.
+bone_1,bone,1,Choose a short beam for the near rack or a reinforced beam for the far rack.
+bone_2,bone,2,Install the beam in its matching socket. The short route also requires a brace.
+bone_3,bone,3,Use the far anchor before the heat timer expires. Supplies replenish on a failed build.
+whispers_1,whispers,1,Inspect the bell to reveal the gate's engraving.
+whispers_2,whispers,2,Read the three speakers. Trust only the speaker whose mark matches the bell.
+whispers_3,whispers,3,Open the gate named by that speaker. A false route sends you back to the bell.

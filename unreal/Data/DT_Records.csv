@@ -1,0 +1,9 @@
+Name,RealmId,Side,FloorHeightCm,RoomTitle,ShiftSeconds,DocumentTitle,Account
+record_01,carnival,west,280,Unclaimed Seats,21,The ticket stub,Seat 18 was issued twice. I tore my half across the date so we could find each other again.
+record_02,carnival,east,-280,The Prompt Box,21,Prompt book,I crossed out the instruction to applaud. There is a thumbprint in fresh ink below it every morning.
+record_03,archive,west,280,Corrections,16.5,Correction slip,The shelves have moved. The scratches at ankle height still lead back to the central room.
+record_04,archive,east,-280,The Unmarked Desk,16.5,The empty line,I refused to sign. By morning the clerk had drawn a careful picture of my hand.
+record_05,dollhouse,west,280,The Night Ward,26,Night chart,The bell beside the bed rings in my pocket. I have been afraid to put my hand in there.
+record_06,dollhouse,east,-280,The Linen Shop,26,Paper dress,Someone stitched the door shut from the hallway. The loose end of the thread is under my pillow.
+record_07,void,west,280,The Belay,23,The short rope,I marked the middle in chalk. On the far side the mark was wrapped around my own wrist.
+record_08,void,east,-280,Lost Departures,23,Departure list,"We counted eight names aloud. There was a ninth breath, very close, waiting for its turn."

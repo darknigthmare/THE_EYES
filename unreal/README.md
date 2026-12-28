@@ -1,8 +1,19 @@
 # THE EYES — Unreal Engine 5 foundation
 
-**Status: construction foundation, not a playable Unreal build.** The runnable game prototype is the [Godot project](../game). This folder supplies a content-only `.uproject`, input configuration, ten CSV registry/tuning tables and a precise Blueprint construction plan. No Unreal Editor has compiled or tested these assets in this delivery, and there are no `.uasset` or `.umap` files yet.
+The [Godot project](../game) is playable. This folder supplies a content-only
+UE5 project with English Blueprint gameplay specifications, Enhanced Input,
+Niagara configuration and DataTable sources. Blueprint graphs and maps
+still need to be created, compiled and tested with the Unreal Editor.
+The project contains no custom C++ gameplay modules.
 
-The intended UE5 game is entirely authored in Blueprints, with English gameplay text. There are no project C++ modules, C++ gameplay classes or build targets here. Built-in engine plugins remain engine implementation details; enabling Enhanced Input or Niagara does not add project C++ source.
+## 0.9 source handoff
+
+The [current Blueprint construction guide](../docs/technical/UE5_CURRENT_HANDOFF.md)
+and [generated schemas](Data/SCHEMAS.md) cover the 25-trial registry,
+asymmetric role controls, authoritative verbs and presentation data.
+Rebuild the 26 scalar source tables with the [local source check](Data/README.md).
+The version in DefaultGame.ini identifies this handoff. EngineAssociation
+stays unset until a UE5 build is selected and verified.
 
 ## Open the foundation
 
@@ -22,7 +33,7 @@ The intended UE5 game is entirely authored in Blueprints, with English gameplay 
 | 3 | Survivor character, Eye pawn, interaction and status components | `/Game/TheEyes/Characters`, `/Game/TheEyes/Components` |
 | 4 | Input actions and mapping contexts | `/Game/TheEyes/Input` |
 | 5 | Arena floor, occluders, four sockets and exit corridor | `/Game/TheEyes/Maps/L_FirstObservance` |
-| 6 | Trial base, nine trial children, contract registry, shared cargo, trap and escape gate | `/Game/TheEyes/Trials`, `/Game/TheEyes/World` |
+| 6 | Trial base, 25 trial children, contract registry, shared cargo, trap and escape gate | `/Game/TheEyes/Trials`, `/Game/TheEyes/World` |
 | 7 | HUD, main menu, options, Field Manual, Workshop selector and separate match/practice result widgets | `/Game/TheEyes/UI` |
 | 8 | Eye/survivor controllers, squad life/order component, blackboards and behavior trees | `/Game/TheEyes/AI`, `/Game/TheEyes/Components` |
 | 9 | Practice session policy and bounded per-archetype SaveGame journal | `/Game/TheEyes/Framework`, `/Game/TheEyes/Data` |
@@ -60,11 +71,11 @@ Assign the intended GameMode to the map's World Settings too, or clear an accide
 
 Before marking the Unreal milestone playable, attach actual editor compile output, a packaged smoke-test log and two-client test results to its change request. Until then, link users to the Godot prototype rather than treating this descriptor as an executable game.
 
-## Third Observance handoff
+## Historical Third Observance handoff
 
 Version 0.4 supplies nine trial registry entries, a third candidate in each bay, four contracts and `DT_ThirdTrialDefaults.csv` (nine CSV tables total). Follow the [Third trial Blueprint recipe](../docs/technical/THIRD_TRIAL_IMPLEMENTATION.md) for charge/cargo ownership, stationary holds, evidence epochs, banked phrases, one shared damper and sound events. These are construction inputs; create and compile the corresponding Blueprint actors and validate the map in Unreal Editor.
 
-## Trial Workshop handoff
+## Historical Trial Workshop handoff
 
 Version 0.5 adds [`DT_PracticeDrills.csv`](Data/DT_PracticeDrills.csv), bringing the handoff to ten CSV tables. Its nine stable rows join the existing trial registry and define the Workshop display order and learning goals. It leaves `DT_Contracts` unchanged. Full instructions, checkpoint explanations and controls are authored teaching content, described by the [practice contract](../docs/technical/PRACTICE_IMPLEMENTATION.md).
 

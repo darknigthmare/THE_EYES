@@ -1,0 +1,26 @@
+Name,Controls,Checkpoints
+silent,E pick up / deliver · G drop · Ctrl crouch,Each of the three deliveries is permanent for this attempt.
+echoes,E open / close · 1–4 symbols · R replay · Esc close,Complete all four symbols in one correct sequence.
+relay,Hold E charge · Release E stop · Q survivor ability,Charge banks at one third and two thirds.
+vault,E read / pick up / deposit · G return relic,Every correctly filled cradle stays filled.
+ritual,E take ember / light vessel · G return ember · Stay inside ring,Vessels bank at two and four. The final circle hold must be continuous.
+clock,E forward / submit · R reverse · X reset at centre,Hands keep their positions until you turn or reset them; submit validates the full pattern.
+light,E pick up · Hold E align while still · G return cell,Each aligned lamp stays lit and becomes another recharge refuge.
+strings,Read clue / tags · Hold E cut while still · Release between cuts,Three stages are banked separately. The clue and tags change after each correct pull.
+chimes,E strike bell · R toggle damper · Read score nearby,The first phrase stays banked while you practise the second.
+labyrinth,Walk through frame · E switch / exit,Each index locks its crossing.
+threads,E attach / secure · Walk or crouch to tow,Both ends lock at each anchor.
+illusions,E probe · Stand on tile,Locked spans stay solid.
+glass,E start wave / shut down · Ctrl crouch,Each sheltered wave locks a shutter.
+babel,E clamp / remove / test,Each balanced platform stays braced.
+mirrors,E inspect · E again enter,True passages stay open.
+abyss,E start · Ctrl brace · Hold E secure,Each stabilized beam becomes a refuge.
+chains,E pin / release brake,Cleared locks stay open.
+marionette,E begin · Ctrl bow · Space jump · Move / stop,A miss restarts only the current phrase.
+spiral,E extend / lock · Walk over tread,Each landing is a safe restart point.
+time,E pick up / cut / deliver,Each delivery supplies a fresh vessel.
+gauntlet,Walk · Ctrl duck · E door,Each door locks behind you.
+carousel,E brake in open arc,Engaged brakes stay locked.
+masks,E wear / retrieve / bank,Each deposited seal is permanent.
+bone,E carry / install / brace / anchor,Anchored spans survive the heat.
+whispers,E inspect bell / open gate,Each correct gate remains unlocked.

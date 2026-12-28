@@ -1,6 +1,24 @@
 # UE5 data table handoff
 
-These ten UTF-8 CSV files contain scalar migration defaults and registries. They are source data, not already imported Unreal assets. The live Godot authority in `trial_director.gd`, `trial_set.gd`, `third_trials.gd`, `squad_state.gd`, `practice_state.gd` and their world adapters remains the executable source of truth for the prototype. Reconcile intentional balance changes with these files before each engine migration milestone. The v0.4 section extends the v0.2 slot/contract schema; the v0.5 section adds a separate practice registry. Use the current CSV headers when creating editor structures.
+The current handoff contains **26 UTF-8 CSV files and 462 rows**. The first
+column is the row name. Use [the exact generated schemas](SCHEMAS.md) and
+[the current editor instructions](../../docs/technical/UE5_CURRENT_HANDOFF.md).
+This directory contains import sources. The target UE5 project still needs
+the row assets, maps, Blueprints and editor-side tests.
+
+The registry covers all 25 drills, 85 ordered steps, nine contracts, eight
+witnesses, four acts, eight rooms, six Eye powers, ten hazards, five summons,
+twelve items, seven signals, 42 inputs, 59 world anchors and 73 sound sources.
+The older milestone sections below describe the evolution of these tables.
+Use the generated fields if an older subset has fewer rows or columns.
+
+From the repository root, verify before import. The second command explicitly
+regenerates these sources after a reviewed rule change.
+
+```bash
+godot --headless --path game --script res://tests/test_blueprint_tables.gd
+godot --headless --path game --script res://tests/test_blueprint_tables.gd -- --write
+```
 
 ## Import without project C++
 
@@ -29,7 +47,7 @@ The row identifiers `trap`, `mark`, `summon`, `blink`, `story`, `standard`, and 
 
 No challenge actor classes are embedded in these tables. `data/design_catalog.json` holds the design catalogue; the Unreal trial registry must map each admitted trial's stable identifier to a real authored Blueprint class before it can enter the match pool.
 
-## v0.2 contract and alternate-trial tables
+## Historical v0.2 contract and alternate-trial tables
 
 Five additional CSVs keep the six-trial handoff explicit. The `Name` column is always the row key, not an extra struct member. Create the following **Blueprint Structure** assets and import the matching file as a DataTable. CSV values describe a construction contract; editor import and Blueprint execution still need validation in the selected UE version.
 
@@ -138,7 +156,7 @@ Read `prototype_0_4` through `Get Data Table Row` and inspect every numeric fiel
 
 The CSV does not encode the complete logic. The graph must retain cargo uniqueness, active-life admission, physical range/sight, once-per-frame time integration, stale-hold cancellation and once-only seal completion. No table import or Unreal runtime result is established by these source files alone.
 
-## v0.5 Trial Workshop registry
+## Historical v0.5 Trial Workshop registry
 
 [`DT_PracticeDrills.csv`](DT_PracticeDrills.csv) is the **tenth table**. It exposes the nine existing trials in a fixed teaching order, joined to the same trial registry used by matches. It does not add a trial or a fifth contract. Create `ST_PracticeDrillRow` as a Blueprint Structure, then import the CSV with missing/extra-field warnings enabled. `Name` is the row key and is not an additional structure member.
 

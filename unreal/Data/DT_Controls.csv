@@ -1,0 +1,43 @@
+Name,ActionLabel,ContextMask,DefaultKey,DefaultPad,MappingId,Trigger
+move_forward,Forward,1,W,Gamepad_LeftY,Eyes_move_forward,Continuous
+move_back,Back,1,S,Gamepad_LeftY,Eyes_move_back,Continuous
+move_left,Strafe left,1,A,Gamepad_LeftX,Eyes_move_left,Continuous
+move_right,Strafe right,1,D,Gamepad_LeftX,Eyes_move_right,Continuous
+sprint,Sprint,1,LeftShift,Gamepad_LeftShoulder,Eyes_sprint,PressRelease
+crouch,Crouch,1,LeftControl,Gamepad_FaceButton_Right,Eyes_crouch,PressRelease
+jump,Jump,1,SpaceBar,Gamepad_FaceButton_Bottom,Eyes_jump,PressRelease
+interact,Interact / confirm,9,E,Gamepad_FaceButton_Left,Eyes_interact,PressRelease
+reverse,Reverse / replay / cycle hunter,11,R,Gamepad_RightShoulder,Eyes_reverse,Press
+ability,Ability / summon,3,Q,Gamepad_FaceButton_Top,Eyes_ability,Press
+drop,Drop cargo,1,G,Gamepad_DPad_Down,Eyes_drop,Press
+lamp,Lamp,1,L,Gamepad_LeftThumbstick,Eyes_lamp,Press
+shield,Guard,1,U,Gamepad_LeftTrigger,Eyes_shield,PressRelease
+dress,Apply dressing,1,K,Gamepad_DPad_Left,Eyes_dress,PressRelease
+tool,Use / aim tool,1,T,Gamepad_RightTrigger,Eyes_tool,PressRelease
+take_tool,Change tool,1,J,Gamepad_DPad_Up,Eyes_take_tool,Press
+ping,Send signal,1,P,Gamepad_DPad_Right,Eyes_ping,Press
+next_ping,Choose signal,1,I,QuickMenu,Eyes_next_ping,Press
+squad_work,Order work,1,B,QuickMenu,Eyes_squad_work,Press
+squad_follow,Order follow,1,F,QuickMenu,Eyes_squad_follow,Press
+squad_hold,Order hold,1,V,QuickMenu,Eyes_squad_hold,Press
+accept_offer,Accept offer,1,Y,QuickMenu,Eyes_accept_offer,Press
+reject_offer,Decline offer,1,N,QuickMenu,Eyes_reject_offer,Press
+eye_plate,Trigger plate,2,LeftMouseButton,Gamepad_RightTrigger,Eyes_eye_plate,Press
+eye_focus,Mark survivor,2,RightMouseButton,Gamepad_LeftTrigger,Eyes_eye_focus,Press
+mechanism,Change mechanism,2,G,Gamepad_FaceButton_Bottom,Eyes_mechanism,Press
+witness,False Witness,2,F,Gamepad_FaceButton_Left,Eyes_witness,Press
+blackout,Blackout,2,T,Gamepad_FaceButton_Right,Eyes_blackout,Press
+view_next,Next socket / ally,6,MouseScrollUp,Gamepad_LeftShoulder,Eyes_view_next,Press
+view_prev,Previous socket / ally,6,MouseScrollDown,Gamepad_LeftThumbstick,Eyes_view_prev,Press
+choice_1,North / glyph I / ally 1,14,One,Gamepad_DPad_Up,Eyes_choice_1,Press
+choice_2,East / glyph II / ally 2,14,Two,Gamepad_DPad_Right,Eyes_choice_2,Press
+choice_3,South / glyph III / ally 3,14,Three,Gamepad_DPad_Down,Eyes_choice_3,Press
+choice_4,West / glyph IV / ally 4,14,Four,Gamepad_DPad_Left,Eyes_choice_4,Press
+choice_5,Ally 5,4,Five,Gamepad_FaceButton_Left,Eyes_choice_5,Press
+choice_6,Ally 6,4,Six,Gamepad_FaceButton_Top,Eyes_choice_6,Press
+map,Floor plan,7,Tab,Gamepad_Special_Left,Eyes_map,Press
+field_manual,Field manual,15,F1,QuickMenu,Eyes_field_manual,Press
+practice_guide,Workshop hints,1,H,QuickMenu,Eyes_practice_guide,Press
+reset_trial,Reset apparatus,1,X,QuickMenu,Eyes_reset_trial,Press
+shortcuts,Quick actions,7,M,Gamepad_RightThumbstick,Eyes_shortcuts,Press
+pause,Pause / return,15,Escape,Gamepad_Special_Right,Eyes_pause,Press

@@ -1,0 +1,74 @@
+Name,SourceFile,Voices,DebounceMs,DistanceCm,Foreground,Caption
+step,step.wav,2,75,1500,False,
+board,board.wav,2,75,1500,False,
+tile,tile.wav,2,75,1500,False,
+parquet,parquet.wav,2,75,1500,False,
+flagstone,flagstone.wav,2,75,1500,False,
+warning,warning.wav,2,100,6500,True,
+seal,seal.wav,3,0,6500,True,
+fail,fail.wav,1,120,6500,False,
+echo,echo.wav,4,0,6500,True,
+pickup,pickup.wav,2,80,6500,False,
+blink,blink.wav,1,0,6500,False,
+heartbeat,heartbeat.wav,1,0,6500,True,
+tension,tension.wav,1,0,6500,True,Metal winding tight
+trap,trap.wav,1,0,6500,True,Needles strike
+retract,retract.wav,1,0,6500,False,
+mark,mark.wav,1,0,6500,True,
+shadow,shadow.wav,1,0,6500,True,A low growl
+checkpoint,checkpoint.wav,1,0,6500,False,
+deposit,deposit.wav,2,0,6500,False,
+drop,drop.wav,1,0,6500,False,
+cut,cut.wav,1,0,6500,False,Wire cut
+exit,exit.wav,1,0,6500,True,
+sight,sight.wav,1,0,6500,True,
+hidden,hidden.wav,1,0,6500,False,
+hurt,hurt.wav,1,120,6500,True,
+recover,recover.wav,1,0,6500,False,
+victory,victory.wav,1,0,6500,True,
+defeat,defeat.wav,1,0,6500,True,
+rumble,rumble.wav,1,0,6500,False,
+duct,duct.wav,1,0,6500,False,
+creak,creak.wav,1,0,6500,False,
+breath,breath.wav,1,0,6500,False,
+drip,drip.wav,1,0,2200,False,
+apparition,apparition.wav,1,0,3300,False,
+scrape,scrape.wav,1,0,4200,False,
+hollow,hollow.wav,1,0,4200,False,
+wings,wings.wav,1,0,1600,False,
+splinter,splinter.wav,1,0,6500,False,Timber splits
+splash,splash.wav,3,0,6500,False,
+drag,drag.wav,1,0,6500,False,
+locate,locate.wav,1,0,6500,False,A probing click
+inhale,inhale.wav,2,0,6500,True,A sharp intake of breath
+rattle,rattle.wav,2,0,6500,True,Wire rattling
+lunge,lunge.wav,2,0,6500,True,A rushing blow
+short,short.wav,1,0,6500,False,
+ratchet,ratchet.wav,1,0,6500,False,
+escapement,escapement.wav,1,0,6500,False,
+porcelain,porcelain.wav,1,0,6500,False,
+slate,slate.wav,1,0,6500,False,
+arm,arm.wav,1,0,6500,True,Air displaced
+bridge,bridge.wav,1,0,6500,False,Bridge locks
+capacitor,capacitor.wav,1,2000,6500,False,Energy restored
+chain,chain.wav,1,0,6500,True,Chain dragged tight
+cinder,cinder.wav,1,0,6500,True,A jet ignites
+clamp,clamp.wav,1,0,6500,False,A latch closes
+gauze,gauze.wav,1,420,6500,False,
+gimbal,gimbal.wav,1,0,6500,False,The socket turns
+hoist,hoist.wav,1,0,6500,False,Partition moving
+iris,iris.wav,1,5500,6500,False,The iris tightens
+paper,paper.wav,1,320,6500,False,Paper turns
+pebble,pebble.wav,1,0,6500,False,A small stone skips
+press,press.wav,1,0,6500,True,Steel jaws slam
+probe,probe.wav,1,0,6500,False,Probe makes contact
+resonance,resonance.wav,1,0,6500,True,A pressure wave
+reversal,reversal.wav,1,0,6500,True,The clutch reverses
+shutter,shutter.wav,1,115,6500,False,
+siphon,siphon.wav,1,0,6500,True,A rising whine
+stamp,stamp.wav,1,0,6500,False,Stamp strikes paper
+switchgear,switchgear.wav,1,0,6500,True,Power cuts out
+thread,thread.wav,1,0,6500,True,Silk pulled taut
+typewheel,typewheel.wav,1,90,6500,False,
+witness,witness.wav,1,0,6500,False,A rustle of cloth
+ambience,ambience.wav,1,0,0,False,

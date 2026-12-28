@@ -1,0 +1,13 @@
+Name,CatalogueId,DisplayName,SlotId,Instructions
+mote,IT01,Whisper mote,cargo,Carry to the north-west altar.
+lamp,IT02,Hand lamp,lamp,Use light to repel a siphon. Recharge at the rack.
+pebble,IT03,Signal pebble,utility,Hold T to aim. Release to draw attention.
+brace,IT04,Mechanical brace,utility,T at the Relay preserves work for 8s.
+dressing,IT05,Field dressing,dressing,Hold still and apply the dressing.
+cutter,IT06,Thread cutter,utility,T beside a thread anchor cuts from 3m.
+probe,IT07,Probe weight,utility,Hold T to aim at a tile. Release to test it.
+ember,IT08,Ritual ember,cargo,Ignite vessels in the indicated order.
+support,IT09,Structural piece,cargo,Fit the engraved supports to the bridge.
+vessel,IT10,Time vessel,utility,T adds 4s in a live time field. One charge.
+mask,IT11,Porcelain mask,utility,T hides you from Reflections for 6s.
+relic,IT12,Memory relic,cargo,Return the exact relic to its cradle.

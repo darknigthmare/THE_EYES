@@ -1,10 +1,26 @@
 Name,CatalogueId,SlotId,DisplayOrder,DisplayName,LearningGoal,RulesVersion
-silent,T02,silent,1,The Silent Countdown,Carry and deliver three unique whisper motes.,0.5.0
-echoes,T05,echoes,2,Trial of the Echoes,Observe a symbol sequence and reproduce its order.,0.5.0
-relay,T08,relay,3,Clockwork Relay,Hold a physical mechanism and understand banked checkpoints.,0.5.0
-vault,T24,silent,4,The Memory Vault,Match each requested relic to its exact cradle.,0.5.0
-ritual,T10,echoes,5,The Ritual Circle,Follow the vessel order and complete the final ring occupancy.,0.5.0
-clock,T16,relay,6,The Clock Room,Use reversible coupled levers and confirm aligned hands.,0.5.0
-light,T04,silent,7,Light in the Darkness,Manage carried charge and build permanent recharge refuges.,0.5.0
-strings,T07,echoes,8,Strings of Despair,Intersect side and shape clues before each deliberate cut.,0.5.0
-chimes,T17,relay,9,Chimes of Doom,Play ordered physical bell phrases and use the shared damper.,0.5.0
+silent,T02,silent,1,Silent Countdown,"Carry three motes to the north-west altar, one at a time.",0.9.0
+echoes,T05,echoes,2,Trial of the Echoes,"Observe four symbols, then repeat their order at the north-east shrine.",0.9.0
+relay,T08,relay,3,Clockwork Relay,Hold the southern relay and learn how its charge checkpoints work.,0.9.0
+vault,T24,silent,4,The Memory Vault,Memorize the four relics and fill their matching north-west cradles.,0.9.0
+ritual,T10,echoes,5,The Ritual Circle,"Carry the ember through five vessels, then remain inside the circle.",0.9.0
+clock,T16,relay,6,The Clock Room,Turn coupled hands to match the southern clock's visible target.,0.9.0
+light,T04,silent,7,Light in the Darkness,Carry numbered cells through safe light and align three matching lamps.,0.9.0
+strings,T07,echoes,8,Strings of Despair,Read the clue and cut the matching tagged rope through three stages.,0.9.0
+chimes,T17,relay,9,Chimes of Doom,Read and play two four-note phrases on the southern numbered bells.,0.9.0
+labyrinth,T01,annex,10,The Labyrinth of Shadows,Navigate three shifting crossings and open the exit.,0.9.0
+threads,T03,annex,11,Threads of Fate,Tow a partner sled to three anchors without breaking the tether.,0.9.0
+illusions,T06,annex,12,Bridge of Illusions,Probe three banks of uncertain tiles and cross on stable supports.,0.9.0
+glass,T09,annex,13,Glass Symphony,Shelter from three sound waves and silence the emitter.,0.9.0
+babel,T11,annex,14,The Tower of Babel,Balance pairs of supports to raise three tower platforms.,0.9.0
+mirrors,T12,annex,15,Mirrors of Deceit,Inspect three galleries for a genuine reflection.,0.9.0
+abyss,T13,annex,16,The Abyss Walk,Brace against gusts and secure three narrow beams.,0.9.0
+chains,T14,annex,17,Warden’s Chains,Move a locked carriage using two temporary counterweights.,0.9.0
+marionette,T15,annex,18,The Marionette’s Dance,Perform three timed phrases while ignoring broken frames.,0.9.0
+spiral,T18,annex,19,The Spiral Stairs,Follow a winding rail through three timed landings.,0.9.0
+time,T19,annex,20,Strings of Time,Deliver a charged vessel through three fields of delay threads.,0.9.0
+gauntlet,T20,annex,21,The Gauntlet,"Pass a beam grid, a pressure latch and a sweep arm.",0.9.0
+carousel,T21,annex,22,The Infernal Carousel,Catch three moving brakes at the southern access window.,0.9.0
+masks,T22,annex,23,Masks of Fear,Use three protective faces to recover phantom seals.,0.9.0
+bone,T23,annex,24,The Bone Bridge,Build three supported spans before the basin overheats.,0.9.0
+whispers,T25,annex,25,Whispers of the Void,Test competing testimony against the engraved bell at each gate.,0.9.0
