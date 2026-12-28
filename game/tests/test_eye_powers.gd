@@ -127,7 +127,7 @@ func _run() -> void:
 	_check(not powers.issue("blackout",at),"cannot send simultaneous commands")
 	game.director.step(0.66)
 	_check(powers.issue("blackout",at),"area confirmed")
-	var fixture: OmniLight3D = game.picture.fixtures[2]
+	var fixture: Light3D = game.picture.fixtures[2]
 	var before := fixture.light_energy
 	powers.step(2.39)
 	_check(fixture.light_energy==before and powers.dark_left==0.0 and powers.spare.visible,"2.4s tell with emergency light")

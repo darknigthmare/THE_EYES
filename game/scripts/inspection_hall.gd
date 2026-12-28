@@ -1,6 +1,7 @@
 extends Node3D
 ## The hall uses local trial coordinates. Actors, navigation and physics rays
 ## use world coordinates in a room separate from the observatory.
+const Fittings = preload("res://scripts/fittings.gd")
 const Rules = preload("res://scripts/annex_trials.gd")
 const Passage = preload("res://scripts/realm_passage.gd")
 var passage: Passage
@@ -72,20 +73,40 @@ func _shell() -> void:
 		if passage == null:
 			arena.box(Vector3(11.45*signum,3.5,0),Vector3(0.9,7,32),m.stone,true,self)
 		arena.box(Vector3(0,3.5,15.95*signum),Vector3(span,7,0.9),m.dark,true,self)
+		var uprights := Fittings.new()
 		for z in range(-12,13,6):
 			if passage != null and abs(z) == 6:
 				continue
-			arena.box(Vector3(signum*10.91,3.4,z),Vector3(0.16,6.8,0.52),m.iron,false,self)
+			uprights.block(Vector3(signum*10.91,3.4,z),Vector3(0.16,6.8,0.52))
+		uprights.mount(arena,self,"WestPosts" if signum<0 else "EastPosts",m.iron,true)
 		arena.box(Vector3(signum*9.7,0.012,0),Vector3(0.08,0.022,31),m.brass,false,self)
 	var tube := arena.material(Color("b7c7b1"),0.54,0.12,1.35)
+	var steel := Fittings.new()
+	var bulbs := Fittings.new()
 	for z in [-11,-4,4,11]:
-		arena.box(Vector3(0,6.4,z),Vector3(22,0.48,0.58),m.iron,false,self)
-		arena.box(Vector3(0,6.12,z),Vector3(3.2,0.12,0.24),tube,false,self)
-		var lamp := arena.light(Vector3(0,5.55,z),tint,3.45,13,self)
-		lamp.shadow_enabled = z == 4
-		lamp.add_to_group("Practical")
-		if lamp.shadow_enabled:
-			lamp.add_to_group("ShadowLamp")
+		steel.block(Vector3(0,6.4,z),Vector3(22,0.48,0.58))
+		bulbs.block(Vector3(0,6.12,z),Vector3(3.2,0.12,0.24))
+		if z==4:
+			# One shadow map aimed down the aisle. The beam clears both
+			# side walls at floor level and cannot light the roof above it.
+			var key := SpotLight3D.new()
+			key.position = Vector3(0,5.55,z)
+			key.rotation.x = -PI*0.5
+			key.light_color = tint
+			key.light_energy = 4.1
+			key.spot_range = 13.0
+			key.spot_angle = 68.0
+			key.spot_angle_attenuation = 0.39
+			key.shadow_enabled = true
+			key.shadow_bias = 0.045
+			key.shadow_normal_bias = 0.55
+			add_child(key)
+			key.add_to_group("ShadowLamp")
+			key.add_to_group("Practical")
+		else:
+			arena.light(Vector3(0,5.55,z),tint,3.45,13,self).add_to_group("Practical")
+	steel.mount(arena,self,"Joists",m.iron)
+	bulbs.mount(arena,self,"Fluorescents",tube)
 	if passage == null:
 		arena.inscription("NORTH  /  04",Vector3(0,4.7,-15.35),Color("bdab88"),32,self).billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	else:
@@ -142,20 +163,27 @@ func _shield(root: Node3D, point: Dictionary) -> float:
 	var height := 1.18 if point.panel == "low" else 2.16
 	var solid: bool = point.panel in ["full","low"]
 	var centre := Vector3(0,height*0.5,-1.12)
+	var rims := Fittings.new()
+	var bolts := Fittings.new()
 	for side in [-1,1]:
-		arena.box(centre+Vector3.RIGHT*side*1.35,Vector3(0.096,height,0.18),m.brass,false,root)
-		arena.box(centre+Vector3.UP*side*(height-0.08)*0.5,Vector3(2.7,0.08,0.18),m.brass,false,root)
+		rims.block(centre+Vector3.RIGHT*side*1.35,Vector3(0.096,height,0.18))
+		rims.block(centre+Vector3.UP*side*(height-0.08)*0.5,Vector3(2.7,0.08,0.18))
 	if solid:
 		arena.box(centre,Vector3(2.62,height,0.11),m.iron,true,root)
 		for edge in [-1,1]:
 			for i in 3:
-				arena.sphere(Vector3(edge*1.17,height*(0.16+0.34*i),-1.05),0.042,m.brass,root)
-			var diagonal := arena.box(centre+Vector3.BACK*0.079,Vector3(2.07,0.05,0.034),m.brass,false,root)
-			diagonal.rotation.z = edge*height*0.29
+				bolts.block(Vector3(edge*1.17,height*(0.16+0.34*i),-1.05),Vector3.ONE)
+			rims.block(centre+Vector3.BACK*0.079,Vector3(2.07,0.05,0.034),Basis(Vector3.BACK,edge*height*0.29))
 			if point.lit:
 				var ear := Vector3(edge*1.36,height*0.5,-0.17)
 				arena.box(ear,Vector3(0.1,height,1.9),m.iron,true,root)
-				arena.box(ear+Vector3.BACK*0.95,Vector3(0.125,height,0.06),m.brass,false,root)
+				rims.block(ear+Vector3.BACK*0.95,Vector3(0.125,height,0.06))
+		var stud := SphereMesh.new()
+		stud.radius = 0.042
+		stud.height = 0.084
+		stud.radial_segments = 12
+		stud.rings = 6
+		bolts.mount(arena,root,"Bolts",m.brass,false,stud)
 	elif point.panel == "glass":
 		var pane := arena.material(Color(0.42,0.67,0.65,0.31),0.1,0.18)
 		pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -163,6 +191,7 @@ func _shield(root: Node3D, point: Dictionary) -> float:
 		for i in 3:
 			var glint := arena.box(centre+Vector3(0.54+i*0.09,0.39,0.029),Vector3(0.017,0.44+i*0.13,0.008),m.bone,false,root)
 			glint.rotation.z = -0.46
+	rims.mount(arena,root,"Binding",m.brass)
 	return height+0.32
 
 
@@ -198,8 +227,10 @@ func _build_fixture(point: Dictionary) -> Dictionary:
 			height = 1.07
 		"plate":
 			arena.cylinder(Vector3(0,0.023,0),1.2,0.045,m.iron,root)
+			var tread := Fittings.new()
 			for i in range(-2,3):
-				arena.box(Vector3(i*0.28,0.052,0),Vector3(0.11,0.014,1.32),m.brass,false,root)
+				tread.block(Vector3(i*0.28,0.052,0),Vector3(0.11,0.014,1.32))
+			tread.mount(arena,root,"Tread",m.brass)
 			height = 1.12
 		"beam":
 			for x in [-0.36,0.36]:

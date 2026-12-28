@@ -8,8 +8,8 @@ const DETAIL := [2.6,1.55,1.0,0.75]
 const POOL_SIZE := 3
 
 var lights: Array[OmniLight3D] = []
-var fixtures: Array[OmniLight3D] = []
-var failed_lamp: OmniLight3D
+var fixtures: Array[Light3D] = []
+var failed_lamp: Light3D
 var healthy_energy := 0.0
 var last_cycle := -1
 var enabled := true

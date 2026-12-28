@@ -140,7 +140,7 @@ func input(power: String) -> void:
 
 func _lower() -> void:
 	game.picture._repair()
-	for light: OmniLight3D in game.picture.fixtures:
+	for light: Light3D in game.picture.fixtures:
 		if not is_instance_valid(light) or not light.is_visible_in_tree():
 			continue
 		var distance := Vector2(light.global_position.x-zone.x,light.global_position.z-zone.z).length()

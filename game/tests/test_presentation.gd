@@ -87,6 +87,16 @@ func _test_instancing(game) -> void:
 	var tracks: MultiMeshInstance3D = decay.get_node("WetTracks")
 	_check(batches.has(tracks) and tracks.multimesh.instance_count == 20 and not tracks.visible,"one hidden footprint pool")
 	batches.erase(tracks)
+	_check(arena.trap_spikes.size()==8,"eight sets of five needles")
+	for spikes in arena.trap_spikes:
+		var needles: MultiMeshInstance3D = spikes.get_node("Needles")
+		batches.erase(needles)
+		var pin := needles.multimesh.mesh as CylinderMesh
+		_check(needles.multimesh.instance_count==5 and is_equal_approx(pin.height,1.6) and pin.top_radius<0.02,"tapered needles in one batch per plate")
+		if DisplayServer.get_name()!="headless":
+			for i in 5:
+				var pos := Vector3(cos(i*TAU/5)*0.75,0.8,sin(i*TAU/5)*0.75)
+				_check(needles.multimesh.get_instance_transform(i).origin.is_equal_approx(pos),"five needles keep their reach")
 	_check(batches.size() - trap_ticks.size() == 21, "220 decorations use 21 local batches")
 	if DisplayServer.get_name() != "headless":
 		arena.reduced_motion = false

@@ -34,6 +34,10 @@ func build(arena, index: int) -> void:
 	var glint: StandardMaterial3D = arena.material(Color("d8c8ab"),0.12,0.05,0.34)
 	arena.sphere(Vector3(-0.33,0.32,-0.94),0.115,glint,pupil).scale = Vector3(1.0,0.26,1.0)
 	arena.sphere(Vector3(-0.1,0.38,-0.96),0.046,glint,pupil).scale = Vector3(1.0,0.26,1.0)
+	# The opaque globe supplies the silhouette for shadow maps. Corneal
+	# glints, lids and the iris are thin layers on the same curved surface.
+	for detail in [disc,pupil]+pupil.get_children():
+		detail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var patch := PlaneMesh.new()
 	patch.orientation = PlaneMesh.FACE_Z
 	patch.subdivide_width = 47
@@ -47,6 +51,7 @@ func build(arena, index: int) -> void:
 		skin.shader = LID
 		skin.set_shader_parameter("side",side)
 		lid.material_override = skin
+		lid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		lids.append(skin)
 		add_child(lid)
 	lamp = arena.light(Vector3(0,0,-2.3),Color("de9662"),0.8,13,self)

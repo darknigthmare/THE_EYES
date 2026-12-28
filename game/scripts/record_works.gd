@@ -1,6 +1,7 @@
 extends RefCounted
 ## Physical geometry for the side records. Bulkhead tracks are amber before
 ## a shift. Only the two completely raised doors can ever share a clear state.
+const Fittings = preload("res://scripts/fittings.gd")
 const Plan = preload("res://scripts/record_plan.gd")
 const Dress = preload("res://scripts/record_dressing.gd")
 const HEADROOM := 2.87
@@ -8,6 +9,7 @@ const CLEARANCE := 2.92
 const HEIGHT := 3.82
 const THICKNESS := 0.38
 var root: Node3D
+var furnishings := Node3D.new()
 var arena: EyesArena
 var plan: Plan
 var gates := {}
@@ -51,7 +53,9 @@ func build(parent: Node3D, room: EyesArena, flooring: Material, shape: Plan) -> 
 	_cut()
 	_reader()
 	_lamps()
-	Dress.new().install(root,arena,plan)
+	furnishings.name = "Furnishings"
+	root.add_child(furnishings)
+	Dress.new().install(furnishings,arena,plan)
 	arena._place_batch(root,"Girder",Vector3.ZERO,arena._box_batch(Vector3.ONE,metalwork),m.iron)
 	arena._place_batch(root,"Porcelain",Vector3.ZERO,arena._box_batch(Vector3.ONE,bulbs),m.enamel)
 
@@ -81,10 +85,12 @@ func _gate(direction: int) -> void:
 	_block(rect,HEIGHT-HEADROOM,HEADROOM,m.dark)
 	gates[direction] = _block(rect,HEADROOM,0.0,m.iron)
 	var plate: Node3D = gates[direction]
+	var ribs := Fittings.new()
 	for i in 8:
 		var x := 0.315*plan.side
 		for k in [-1,1]:
-			arena.box(Vector3(x*k,0,(i-3.5)*0.492),Vector3(0.055,HEADROOM-0.09,0.083),m.brass,false,plate)
+			ribs.block(Vector3(x*k,0,(i-3.5)*0.492),Vector3(0.055,HEADROOM-0.09,0.083))
+	ribs.mount(arena,plate,"Seams",m.brass)
 	for k in [-1,1]:
 		_bevel(middle+Vector2(0,k*2.08),1.82,Vector3(0.85,3.64,0.17))
 		_bevel(middle+Vector2(k*0.63,0),0.028,Vector3(0.047,0.027,3.94))
@@ -165,8 +171,10 @@ func _cut() -> void:
 		_bevel(Vector2(Plan.GAP-0.32,dir*1.52),0.22,Vector3(0.52,0.44,0.289))
 		_bevel(Vector2(Plan.GAP-0.32,dir*1.52),0.44,Vector3(0.51,0.053,0.28),true)
 	lock = arena.box(plan.point(Vector2(Plan.GAP,0),1.34),Vector3(0.19,2.68,4.0),m.iron,true,root)
+	var ribs := Fittings.new()
 	for i in 11:
-		arena.box(Vector3(-0.11*plan.side,0,(i-5)*0.38),Vector3(0.044,2.58,0.043),m.brass,false,lock)
+		ribs.block(Vector3(-0.11*plan.side,0,(i-5)*0.38),Vector3(0.044,2.58,0.043))
+	ribs.mount(arena,lock,"Seams",m.brass)
 	clue = _label("BRIDGE   /   0 OF 2",Vector2(Plan.GAP-0.18,0),1.36,26,1)
 	bridge = Node3D.new()
 	root.add_child(bridge)

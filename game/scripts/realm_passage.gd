@@ -96,6 +96,15 @@ func build(room, realm: String) -> void:
 	station.hide()
 
 
+func update_visibility(observer: Vector3) -> void:
+	var local := to_local(observer)
+	for room in rooms:
+		var details := room.works.furnishings
+		var exposed := room.plan.entrance_visible(local,Wing.Works.HEADROOM)
+		if details.visible!=exposed:
+			details.visible = exposed
+
+
 func _details(direction: int) -> void:
 	# Keep the edge dressing out of the walking lane. One GPU batch per side.
 	var transforms: Array[Transform3D] = []

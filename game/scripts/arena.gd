@@ -468,7 +468,7 @@ func _build_eyes() -> void:
 		var outer = ring(Vector3(0,0,0.9),3.25,3.35,mats.brass,eye)
 		outer.rotation_degrees.x = 90
 		eye.build(self,i)
-		_place_batch(eye, "IrisRays", Vector3.ZERO, iris_rays, mats.brass)
+		_place_batch(eye, "IrisRays", Vector3.ZERO, iris_rays, mats.brass).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		eyes.append(eye)
 		inscription("%02d" % (i+1),SOCKETS[i]+Vector3(0,-3.8,0),Color("b5a68a"),30)
 
@@ -477,6 +477,12 @@ func _build_traps() -> void:
 	for i in range(12):
 		var turn := Basis(Vector3.UP, -TAU*i/12.0)
 		ticks.append(Transform3D(turn,turn * Vector3.FORWARD*(TRAP_RADIUS-0.1)))
+	var needles := preload("res://scripts/fittings.gd").new()
+	var shape := CylinderMesh.new()
+	shape.bottom_radius = 0.15
+	shape.top_radius = 0.01
+	shape.height = 1.6
+	shape.radial_segments = 12
 	for p in TRAP_POSITIONS:
 		var tm = mats.iron.duplicate()
 		trap_materials.append(tm)
@@ -495,8 +501,8 @@ func _build_traps() -> void:
 		add_child(spikes)
 		for k in range(5):
 			var a: float = k*TAU/5
-			var spike = cylinder(Vector3(cos(a)*0.75,0.8,sin(a)*0.75),0.15,1.6,mats.brass,spikes)
-			(spike.mesh as CylinderMesh).top_radius = 0.01
+			needles.block(Vector3(cos(a)*0.75,0.8,sin(a)*0.75),Vector3.ONE)
+		needles.mount(self,spikes,"Needles",mats.brass,true,shape)
 		spikes.hide()
 		trap_spikes.append(spikes)
 

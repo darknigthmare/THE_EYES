@@ -81,6 +81,35 @@ func local(at: Vector3) -> Vector2:
 	return Vector2(at.x*side-outer,at.z)
 
 
+# A decoration batch spans an entire room, so ordinary AABB occlusion
+# misses it. Clip the *opening* against two solid walls instead. Shrink
+# blockers and expand the opening slightly, leaving grazing views visible.
+# observer is in hall coordinates. The result is for render detail only.
+func entrance_visible(observer: Vector3, headroom: float) -> bool:
+	var x := observer.x*side
+	var retaining := outer-Realm.EXTENSION+0.65
+	if x>=retaining or observer.y>6.8 or observer.y< -3.2:
+		return true
+	var depth := float(outer)-x
+	var low := height-0.025
+	var high := height+headroom+0.025
+	if x<11.0 and minf(low,observer.y)>0.0:
+		# Inside partition, two openings 6..11 and -11..-6, height 3.5.
+		var fraction := (11.05-x)/depth
+		var centre := absf(observer.z*(1.0-fraction))
+		if centre+2.03*fraction<5.96 or centre-2.03*fraction>11.04:
+			return false
+		high = minf(high,observer.y+(3.53-observer.y)/fraction)
+		if low>high:
+			return false
+	# The retaining wall across the return loop has a 15m solid centre.
+	var at_wall := (retaining-x)/depth
+	if absf(observer.z*(1.0-at_wall))+2.03*at_wall>=7.46:
+		return true
+	var bottom := 0.04 if side<0 else -3.36
+	return lerpf(observer.y,low,at_wall)<bottom or lerpf(observer.y,high,at_wall)>4.41
+
+
 func footprint(rect: Rect2) -> Rect2:
 	var start := outer+rect.position.x
 	return Rect2(start if side>0 else -start-rect.size.x,rect.position.y,rect.size.x,rect.size.y)

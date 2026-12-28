@@ -25,6 +25,7 @@ func _run() -> void:
 				cases += 1
 				if seed_code==271126:
 					_check_threshold(room)
+					_check_detail(room)
 				answers[room.plan.clue()] = true
 				await _interlock(room)
 				await _ownership(room)
@@ -47,6 +48,35 @@ func _sync() -> void:
 
 func _at(room: Wing, pos: Vector2) -> Vector3:
 	return room.to_global(room.plan.point(pos,0.01))
+
+
+func _check_detail(room: Wing) -> void:
+	var plan := room.plan
+	var detail := room.works.furnishings
+	var visible := 0
+	var hidden := 0
+	var leaked := 0
+	var arch: Array[Vector3] = []
+	for z in [-1.97,-0.75,0.0,0.75,1.97]:
+		for h: float in [0.07,1.34,2.81]:
+			arch.append(_at(room,Vector2(0.01,z))+Vector3.UP*h)
+	# If the projection rejects an entrance, every actual ray to its
+	# corners, edges and centre must hit architecture first.
+	for depth: float in [-8.,0.,8.,12.8,14.,plan.outer-4.0,plan.outer+2.0]:
+		for z in [-13.,-9.,-4.,0.,4.,9.,13.]:
+			for y in [0.91,1.73,3.8,4.14]:
+				var eye := room.to_global(Vector3(depth*plan.side,y,z))
+				room.passage.update_visibility(eye)
+				if detail.visible:
+					visible += 1
+				else:
+					hidden += 1
+					for goal in arch:
+						if game.has_sight(eye,goal):
+							leaked += 1
+	_check(leaked==0 and visible>30 and hidden>45,plan.title+" only culls obstructed views (%d shown, %d hidden, %d leaks)"%[visible,hidden,leaked])
+	room.passage.update_visibility(_at(room,Vector2(-3,0))+Vector3.UP*1.65)
+	_check(detail.visible and room.visible and detail.get_child_count()==2,plan.title+" reveals the full dressing from its landing")
 
 
 func _check_threshold(room: Wing) -> void:
