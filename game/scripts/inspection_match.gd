@@ -197,7 +197,7 @@ func _at_door(actor: EyesSurvivor) -> bool:
 
 func _escape(actor: EyesSurvivor, delta: float) -> void:
 	var id := actor.get_instance_id()
-	var held := actor.is_bot or Input.is_action_pressed("interact")
+	var held := actor.is_bot or actor.held("interact")
 	holds[id] = float(holds.get(id,0.0))+delta if held and _at_door(actor) else 0.0
 	if holds[id] >= 1.5:
 		game.ledger.crossed = actor == game.player

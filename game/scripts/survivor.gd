@@ -58,6 +58,9 @@ var bot_hold: bool = false
 var mouse_sensitivity: float = 0.0022
 var invert_y: bool = false
 var motion_reduced: bool = false
+const Bindings = preload("res://scripts/controls.gd")
+var bindings: Bindings
+var impact_left := 0.0
 var head: Node3D
 var camera: Camera3D
 var body_mesh: Node3D
@@ -179,6 +182,8 @@ func reset_body(at: Vector3, role: String, bot: bool, alternate := false) -> voi
 	pitch = 0.0
 	facing = 0.0
 	rotation = Vector3.ZERO
+	impact_left = 0.0
+	camera.rotation = Vector3.ZERO
 	head.rotation = Vector3.ZERO
 	head.position.y = EYE_HEIGHT
 	(collider.shape as CapsuleShape3D).height = STANDING_HEIGHT
@@ -244,15 +249,50 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not active or is_bot or eliminated or controls_locked:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotation.y -= event.relative.x*mouse_sensitivity
-		pitch = clampf(pitch-event.relative.y*mouse_sensitivity*(-1.0 if invert_y else 1.0),-1.35,1.35)
-		head.rotation.x = pitch
+		turn(event.relative*mouse_sensitivity)
+
+
+func turn(angles: Vector2) -> void:
+	rotation.y -= angles.x
+	pitch = clampf(pitch-angles.y*(-1.0 if invert_y else 1.0),-1.35,1.35)
+	head.rotation.x = pitch
+
+
+func held(action: String) -> bool:
+	return bindings.active(action) if bindings!=null else Input.is_action_pressed(action)
+
+
+func move_input() -> Vector2:
+	return bindings.move() if bindings!=null else Input.get_vector("move_left","move_right","move_forward","move_back")
+
+
+func _camera_motion(delta: float, horizontal: float) -> void:
+	if bindings==null:
+		return
+	impact_left = maxf(0.0,impact_left-delta)
+	if motion_reduced or downed or eliminated or controls_locked:
+		camera.rotation = Vector3.ZERO
+		impact_left = 0.0
+		return
+	# Cosmetic camera transform only. Reach, gaze and aim rays stay on
+	# the unmodified head. Both extra effects are opt-in.
+	var t := impact_left/0.32
+	var kick: float = sin(t*PI)*t*bindings.options.impact
+	var lean: float = horizontal*bindings.options.roll
+	camera.rotation.z = lerpf(camera.rotation.z,-lean*0.026,1.0-exp(-delta*7.0))
+	camera.rotation.x = -kick*0.022
 
 func _physics_process(delta: float) -> void:
 	var requested_jump := bot_jump
 	bot_jump = false
 	if not active or eliminated:
 		return
+	if bindings!=null:
+		bindings.expire(global_position,delta)
+		if downed:
+			bindings.latched.clear()
+			bindings.jump_left = 0.0
+			_camera_motion(delta,0.0)
 	invulnerability = maxf(0.0,invulnerability-delta)
 	respawn_shield = maxf(0.0,respawn_shield-delta)
 	ability_left = maxf(0.0,ability_left-delta)
@@ -263,7 +303,7 @@ func _physics_process(delta: float) -> void:
 	if downed:
 		var crawl := Vector3.ZERO
 		if can_crawl and not is_bot and not controls_locked and not under_care:
-			var stick := Input.get_vector("move_left","move_right","move_forward","move_back")
+			var stick := move_input()
 			crawl = transform.basis*Vector3(stick.x,0,stick.y)*CRAWL_SPEED
 		velocity.x = crawl.x
 		velocity.z = crawl.z
@@ -280,7 +320,7 @@ func _physics_process(delta: float) -> void:
 	var movement = Vector3.ZERO
 	var sprinting = false
 	hush_left = maxf(0.0,hush_left-delta)
-	crouching = (bot_crouch or hush_left > 0.0) if is_bot else (not controls_locked and Input.is_action_pressed("crouch"))
+	crouching = (bot_crouch or hush_left > 0.0) if is_bot else (not controls_locked and held("crouch"))
 	if not crouching and collider.position.y <= 0.51 and not can_stand(global_position):
 		crouching = true
 	if is_bot:
@@ -293,9 +333,11 @@ func _physics_process(delta: float) -> void:
 			movement = Vector3.ZERO
 		sprinting = bot_sprint
 	elif not controls_locked:
-		var input_dir = Input.get_vector("move_left","move_right","move_forward","move_back")
-		movement = (transform.basis*Vector3(input_dir.x,0,input_dir.y)).normalized()
-		sprinting = Input.is_action_pressed("sprint")
+		var input_dir := move_input()
+		movement = transform.basis*Vector3(input_dir.x,0,input_dir.y)
+		if movement.length_squared()>0.999:
+			movement = movement.normalized()
+		sprinting = held("sprint")
 	sprinting = sprinting and stamina > 0.5 and not crouching and movement.length() > 0.1
 	var speed: float = params.speed
 	if crouching:
@@ -320,7 +362,9 @@ func _physics_process(delta: float) -> void:
 	velocity.z = move_toward(velocity.z,movement.z*speed,delta*25.0)
 	if not is_on_floor():
 		velocity.y -= 21.0*delta
-	elif not controls_locked and (requested_jump if is_bot else Input.is_action_just_pressed("jump")) and stamina >= 8.0:
+	elif not controls_locked and (requested_jump if is_bot else Input.is_action_just_pressed("jump") or (bindings!=null and bindings.jump_left>0.0)) and stamina >= 8.0:
+		if bindings!=null:
+			bindings.jump_left = 0.0
 		velocity.y = 6.2
 		stamina -= 8.0
 	move_and_slide()
@@ -338,6 +382,9 @@ func _physics_process(delta: float) -> void:
 		footstep.emit(noise)
 	bob_time += delta*actual_speed*1.8
 	var bob = sin(bob_time)*0.025 if not motion_reduced and is_on_floor() else 0.0
+	if bindings!=null:
+		bob *= bindings.options.bob
+		_camera_motion(delta,movement.dot(transform.basis.x))
 	head.position.y = lerpf(head.position.y,(0.9 if crouching else EYE_HEIGHT)+bob,delta*10.0)
 
 func target_point() -> Vector3:
@@ -347,6 +394,10 @@ func damage(amount: float) -> bool:
 	if eliminated or downed or not is_finite(amount) or amount <= 0 or invulnerability > 0 or respawn_shield > 0:
 		return false
 	health = maxf(0.0,health-amount)
+	if bindings!=null:
+		impact_left = 0.32
+		bindings.latched.erase("interact")
+		bindings.latched.erase("dress")
 	if rig != null and not motion_reduced:
 		rig.recoil = 1.0
 	invulnerability = 1.35

@@ -43,6 +43,7 @@ godot --headless --path game --editor --import
 | `test_soundscape.gd` | Audio buses, wall occlusion, breath, ducking, profile changes and lifecycle |
 | `test_binaural.gd` | Stereo impulse readback, timing, lateral attenuation, head turn and filtered voice limits |
 | `test_benchmark.gd` | Two fixed reference cameras, held input and focus loss, 24 paired realm runs, independent medians and file isolation |
+| `test_controls.gd` | Physical keys, mouse buttons, synthetic gamepad navigation and axes, trigger hysteresis, swaps, backup recovery, input routing, toggles, signals and assisted Workshop attempts |
 | `test_settings.gd` | Graphics profiles, independent trims, frame limits, captions, light recycling, config migration and 720p HUD bounds across all 25 trial titles |
 | `test_hunters.gd` | Five species, sound, occlusion, cooldowns, joint lengths, admission and counterplay |
 | `test_realm_pressure.gd` | Solo and Squad under three difficulties, both wing orders, all 16 hall trials and Work delegation |
@@ -98,6 +99,22 @@ First/Second/Mix Squad and Third Solo/Squad are separate sessions. A victory
 through ally escape is valid Squad behavior; the ledger identifies the human's
 own work. Their times are simulation observations, not expected novice duration
 or hardware frame-rate measurements.
+
+### Controls and access
+
+Run `test_controls.gd` headlessly with the same flags as the other suites.
+The test writes only to process-specific test files. It drives Godot's
+input pipeline on two device IDs. A device lab should still check a physical
+controller, hot plugging, deadzones and a non-QWERTY keyboard on both systems.
+
+Use `capture_controls.gd` to review the seven settings and gameplay views
+plus the swap prompt. The fixture edits a session in memory only. Use an
+absolute directory for the eight PNG files.
+
+```bash
+mkdir -p captures/controls
+godot --path game --resolution 1280x720 --script res://tests/capture_controls.gd -- "$PWD/captures/controls"
+```
 
 ## Native presentation
 

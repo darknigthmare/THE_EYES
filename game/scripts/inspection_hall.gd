@@ -427,7 +427,7 @@ func advance(delta: float, actor: EyesSurvivor = null) -> void:
 	# A movement sample can finish a trial between station interactions.
 	# The rules ignore further steps but the director still needs the result.
 	var speed := Vector2(actor.velocity.x,actor.velocity.z).length()
-	rules.step(delta,to_local(actor.global_position),actor.crouching,speed,actor.bot_hold if actor.is_bot else Input.is_action_pressed("interact"))
+	rules.step(delta,to_local(actor.global_position),actor.crouching,speed,actor.bot_hold if actor.is_bot else actor.held("interact"))
 	_present(false)
 
 

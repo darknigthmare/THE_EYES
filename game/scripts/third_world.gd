@@ -197,7 +197,7 @@ func step(delta: float) -> void:
 		var command: Dictionary = {}
 		if actor == game.player and game.mode == "survivor":
 			var rescue_priority: bool = game.squad_world != null and (game.squad_world.player_rescuing or game.squad_world.nearby_downed(actor) != null)
-			if Input.is_action_pressed("interact") and not game.echo_open and not rescue_priority:
+			if actor.held("interact") and not game.echo_open and not rescue_priority:
 				command = host.nearest(actor)
 		else:
 			command = _bot_hold(actor)

@@ -98,7 +98,7 @@ func nearby_downed(helper: EyesSurvivor) -> EyesSurvivor:
 func _stationary(actor: EyesSurvivor) -> bool:
 	if Vector2(actor.velocity.x,actor.velocity.z).length() > 0.35 or absf(actor.velocity.y) > 0.5:
 		return false
-	if actor == game.player and (Input.get_vector("move_left","move_right","move_forward","move_back").length() > 0.0 or Input.is_action_pressed("jump")):
+	if actor == game.player and (actor.move_input().length() > 0.0 or Input.is_action_pressed("jump")):
 		return false
 	return true
 
@@ -117,7 +117,7 @@ func _hold_rescue(helper: EyesSurvivor, subject: EyesSurvivor, delta: float) -> 
 
 func _update_player_rescue(delta: float) -> void:
 	var helper: EyesSurvivor = game.player
-	if not eligible(helper) or game.echo_open or not Input.is_action_pressed("interact"):
+	if not eligible(helper) or game.echo_open or not helper.held("interact"):
 		state.cancel_revive(helper.get_instance_id())
 		return
 	var subject = nearby_downed(helper)

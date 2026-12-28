@@ -32,6 +32,7 @@ const PracticeState = preload("res://scripts/practice_state.gd")
 const EyesPracticeGuide = preload("res://scripts/practice_guide.gd")
 
 var settings_path := "user://settings.cfg"
+var controls := preload("res://scripts/controls.gd").new()
 var picture := preload("res://scripts/picture.gd").new()
 var arena: EyesArena
 var apparatus: EyesTrialApparatus
@@ -99,6 +100,7 @@ var qa_age: float = 0.0
 var qa_done: bool = false
 var mute_requested: bool = false
 var qa_trial: String = "silent"
+var practice_pace := 1.0
 var practice_records = PracticeRecords.new()
 var practice_journal: Dictionary = {}
 var practice_entry: Dictionary = {}
@@ -140,11 +142,14 @@ func _ready() -> void:
 	spectator_camera.fov = 79
 	add_child(spectator_camera)
 	player = EyesSurvivor.new()
+	player.bindings = controls
 	add_child(player)
 	player.active = false
 	player.visible = false
 	ui = EyesInterface.new()
+	ui.bindings = controls
 	add_child(ui)
+	ui.shortcuts.chosen.connect(_quick_choice)
 	ui.start_requested.connect(_start_from_menu)
 	ui.register_requested.connect(_open_register)
 	ui.register_view.requested.connect(_begin_draft)
@@ -199,16 +204,26 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if mode == "menu" else Input.MOUSE_MODE_CAPTURED
 
 func _register_input() -> void:
-	var keys: Dictionary = {"move_forward":[KEY_W,KEY_UP],"move_back":[KEY_S,KEY_DOWN],"move_left":[KEY_A,KEY_LEFT],"move_right":[KEY_D,KEY_RIGHT],"sprint":[KEY_SHIFT],"crouch":[KEY_CTRL,KEY_C],"jump":[KEY_SPACE],"interact":[KEY_E],"ability":[KEY_Q],"map":[KEY_TAB],"pause":[KEY_ESCAPE],"drop":[KEY_G],"reverse":[KEY_R],"reset_trial":[KEY_X],"squad_work":[KEY_B],"squad_follow":[KEY_F],"squad_hold":[KEY_V],"field_manual":[KEY_F1],"practice_guide":[KEY_H],
-		"shield":[KEY_U],"mechanism":[KEY_G],"witness":[KEY_F],"blackout":[KEY_T],"lamp":[KEY_L],"tool":[KEY_T],"take_tool":[KEY_J],"dress":[KEY_K],"ping":[KEY_P],"next_ping":[KEY_I]}
-	for action in keys:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action)
-		InputMap.action_erase_events(action)
-		for key in keys[action]:
-			var event = InputEventKey.new()
-			event.physical_keycode = key
-			InputMap.action_add_event(action,event)
+	controls.load_records()
+
+
+func _pad_look(delta: float) -> void:
+	if profiling or echo_open:
+		return
+	var turn := controls.look()*delta
+	if turn.is_zero_approx():
+		return
+	if mode=="eye":
+		_look_as_eye(turn)
+	elif not player.eliminated and not player.controls_locked:
+		player.turn(turn)
+
+
+func _look_as_eye(turn: Vector2) -> void:
+	eye_yaw -= turn.x
+	eye_pitch = clampf(eye_pitch-turn.y*(-1 if ui.settings.invert_y else 1),-1.4,0.35)
+	_update_eye_rotation()
+
 
 func _build_navigation() -> void:
 	navigation = AStarGrid2D.new()
@@ -296,6 +311,9 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	if session_rules.get("kind") != "endless" or session_rules.stage == 1:
 		run_score = 0
 	practice_entry = entry
+	# Sample the comfort setting once, before a timed attempt can begin.
+	practice_pace = controls.options.pace if not entry.is_empty() and not profiling else 1.0
+	ui.practice_pace = practice_pace
 	session_mode = "practice" if not practice_trial.is_empty() else (requested_mode if requested_mode in ["survivor","eye","squad"] else "survivor")
 	mode = "survivor" if session_mode in ["squad","practice"] else session_mode
 	seed_value = match_seed
@@ -432,6 +450,9 @@ func start_practice(trial_id: String, archetype: String, match_seed: int) -> boo
 	last_practice_archetype = archetype
 	last_practice_seed = match_seed
 	start_match("survivor",archetype,"standard",match_seed,"first",trial_id)
+	if practice_pace<1.0:
+		ui.toast("Assisted drill. Your notebook stays unchanged.",4.0)
+		return true
 	if practice_records.begin_attempt(trial_id,archetype,match_seed):
 		_save_practice_journal()
 	else:
@@ -473,9 +494,7 @@ func _open_field_manual() -> void:
 func _release_gameplay_input() -> void:
 	if kit != null:
 		kit.cancel()
-	for action in ["move_forward","move_back","move_left","move_right","sprint","crouch","jump","interact","ability","drop","reverse","reset_trial","squad_work","squad_follow","squad_hold","lamp","tool","take_tool","dress","ping","next_ping","witness","blackout","shield","mechanism"]:
-		if InputMap.has_action(action):
-			Input.action_release(action)
+	controls.clear()
 
 func _cleanup_match() -> void:
 	strategy = null
@@ -587,8 +606,32 @@ func _pause() -> void:
 	ui.pause_panel.show()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+func _quick_choice(action: String) -> void:
+	if action=="field_manual":
+		_open_field_manual()
+		return
+	_resume()
+	if action.is_empty() or director==null or director.phase=="ended":
+		return
+	if action.begins_with("signal_"):
+		var index := int(action.trim_prefix("signal_"))
+		if kit!=null and index>=0 and index<kit.PINGS.size():
+			kit.ping_index = index
+			kit.mark_world()
+		return
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	if action=="practice_guide":
+		ui._unhandled_input(event)
+	else:
+		_unhandled_input(event)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if mode == "menu" or director == null or director.phase == "ended":
+		return
+	if not controls.dispatch(event):
 		return
 	if event.is_action_pressed("pause"):
 		if echo_open:
@@ -597,9 +640,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pause()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("map"):
+	if event.is_action_pressed("shortcuts") and not echo_open and not punishment:
+		_pause()
+		ui.pause_panel.hide()
+		ui.shortcuts.open(self)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("map") and not echo_open:
 		ui.minimap.visible = not ui.minimap.visible
 		get_viewport().set_input_as_handled()
+		return
 	if mode == "eye":
 		if powers!=null and event.is_action_pressed("mechanism"):
 			hazards.cycle(_aimed_trap())
@@ -607,39 +657,42 @@ func _unhandled_input(event: InputEvent) -> void:
 		if powers!=null and (event.is_action_pressed("witness") or event.is_action_pressed("blackout")):
 			powers.input("witness" if event.is_action_pressed("witness") else "blackout")
 			return
+		var trigger := event.is_action_pressed("eye_plate")
+		var mark := event.is_action_pressed("eye_focus")
 		if lesson != null:
-			if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
-				lesson.command(event.button_index)
+			if trigger or mark:
+				lesson.command(MOUSE_BUTTON_LEFT if trigger else MOUSE_BUTTON_RIGHT)
 				return
-			if event.is_action_pressed("ability") or (event is InputEventKey and event.physical_keycode==KEY_R):
+			if event.is_action_pressed("ability") or event.is_action_pressed("reverse"):
 				ui.toast("Summoning is disabled in this exercise.",2.0)
 				return
-		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			eye_yaw -= event.relative.x*0.0022*ui.settings.sensitivity
-			eye_pitch = clampf(eye_pitch-event.relative.y*0.0022*ui.settings.sensitivity*(-1 if ui.settings.invert_y else 1),-1.4,0.35)
-			_update_eye_rotation()
-		if event is InputEventKey and event.pressed and not event.echo:
-			if event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_4:
-				_set_socket(event.physical_keycode-KEY_1)
-			elif event.physical_keycode == KEY_R and not get_tree().paused:
-				summon_kind = (summon_kind+1)%Hunter.KINDS.size()
-				ui.toast("Next summon   /   "+Hunter.KINDS[summon_kind],1.7)
-		if event is InputEventMouseButton and event.pressed:
-			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-				_set_socket((director.eye_socket+1)%4)
-			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-				_set_socket((director.eye_socket+3)%4)
-			elif event.button_index == MOUSE_BUTTON_LEFT:
-				_eye_trap_input()
-			elif event.button_index == MOUSE_BUTTON_RIGHT:
-				_eye_mark_input()
+		if event is InputEventMouseMotion:
+			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+				_look_as_eye(event.relative*0.0022*ui.settings.sensitivity)
+			return
+		var point := controls.choice(event)
+		if point>=0:
+			_set_socket(point)
+		elif event.is_action_pressed("reverse") and not get_tree().paused:
+			summon_kind = (summon_kind+1)%Hunter.KINDS.size()
+			ui.toast("Next summon   /   "+Hunter.KINDS[summon_kind],1.7)
+		elif event.is_action_pressed("view_next"):
+			_set_socket((director.eye_socket+1)%4)
+		elif event.is_action_pressed("view_prev"):
+			_set_socket((director.eye_socket+3)%4)
+		elif trigger:
+			_eye_trap_input()
+		elif mark:
+			_eye_mark_input()
 		if event.is_action_pressed("ability"):
 			_eye_summon_input()
 	elif mode == "survivor":
+		if not echo_open and not player.downed and not player.eliminated and not event is InputEventMouseMotion:
+			controls.latch(event,player.global_position)
 		if kit != null and kit.input(event):
 			return
-		if guidance != null and guidance.offer_left>0.0 and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_Y,KEY_N]:
-			guidance.answer(event.physical_keycode==KEY_Y)
+		if guidance != null and not echo_open and guidance.offer_left>0.0 and (event.is_action_pressed("accept_offer") or event.is_action_pressed("reject_offer")):
+			guidance.answer(event.is_action_pressed("accept_offer"))
 			return
 		if squad_world != null:
 			if player.eliminated:
@@ -655,13 +708,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				_punishment_input()
 			return
 		if echo_open:
-			if event is InputEventKey and event.pressed and not event.echo:
-				if event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_4:
-					_echo_input(event.physical_keycode-KEY_1)
-				elif event.physical_keycode == KEY_R:
-					_replay_echo()
-				elif event.physical_keycode == KEY_E:
-					_close_echo()
+			var symbol := controls.choice(event)
+			if symbol>=0:
+				_echo_input(symbol)
+			elif event.is_action_pressed("reverse"):
+				_replay_echo()
+			elif event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
+				_close_echo()
 			return
 		if hall != null:
 			if hall.passage!=null:
@@ -698,6 +751,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if mode == "menu" or director == null or director.phase == "ended" or get_tree().paused:
 		return
+	_pad_look(delta)
 	soundscape.captions.tick(delta)
 	soundscape.set_exertion(1.0-player.stamina/player.params.stamina if mode == "survivor" and player.active and not player.downed and not player.eliminated else 0.0)
 	if mode == "survivor" and not director.is_practice():
@@ -709,6 +763,9 @@ func _physics_process(delta: float) -> void:
 		gloves.show_cargo(source)
 		var reviving: bool = squad_world != null and squad_world.player_rescuing
 		gloves.step(player,delta,source != null,reviving,punishment or echo_open)
+	# Slow the mechanisms, including lantern decay and the Echo demonstration.
+	# Real-time input, character motion, audio and camera keep their own clocks.
+	delta *= practice_pace
 	var prior_energy: float = director.energy
 	director.step(delta)
 	if mode=="eye" and director.is_live() and prior_energy<TrialDirector.MAX_ENERGY and director.energy>=TrialDirector.MAX_ENERGY:
@@ -816,7 +873,7 @@ func _capture() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_shutdown.call_deferred()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and not profiling and is_instance_valid(ui) and mode != "menu" and director != null and director.phase != "ended":
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and not profiling and is_inside_tree() and not get_tree().paused and is_instance_valid(ui) and mode != "menu" and director != null and director.phase != "ended":
 		_pause()
 
 func _shutdown() -> void:
@@ -1379,6 +1436,7 @@ func _interact_player() -> void:
 	if _deliver(player):
 		return
 	if director.trial_for_slot("echoes") == "echoes" and player.global_position.distance_to(EyesArena.STATIONS.echoes) < 3.0 and not director.seals.echoes:
+		controls.clear()
 		echo_open = true
 		ui.echo_panel.show()
 		player.controls_locked = true
@@ -1411,11 +1469,11 @@ func _update_player_objectives(delta: float, integrate_relay: bool = true) -> fl
 			active_hint = "ECHOES  /  Seal broken" if director.seals.echoes else "[ E ]  Observe and repeat the four symbols"
 		if director.trial_for_slot("relay") == "relay" and player.global_position.distance_to(EyesArena.STATIONS.relay) < 3.0:
 			active_hint = "RELAY  /  Seal broken" if director.seals.relay else "[ HOLD E ]  Charge the wheel  /  %d%%" % int(director.relay_progress*100)
-			holding_relay = Input.is_action_pressed("interact") and not director.seals.relay
+			holding_relay = player.held("interact") and not director.seals.relay
 		if player.global_position.distance_to(EyesArena.EXIT_POSITION) < 3.2:
 			if director.phase == "escape":
 				active_hint = "[ HOLD E ]  Leave the observance  /  %d%%" % int(escape_hold/1.5*100)
-				if Input.is_action_pressed("interact"):
+				if player.held("interact"):
 					escape_hold += delta
 					if escape_hold >= 1.5:
 						ledger.crossed = true
@@ -1484,6 +1542,7 @@ func _echo_input(symbol: int) -> void:
 		soundscape.play("fail",1,-14)
 
 func _close_echo() -> void:
+	controls.clear()
 	echo_open = false
 	echo_showing = false
 	ui.echo_panel.hide()
@@ -1801,14 +1860,14 @@ func _switch_spectator(index: int) -> void:
 	_update_spectator()
 
 func _spectator_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode >= KEY_1 and event.physical_keycode < KEY_1+bots.size():
-			_switch_spectator(event.physical_keycode-KEY_1)
-	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_switch_spectator(spectator_index+1)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_switch_spectator(spectator_index-1)
+	var index := controls.choice(event,bots.size())
+	if index>=0:
+		_switch_spectator(index)
+	elif event.is_action_pressed("view_next"):
+		_switch_spectator(spectator_index+1)
+	elif event.is_action_pressed("view_prev"):
+		_switch_spectator(spectator_index-1)
+
 
 func _update_spectator() -> void:
 	var actor = _spectator_actor()
@@ -1922,6 +1981,9 @@ func _end_practice(payload: Dictionary) -> void:
 		_close_echo()
 	_release_gameplay_input()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if practice_pace<1.0:
+		ui.show_practice_result(EyesPracticeGuide.snapshot(self,practice_journal))
+		return
 	if practice_records.complete_attempt(float(payload.elapsed)):
 		_save_practice_journal()
 	else:

@@ -207,7 +207,8 @@ func mark_world() -> bool:
 	ping.show()
 	ping_left = 4.0
 	next_ping = 6.0
-	game.soundscape.play_at("echo",point,1.3,-16)
+	if not game.controls.options.mute_signals:
+		game.soundscape.play_at("echo",point,1.3,-16)
 	game.ui.toast("SIGNAL   /   "+kind,2.1)
 	if game.squad_world!=null and not actor.downed:
 		if kind == "Follow":
@@ -261,7 +262,7 @@ func bank() -> void:
 
 
 func step(delta: float) -> void:
-	actor.guarding = Input.is_action_pressed("shield") and not actor.aiding and game.director.is_live() and actor.carrying<0 and not game.trial_world.has_cargo(actor)
+	actor.guarding = actor.held("shield") and not actor.aiding and game.director.is_live() and actor.carrying<0 and not game.trial_world.has_cargo(actor)
 	if actor.guarding:
 		thrower.cancel_aim()
 		dressing = 0.0
@@ -294,8 +295,8 @@ func step(delta: float) -> void:
 	if thrower.aiming:
 		game.gloves.action_left = 0.17
 	if dressing>0.0:
-		var moving := Input.get_vector("move_left","move_right","move_forward","move_back").length()>0.05 or Input.is_action_pressed("jump")
-		if moving or actor.aiding or not Input.is_action_pressed("dress") or start.distance_to(actor.global_position)>0.3 or actor.health<start_health or actor.health>=100 or actor.invulnerability>0.0:
+		var moving := actor.move_input().length()>0.05 or Input.is_action_pressed("jump")
+		if moving or actor.aiding or not actor.held("dress") or start.distance_to(actor.global_position)>0.3 or actor.health<start_health or actor.health>=100 or actor.invulnerability>0.0:
 			dressing = 0.0
 		else:
 			dressing = maxf(0.0,dressing-delta)
@@ -305,6 +306,8 @@ func step(delta: float) -> void:
 				actor.health = minf(100.,actor.health+24.)
 				game.soundscape.play("recover")
 				game.ui.toast("Dressing secured.",2.0)
+	if dressing<=0.0 and actor.bindings!=null:
+		actor.bindings.latched.erase("dress")
 	var was_flying := thrower.flying
 	thrower.step(delta)
 	if was_flying and not thrower.flying and thrower.heard:

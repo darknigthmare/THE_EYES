@@ -34,6 +34,9 @@ var guide_reminder_label: Label
 var guide_title: Label
 var guide_text: Label
 var guide_controls: Label
+var hide_hint: Label
+var guide_footer: Label
+var manual: Button
 var progress_panel: Control
 var trial_title: Label
 var progress_label: Label
@@ -112,7 +115,9 @@ func _build_catalog() -> void:
 	start_button = host.button(catalog_panel,"START THIS TRIAL   →",Vector2(650,762),Vector2(295,45),true)
 	start_button.pressed.connect(_start_selected)
 	host.button(catalog_panel,"MAIN MENU",Vector2(66,832),Vector2(210,42)).pressed.connect(func(): host.menu_requested.emit())
-	host.button(catalog_panel,"F1  FIELD MANUAL",Vector2(297,832),Vector2(255,42)).pressed.connect(func(): host.guide_requested.emit())
+	manual = host.button(catalog_panel,"FIELD MANUAL",Vector2(297,832),Vector2(255,42))
+	manual.clip_text = true
+	manual.pressed.connect(func(): host.guide_requested.emit())
 	host.button(catalog_panel,"← PREVIOUS",Vector2(650,832),Vector2(160,42)).pressed.connect(_turn_page.bind(-1))
 	page_label = host.label(catalog_panel,"",Vector2(818,842),Vector2(380,25),13,host.GOLD,host.mono_font)
 	page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -162,13 +167,13 @@ func _build_drill() -> void:
 	guide_panel.name = "WorkshopGuide"
 	guide_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.label(guide_panel,"WORKSHOP GUIDE",Vector2(20,16),Vector2(210,23),12,host.GOLD,host.mono_font)
-	var hide_hint: Label = host.label(guide_panel,"H  HIDE",Vector2(246,16),Vector2(130,23),12,host.MINT,host.mono_font)
+	hide_hint = host.label(guide_panel,"H  HIDE",Vector2(246,16),Vector2(130,23),12,host.MINT,host.mono_font)
 	hide_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	guide_title = _paragraph(guide_panel,"",Vector2(20,54),Vector2(356,61),26,host.PAPER)
 	guide_title.add_theme_font_override("font",host.title_font)
 	guide_text = _paragraph(guide_panel,"",Vector2(20,126),Vector2(356,226),17,host.PAPER)
 	guide_controls = _paragraph(guide_panel,"",Vector2(20,367),Vector2(356,53),12,host.MINT)
-	host.label(guide_panel,"H  Hide guide    F1  Manual    ESC  Pause",Vector2(20,435),Vector2(356,22),11,host.MUTED,host.mono_font)
+	guide_footer = host.label(guide_panel,"H  Hide guide    F1  Manual    ESC  Pause",Vector2(20,435),Vector2(356,22),11,host.MUTED,host.mono_font)
 	guide_reminder = host.panel(host.hud,Vector2(1152,117),Vector2(252,42),Color(0.025,0.06,0.075,0.94),Color("52665e"))
 	guide_reminder.name = "WorkshopGuideReminder"
 	guide_reminder.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -276,6 +281,18 @@ func _item(id: String) -> Dictionary:
 	return {}
 
 
+func refresh_keys() -> void:
+	var keys = host.bindings
+	manual.text = host.manual_menu_button.text
+	hide_hint.text = keys.prompt("H  HIDE")
+	guide_reminder_label.text = keys.prompt("H  SHOW WORKSHOP GUIDE")
+	guide_footer.text = keys.prompt("H  Guide & manual    ESC  Pause" if keys.pad else "H  Hide guide    F1  Manual    ESC  Pause")
+	if catalog_panel.visible and catalog_cards.has(selected_trial):
+		_select_trial(selected_trial)
+	if not current_snapshot.is_empty():
+		update_drill(current_snapshot)
+
+
 func _select_trial(id: String) -> void:
 	selected_trial = id
 	page = catalog_cards[id].page if catalog_cards.has(id) else 0
@@ -287,9 +304,9 @@ func _select_trial(id: String) -> void:
 	var steps: Array = item.get("instructions",[])
 	for index: int in range(steps.size()):
 		lines.append("%d. %s" % [index+1,str(steps[index])])
-	catalog_instructions.text = "\n\n".join(lines)
-	catalog_checkpoints.text = str(item.get("checkpoints",""))
-	catalog_controls.text = str(item.get("controls",""))
+	catalog_instructions.text = host.bindings.prompt("\n\n".join(lines))
+	catalog_checkpoints.text = host.bindings.prompt(str(item.get("checkpoints","")))
+	catalog_controls.text = host.bindings.prompt(str(item.get("controls","")))
 	start_button.disabled = item.is_empty()
 	for key in catalog_cards:
 		catalog_cards[key].button.visible = catalog_cards[key].page == page
@@ -342,8 +359,8 @@ func update_drill(snapshot: Dictionary) -> void:
 	progress_label.text = "PROGRESS  %d%%" % roundi(amount*100.0)
 	progress_bar.value = amount*100.0
 	guide_title.text = str(snapshot.get("guide_title","Explore the trial"))
-	guide_text.text = str(snapshot.get("guide_text","Move close to an apparatus and read its interaction prompt. F1 opens the field manual."))
-	guide_controls.text = str(_item(selected_trial).get("controls","E · interact    G · return cargo    TAB · map"))
+	guide_text.text = host.bindings.prompt(str(snapshot.get("guide_text","Move close to an apparatus and read its interaction prompt. F1 opens the field manual.")))
+	guide_controls.text = host.bindings.prompt(str(_item(selected_trial).get("controls","E · interact    G · return cargo    TAB · map")))
 	sync_guide_visibility()
 
 
@@ -353,7 +370,7 @@ func set_guide_collapsed(collapsed: bool) -> void:
 
 
 func sync_guide_visibility() -> void:
-	var available: bool = host.practice_enabled and host.hud.visible and not host.minimap.visible and not host.echo_panel.visible and not host.pause_panel.visible and not host.help_panel.visible and not result_panel.visible
+	var available: bool = host.practice_enabled and host.hud.visible and not host.minimap.visible and not host.echo_panel.visible and not host.pause_panel.visible and not host.help_panel.visible and not host.shortcuts.layer.visible and not result_panel.visible
 	guide_panel.visible = available and not guide_collapsed
 	guide_reminder.visible = available and guide_collapsed
 
@@ -366,7 +383,10 @@ func show_completion(snapshot: Dictionary) -> void:
 	var personal: Dictionary = _role_record(selected_trial,role)
 	result_title.text = str(snapshot.get("title",selected_trial))
 	result_body.text = "Completed with %s · seed %d · %s of practice.\nYour next attempt starts a fresh trial. The same seed keeps this puzzle." % [role,int(snapshot.get("seed",0)),_time(float(snapshot.get("elapsed",0.0)))]
-	if int(personal.get("completions",0)) > 0:
+	if host.practice_pace<1.0:
+		result_body.text = "Completed with %s · seed %d · %d%% pace.\nRestart for another attempt or choose a new trial." % [role,int(snapshot.get("seed",0)),roundi(host.practice_pace*100)]
+		result_record.text = "ASSISTED DRILL   /   The notebook is unchanged. Set Workshop pace to 100% to record a time."
+	elif int(personal.get("completions",0)) > 0:
 		var completions: int = int(personal.get("completions",0))
 		result_record.text = "LOCAL NOTEBOOK / %d %s with %s" % [completions,_completion_noun(completions),role]
 		if int(personal.get("best_seed",0)) > 0:

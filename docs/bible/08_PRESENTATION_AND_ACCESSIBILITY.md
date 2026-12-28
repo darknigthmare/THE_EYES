@@ -2,6 +2,30 @@
 
 This chapter is the production presentation specification. Current prototype features are identified explicitly; the accessibility table is an acceptance target, not a report that every listed option has shipped.
 
+## Controls in the working Godot build
+
+Open **Settings → Controls & Access** at the title or during a pause.
+Choose a physical key, mouse button or controller input. A conflict offers
+a swap when both assignments can coexist across the affected roles.
+Escape and Start always provide a way out. Each device has its own bindings.
+The last active device determines the prompts. The left stick moves,
+the right stick aims. Press the right stick or M for a paused list of actions
+available to the current role, including signals, orders and private offers.
+The floor plan and Echo prompts follow the same bindings.
+
+**Comfort** supports toggles for sprint, crouch, guard, stationary holds
+and dressing. Moving away releases a stationary hold. The simplified preset
+also enlarges instructions, steadies the camera and sets the next Workshop
+drill to 70% speed. The speed slider affects puzzle time only. Attempts
+below 100% neither start nor finish notebook records. A pace change during
+an exercise takes effect on the next attempt. Match timers are independent.
+A quiet ribbon preserves urgent cues. Signal muting preserves visible marks.
+
+Input preferences live in the local `user://controls.json`. Closing the
+panel saves edits. A missing primary can recover its previous generation.
+Damaged or newer files stay protected. The [test guide](../../game/tests/README.md#controls-and-access)
+describes the synthetic controller checks and the remaining hardware review.
+
 ## In the Godot 0.8.0 candidate
 
 The pause screen includes three mixes and two level controls. Speakers

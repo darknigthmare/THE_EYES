@@ -43,6 +43,19 @@ var help_panel: Control
 var title_font: Font = preload("res://assets/fonts/ObservanceSerif.ttf")
 var text_font: Font = preload("res://assets/fonts/Interface.ttf")
 var mono_font: Font = preload("res://assets/fonts/Readout.ttf")
+var bindings := preload("res://scripts/controls.gd").new()
+var binding_sheet := preload("res://scripts/control_sheet.gd").new()
+var shortcuts := preload("res://scripts/quick_actions.gd").new()
+var solo_button: Button
+var settings_button: Button
+var bindings_button: Button
+var pause_manual_button: Button
+var help_scroll: ScrollContainer
+var manual_footer: Label
+var echo_replay_button: Button
+var echo_close_button: Button
+var practice_pace := 1.0
+var training_active := false
 var register_view := preload("res://scripts/register_ui.gd").new()
 var ledger_label: Label
 var result_return: Button
@@ -167,6 +180,12 @@ func _ready() -> void:
 	practice_view = PracticeView.new()
 	practice_view.build(self)
 	_build_help()
+	binding_sheet.build(self)
+	shortcuts.build(self)
+	bindings.changed.connect(_refresh_bindings)
+	for surface in _surfaces():
+		surface.visibility_changed.connect(_modal_focus)
+	_refresh_bindings()
 	pause_panel.visibility_changed.connect(_sync_practice_visibility)
 	help_panel.visibility_changed.connect(_sync_practice_visibility)
 	for view: Control in [menu, register_view.sheet, hud, pause_panel, echo_panel, result_panel, help_panel, practice_view.catalog_panel, practice_view.result_panel]:
@@ -319,7 +338,8 @@ func _build_menu() -> void:
 	var description = label(menu,"It cannot follow you.\nIt only needs to see you.",Vector2(68,359),Vector2(610,84),29,PAPER,title_font)
 	description.add_theme_constant_override("line_spacing",8)
 	var talent := label(menu,EyesSurvivor.ABILITIES.Veil,Vector2(68,451),Vector2(675,32),16,MUTED)
-	button(menu,"PLAY SOLO AS A SURVIVOR     →",Vector2(68,488),Vector2(570,50)).pressed.connect(_start.bind("survivor"))
+	solo_button = button(menu,"PLAY SOLO AS A SURVIVOR     →",Vector2(68,488),Vector2(570,50))
+	solo_button.pressed.connect(_start.bind("survivor"))
 	button(menu,"LEAD A LOCAL SQUAD  ·  YOU + 4 AI    →",Vector2(68,550),Vector2(570,54),true).pressed.connect(_start.bind("squad"))
 	button(menu,"TAKE THE EYE'S SEAT       →",Vector2(68,616),Vector2(570,50)).pressed.connect(_start.bind("eye"))
 	label(menu,"SURVIVOR",Vector2(70,686),Vector2(180,24),11,MUTED,mono_font)
@@ -343,7 +363,8 @@ func _build_menu() -> void:
 	menu.add_child(seed_select)
 	manual_menu_button = button(menu,"F1  FIELD MANUAL",Vector2(68,787),Vector2(270,43))
 	manual_menu_button.pressed.connect(func(): guide_requested.emit())
-	button(menu,"SETTINGS",Vector2(350,787),Vector2(288,43)).pressed.connect(func(): pause_panel.show())
+	settings_button = button(menu,"SETTINGS",Vector2(350,787),Vector2(288,43))
+	settings_button.pressed.connect(func(): pause_panel.show())
 	label(menu,"PLAYABLE GODOT PROTOTYPE  /  0.8.0  /  ENGLISH",Vector2(68,853),Vector2(760,25),11,MUTED,mono_font)
 	var workshop = panel(menu,Vector2(875,295),Vector2(502,207),Color(0.03,0.07,0.09,0.92),Color("658675"))
 	label(workshop,"CAMPAIGN    /    CHALLENGES    /    ARCHIVE",Vector2(24,16),Vector2(454,24),12,MINT,mono_font)
@@ -484,7 +505,7 @@ func _build_hud() -> void:
 	notification.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notification.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notification.set_deferred("size",Vector2(680,78))
-	controls_label = label(hud,"WASD / ZQSD  Move    SHIFT  Sprint    CTRL  Crouch    E  Interact    Q/A  Ability    G  Drop    TAB  Map    ESC  Pause",Vector2(36,864),Vector2(1368,28),12,PAPER,mono_font)
+	controls_label = label(hud,"",Vector2(36,864),Vector2(1368,28),12,PAPER,mono_font)
 	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	# These two labels sit directly over the floor and warning lights.
@@ -530,12 +551,11 @@ func _build_commands() -> void:
 	sector_label.add_theme_constant_override("outline_size",6)
 	sector_label.add_theme_color_override("font_outline_color",Color("130f0a"))
 	sector_label.hide()
-	var bindings = {"trap":"LMB", "mark":"RMB", "summon":"Q/A", "blink":"1–4","witness":"F","blackout":"T"}
-	for power: String in bindings:
+	for power: String in ["trap","mark","summon","blink","witness","blackout"]:
 		var x = 12 + command_rows.size()*107
 		var size_value = Vector2(100,20)
 		var cost = int(TrialDirector.POWER_SPECS[power].cost)
-		var title := label(command_panel,"%s  %s" % [bindings[power],power.to_upper()],Vector2(x,10),size_value,11,PAPER,mono_font)
+		var title := label(command_panel,power.to_upper(),Vector2(x,10),size_value,11,PAPER,mono_font)
 		var price = label(command_panel,"%d ENERGY" % cost,Vector2(x,33),size_value,11,GOLD,mono_font)
 		var target = label(command_panel,"",Vector2(x,55),size_value,11,MUTED,mono_font)
 		var status = label(command_panel,"",Vector2(x,77),size_value,11,MINT,mono_font)
@@ -546,7 +566,7 @@ func _build_commands() -> void:
 
 func _update_commands(aim: Dictionary, energy: float) -> void:
 	# Only display the sight-filtered preview from the controller. No actor lookup here.
-	command_rows.summon.title.text = "Q/A  "+str(aim.get("species","Hollow")).to_upper()
+	_power_title("summon",bindings.describe("ability"),str(aim.get("species","Hollow")))
 	var targets = {
 		"trap":{"idle":"IN SIGHT","warning":"ARMED","active":"SPIKES UP","cooling":"COOLING"}.get(aim.trap,"AIM AT PLATE"),
 		"mark":"IN SIGHT" if aim.mark else "AIM AT BODY",
@@ -652,21 +672,123 @@ func _sync_squad_visibility() -> void:
 	if is_instance_valid(squad_panel):
 		squad_panel.visible = squad_enabled and not is_eye_mode and hud.visible and not minimap.visible
 
+# The reverse drawing order defines which overlay owns focus. Underlying
+# screens remain visible but cannot receive a click or directional focus.
+func _surfaces() -> Array[Control]:
+	return [binding_sheet.layer,shortcuts.layer,help_panel,practice_view.result_panel,practice_view.catalog_panel,result_panel,echo_panel,pause_panel,register_view.sheet,menu]
+
+
+func _modal_focus() -> void:
+	var top: Control
+	for surface in _surfaces():
+		var available := top==null
+		surface.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED if available else Control.FOCUS_BEHAVIOR_DISABLED
+		surface.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED if available else Control.MOUSE_BEHAVIOR_DISABLED
+		if available and surface.visible:
+			top = surface
+	if top==pause_panel:
+		pause_resume_button.text = "BACK" if menu.visible else "RESUME"
+		pause_resume_button.grab_focus()
+	elif top==menu:
+		settings_button.grab_focus()
+	elif top==result_panel:
+		result_return.grab_focus()
+	_sync_practice_visibility()
+
+
+func _exit_overlays() -> void:
+	if binding_sheet.layer.visible:
+		if binding_sheet.shade.visible:
+			binding_sheet._finish_dialog()
+		binding_sheet.close()
+	shortcuts.layer.hide()
+	training_active = false
+
+
+func _input(event: InputEvent) -> void:
+	bindings.observe(event)
+	if binding_sheet.consume(event) or shortcuts.consume(event):
+		get_viewport().set_input_as_handled()
+	elif help_panel.visible:
+		if event.is_action_pressed("ui_down",true) or event.is_action_pressed("ui_up",true):
+			help_scroll.scroll_vertical += 68 if event.is_action_pressed("ui_down",true) else -68
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("ui_page_down",true) or event.is_action_pressed("ui_page_up",true):
+			help_scroll.scroll_vertical += 442 if event.is_action_pressed("ui_page_down",true) else -442
+			get_viewport().set_input_as_handled()
+
+
+func _power_title(power: String, key: String, name: String) -> void:
+	var field: Label = command_rows[power].title
+	var title := key+"  "+name.to_upper()
+	if field.text==title:
+		return
+	field.text = title
+	field.clip_text = true
+	field.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	field.add_theme_font_size_override("font_size",10 if title.length()>14 else 11)
+
+
+func _refresh_bindings() -> void:
+	var manual := "FIELD MANUAL" if bindings.pad else bindings.describe("field_manual")+"  FIELD MANUAL"
+	manual_menu_button.text = manual
+	pause_manual_button.text = manual
+	manual_footer.text = "Text refers to default keys. See Settings → Controls & Access for your bindings.    "+bindings.describe("pause")+"  Close    ↑ ↓  Scroll"
+	for b in [pause_manual_button,manual_menu_button]:
+		b.clip_text = true
+	for i in 4:
+		echo_symbols[i].text = bindings.describe("choice_%d"%(i+1))+"   /   "+["I","II","III","IV"][i]
+		echo_symbols[i].clip_text = true
+	echo_replay_button.text = bindings.describe("reverse")+"   REPLAY"
+	echo_close_button.text = bindings.describe("interact")+" / "+bindings.describe("pause")+"   STEP AWAY"
+	squad_keys_label.text = bindings.describe("shortcuts")+"  Orders & signals" if bindings.pad else "%s  Work    %s  Follow    %s  Hold"%[bindings.describe("squad_work"),bindings.describe("squad_follow"),bindings.describe("squad_hold")]
+	for power in ["trap","mark","summon","witness","blackout"]:
+		var action: String = {"trap":"eye_plate","mark":"eye_focus","summon":"ability"}.get(power,power)
+		_power_title(power,bindings.describe(action),power)
+	var sockets := bindings.selection(4)
+	_power_title("blink",sockets if sockets.length()<9 else bindings.describe("view_next"),"blink")
+	controls_label.visible = not bindings.options.quiet_hud
+	var larger: bool = bindings.options.large_text
+	for row in [[hint_label,19,23],[subtitle,15,18],[objective_label,15,18],[practice_view.guide_text,17,19],[kit_label,12,14],[echo_text,16,19],[trap_alert_label,16,19]]:
+		row[0].add_theme_font_size_override("font_size",row[2 if larger else 1])
+	practice_view.refresh_keys()
+	_refresh_mode_controls()
+
+
 func _refresh_mode_controls() -> void:
 	if not is_instance_valid(controls_label):
 		return
+	var row := ""
+	var keys := bindings.movement()+"  Move    "
+	var look := "R STICK" if bindings.pad else "MOUSE"
 	if recovering:
-		controls_label.text = "WASD / ZQSD  Move     MOUSE  Look     E  Confirm     ESC  Pause"
+		row = keys+look+"  Look    "+bindings.prompt("E  Confirm    ESC  Pause")
 	elif practice_enabled:
-		controls_label.text = "WASD / ZQSD  Move    E  Use    Q/A  Ability    G  Drop    R  Reverse / damp    TAB  Map    H  Guide    F1  Manual    ESC  Pause"
+		var annex: bool = practice_view.current_snapshot.get("slot_id","")=="annex"
+		row = keys+bindings.prompt("SHIFT  Sprint    CTRL  Crouch    SPACE  Jump    E  Use" if annex else "E  Use    Q  Ability    G  Drop    R  Reverse")
+		if not bindings.pad:
+			row += bindings.prompt("    H  Guide")
 	elif is_eye_mode:
-		controls_label.text = "1–4 / WHEEL  Socket   LMB  Trap   RMB  Mark   R  Cycle   Q/A  Summon   F  Witness   T  Blackout   TAB  Map   F1  Manual   ESC  Pause"
-	elif squad_enabled and squad_leader_state == "eliminated":
-		controls_label.text = "SPECTATING  /  1–%d or WHEEL  Watch an ally    TAB  Map    F1  Manual    ESC  Pause" % (squad_size-1)
-	elif squad_enabled and squad_leader_state == "downed":
-		controls_label.text = "DOWNED  /  A standing ally can rescue you before bleedout    TAB  Map    F1  Manual    ESC  Pause"
+		row = bindings.selection(4)+"  Socket    "+look+"  Aim    "+bindings.prompt("LMB  Trap    RMB  Mark",true)
+		if not training_active:
+			row += bindings.prompt("    R  Cycle    Q  Summon",true)
+	elif squad_enabled and squad_leader_state=="eliminated":
+		row = "SPECTATING    /    "+bindings.selection(squad_size-1)+"    or    "+bindings.describe("view_next")+"  Watch an ally"
+	elif squad_enabled and squad_leader_state=="downed":
+		row = "DOWNED    /    A standing ally can rescue you before bleedout"
 	else:
-		controls_label.text = "WASD / ZQSD  Move    SHIFT  Sprint    CTRL  Crouch    E  Interact    Q/A  Ability    G  Drop    TAB  Map    F1  Manual    ESC  Pause"
+		row = keys+bindings.prompt("SHIFT  Sprint    CTRL  Crouch    SPACE  Jump    E  Use    Q  Ability    G  Drop")
+	if not recovering:
+		row += bindings.prompt("    TAB  Map    ")+bindings.describe("shortcuts")+"  Actions"
+		if not bindings.pad:
+			row += bindings.prompt("    F1  Manual")
+		row += bindings.prompt("    ESC  Pause")
+	if row.length()>126:
+		row = row.replace("    ","  ")
+	if row.length()>131:
+		row = bindings.describe("shortcuts")+"  Quick actions    "+bindings.describe("map")+"  Floor plan    "+bindings.describe("pause")+"  Pause / controls"
+	controls_label.text = row
+
 
 func _squad_task_text(task: String) -> String:
 	var names = {
@@ -758,7 +880,7 @@ func update_squad(data: Dictionary) -> void:
 			rescue_text = "1–4 or mouse wheel: watch an ally. Their escape still wins."
 		else:
 			rescue_text = "Hold E near a downed ally to rescue."
-	squad_rescue_label.text = rescue_text
+	squad_rescue_label.text = bindings.prompt(rescue_text)
 	_refresh_mode_controls()
 	_sync_squad_visibility()
 
@@ -790,7 +912,10 @@ func _build_pause() -> void:
 	_toggle(p,"captions","Sound captions",772,363,249)
 	label(p,"FRAME LIMIT",Vector2(562,422),Vector2(455,24),11,GOLD,mono_font)
 	_menu_option(p,"cap",562,458,["Display default","30 FPS","60 FPS","90 FPS","120 FPS","144 FPS"])
-	button(p,"F1   OPEN THE FIELD MANUAL",Vector2(562,548),Vector2(456,47)).pressed.connect(func(): guide_requested.emit())
+	pause_manual_button = button(p,"FIELD MANUAL",Vector2(562,548),Vector2(222,47))
+	pause_manual_button.pressed.connect(func(): guide_requested.emit())
+	bindings_button = button(p,"CONTROLS & ACCESS",Vector2(796,548),Vector2(222,47))
+	bindings_button.pressed.connect(binding_sheet.open)
 	pause_restart_button = button(p,"RESTART SAME SEED",Vector2(562,610),Vector2(222,50))
 	pause_restart_button.pressed.connect(func(): practice_restart_requested.emit())
 	pause_catalog_button = button(p,"CHOOSE A TRIAL",Vector2(796,610),Vector2(222,50))
@@ -874,6 +999,8 @@ func sync_settings_controls() -> void:
 			_readout(key)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if binding_sheet.layer.visible or shortcuts.layer.visible:
+		return
 	if InputMap.has_action("practice_guide") and event.is_action_pressed("practice_guide"):
 		if practice_enabled and hud.visible and not get_tree().paused and not pause_panel.visible and not help_panel.visible and not echo_panel.visible and not minimap.visible and not practice_view.result_panel.visible and not bool(practice_view.current_snapshot.get("completed",false)):
 			set_practice_guide_collapsed(not practice_view.guide_collapsed)
@@ -886,7 +1013,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			guide_requested.emit()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("pause"):
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		if help_panel.visible:
 			close_field_manual()
 			get_viewport().set_input_as_handled()
@@ -907,13 +1034,18 @@ func _build_echo() -> void:
 	var glyphs = ["1  /  I","2  /  II","3  /  III","4  /  IV"]
 	for i in range(4):
 		var b = button(echo_panel,glyphs[i],Vector2(30+i*151,162),Vector2(140,65))
+		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func(): echo_pressed.emit(i))
 		echo_symbols.append(b)
-	button(echo_panel,"R  REPLAY",Vector2(30,250),Vector2(288,45)).pressed.connect(func(): echo_replay_requested.emit())
-	button(echo_panel,"E / ESC  STEP AWAY",Vector2(330,250),Vector2(297,45)).pressed.connect(func(): echo_close_requested.emit())
+	echo_replay_button = button(echo_panel,"REPLAY",Vector2(30,250),Vector2(288,45))
+	echo_close_button = button(echo_panel,"STEP AWAY",Vector2(330,250),Vector2(297,45))
+	echo_replay_button.focus_mode = Control.FOCUS_NONE
+	echo_close_button.focus_mode = Control.FOCUS_NONE
+	echo_replay_button.pressed.connect(func(): echo_replay_requested.emit())
+	echo_close_button.pressed.connect(func(): echo_close_requested.emit())
 
 func show_echo_step(index: int, text_value: String, interactive: bool) -> void:
-	echo_text.text = text_value
+	echo_text.text = bindings.prompt(text_value)
 	for i in range(4):
 		var b: Button = echo_symbols[i]
 		b.disabled = not interactive
@@ -991,6 +1123,7 @@ func _build_help() -> void:
 	margins.add_child(layout)
 	label(layout,"FIELD MANUAL",Vector2.ZERO,Vector2.ZERO,51,PAPER,title_font)
 	var body = ScrollContainer.new()
+	help_scroll = body
 	body.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1057,14 +1190,13 @@ Four AI survivors collect motes, solve trials and attempt escape. You remain fix
 		paragraph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		paragraph.text = [left,right][index]
 		column.add_child(paragraph)
-	var controls = Label.new()
-	controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	controls.add_theme_font_override("font",mono_font)
-	controls.add_theme_font_size_override("font_size",13)
-	controls.add_theme_color_override("font_color",MUTED)
-	controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	controls.text = "WASD / ZQSD · move    E · use    Q (AZERTY A) · ability    G · drop    R · reverse clock / damp bell    X · reset clock    F1 / ESC · close manual"
-	layout.add_child(controls)
+	manual_footer = Label.new()
+	manual_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	manual_footer.add_theme_font_override("font",mono_font)
+	manual_footer.add_theme_font_size_override("font_size",13)
+	manual_footer.add_theme_color_override("font_color",MUTED)
+	manual_footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_child(manual_footer)
 	help_return_button = button(layout,"BACK",Vector2.ZERO,Vector2.ZERO,true)
 	help_return_button.custom_minimum_size.y = 56
 	help_return_button.pressed.connect(close_field_manual)
@@ -1074,19 +1206,27 @@ func open_field_manual() -> void:
 		help_return_button.text = "BACK TO SETTINGS" if menu.visible else "BACK TO PAUSE / STAY PAUSED"
 	else:
 		help_return_button.text = "BACK TO THE WORKSHOP" if practice_view.catalog_panel.visible else "BACK"
+	help_scroll.scroll_vertical = 0
 	help_panel.show()
 	help_return_button.grab_focus.call_deferred()
 
 func close_field_manual() -> void:
 	help_panel.hide()
 	if pause_panel.visible:
-		pause_resume_button.grab_focus.call_deferred()
+		pause_manual_button.grab_focus.call_deferred()
 	elif practice_view.catalog_panel.visible and practice_view.catalog_cards.has(practice_view.selected_trial):
 		practice_view.catalog_cards[practice_view.selected_trial].button.grab_focus.call_deferred()
+	elif register_view.sheet.visible:
+		register_view.tabs[register_view.selection].grab_focus.call_deferred()
+	elif practice_view.result_panel.visible:
+		practice_view.retry_button.grab_focus.call_deferred()
+	elif result_panel.visible:
+		result_return.grab_focus.call_deferred()
 	elif menu.visible:
 		manual_menu_button.grab_focus.call_deferred()
 
 func show_menu() -> void:
+	_exit_overlays()
 	record_view.clear()
 	map_route.clear()
 	register_view.close()
@@ -1103,8 +1243,10 @@ func show_menu() -> void:
 	result_panel.hide()
 	help_panel.hide()
 	overlay_material.set_shader_parameter("danger",0.0)
+	solo_button.grab_focus()
 
 func show_game(eye_mode: bool) -> void:
+	_exit_overlays()
 	register_view.close()
 	overlay_material.set_shader_parameter("blink",0.0)
 	overlay_material.set_shader_parameter("outage",0.0)
@@ -1160,6 +1302,7 @@ func set_practice_guide_collapsed(collapsed: bool) -> void:
 		practice_view.set_guide_collapsed(collapsed)
 
 func show_practice_catalog(items: Array, records: Dictionary, archetype: String = "", seed_value: int = 0) -> void:
+	_exit_overlays()
 	_set_practice_enabled(false)
 	menu.hide()
 	hud.hide()
@@ -1185,8 +1328,7 @@ func show_practice_game(snapshot: Dictionary) -> void:
 	phase_label.text = "ONE TRIAL / NO EYE / YOUR OWN PACE"
 	timer_label.text = "NO TIME LIMIT"
 	practice_view.show_drill(snapshot)
-	if snapshot.get("slot_id","") == "annex":
-		controls_label.text = "WASD / ZQSD  Move    SHIFT  Sprint    CTRL  Crouch    SPACE  Jump    E  Use    TAB  Map    H  Guide    F1  Manual    ESC  Pause"
+	_refresh_mode_controls()
 
 func update_practice(snapshot: Dictionary) -> void:
 	if practice_enabled:
@@ -1220,13 +1362,17 @@ func set_trial_names(mapping: Dictionary, contract_id: String) -> void:
 		index += 1
 
 func toast(value: String, duration: float = 4.0) -> void:
-	notification.text = value
+	notification.text = bindings.prompt(value,is_eye_mode)
 	notification_left = duration
 	notification.modulate.a = 1.0
 	notification_panel.modulate.a = 1.0
 	notification_panel.visible = duration > 0.0 and not value.is_empty()
 
 func _process(delta: float) -> void:
+	if help_panel.visible and bindings.pad:
+		var stick := Input.get_axis("ui_up","ui_down")
+		if absf(stick)>0.5:
+			help_scroll.scroll_vertical += roundi(stick*minf(delta,0.12)*430)
 	if get_tree().paused:
 		return
 	notification_left = maxf(0.0,notification_left-delta)
@@ -1242,43 +1388,47 @@ func update_hud(info: Dictionary) -> void:
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),settings.scale_3d]
 	var seconds = maxi(0,ceili(info.time))
 	var training: bool = info.get("training",false)
+	if training_active!=training:
+		training_active = training
+		_refresh_mode_controls()
 	if training:
 		timer_label.add_theme_font_size_override("font_size",15)
-		controls_label.text = "1–4 / WHEEL  Socket     MOUSE  Aim     LMB  Trap     RMB  Mark     TAB  Map     ESC  Pause"
 	if recovering != info.get("recovery",false):
 		recovering = not recovering
 		_refresh_mode_controls()
 	objective_box.visible = not training and not practice_enabled and not recovering
 	timer_label.text = "NO TIME LIMIT" if practice_enabled or training else "%02d:%02d" % [seconds/60,seconds%60]
 	phase_label.text = "ONE TRIAL / NO EYE / YOUR OWN PACE" if practice_enabled else info.phase
+	if practice_enabled and practice_pace<1.0:
+		phase_label.text = "ASSISTED   /   %d%% PACE   /   NO NOTEBOOK RECORD"%roundi(practice_pace*100)
 	health_label.text = info.health_text
 	health_bar.value = info.health
 	stamina_bar.value = info.stamina
 	gaze_bar.value = info.gaze
 	gaze_label.text = info.gaze_text
 	gaze_label.add_theme_color_override("font_color",ROSE if info.gaze > 40 else MINT)
-	ability_label.text = info.ability
+	ability_label.text = bindings.prompt(info.ability,is_eye_mode)
 	command_panel.visible = is_eye_mode and not info.get("eye_commands",{}).is_empty()
 	if command_panel.visible:
 		_update_commands(info.eye_commands,info.health)
 	var anomaly: Dictionary = info.get("anomaly",{})
-	sector_label.text = anomaly.get("notice","")
+	sector_label.text = bindings.prompt(anomaly.get("notice",""),is_eye_mode)
 	sector_label.visible = not sector_label.text.is_empty()
 	overlay_material.set_shader_parameter("outage",float(anomaly.get("fade",0.0))*(0.62 if settings.reduced_motion else 1.0))
 	_update_trap_alert(info.get("trap_alert",{}))
 	var attack: Dictionary = info.get("hunter_alert",{})
 	hunt_panel.visible = not is_eye_mode and not practice_enabled and not attack.is_empty()
 	if hunt_panel.visible:
-		hunt_prompt.text = attack.text
+		hunt_prompt.text = bindings.prompt(attack.text,is_eye_mode)
 		hunt_bar.value = attack.amount*100.0
 	subtitle.text = info.get("caption","")
 	subtitle_panel.visible = settings.captions and not subtitle.text.is_empty() and not (trap_alert_panel.visible or hunt_panel.visible or recovering)
-	kit_label.text = info.get("kit","")
+	kit_label.text = bindings.prompt(info.get("kit",""),is_eye_mode)
 	kit_panel.visible = not kit_label.text.is_empty() and not minimap.visible
-	guidance_label.text = info.get("guidance","")
+	guidance_label.text = bindings.prompt(info.get("guidance",""),is_eye_mode)
 	guidance_panel.visible = not guidance_label.text.is_empty() and not minimap.visible
-	objective_label.text = info.objective
-	hint_label.text = info.hint
+	objective_label.text = bindings.prompt(info.objective,is_eye_mode)
+	hint_label.text = bindings.prompt(info.hint,is_eye_mode)
 	eye_label.text = "ACTIVE SOCKET  %02d  /  %s" % [info.socket+1,["NORTH","EAST","SOUTH","WEST"][info.socket]]
 	if recovering:
 		gaze_bar.value = info.stamps*(100.0/3.0)
@@ -1348,7 +1498,7 @@ func _draw_map() -> void:
 		for actor: Vector3 in map_positions:
 			minimap.draw_circle(centre+Vector2(actor.x,actor.z)*zoom,4,MINT)
 		minimap.draw_circle(centre+Vector2(map_actor.x,map_actor.z)*zoom,5,ROSE if is_eye_mode else PAPER)
-		minimap.draw_string(mono_font,Vector2(20,336),"NORTH ↑   ○ TRAP   □ STATION   ● YOU   TAB Hide" if not map_plates.is_empty() else "NORTH ↑    □ STATION    ● YOU    TAB  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,11,MUTED)
+		minimap.draw_string(mono_font,Vector2(20,336),"NORTH ↑   ○ TRAP   □ STATION   ● YOU   "+bindings.describe("map")+" Hide" if not map_plates.is_empty() else "NORTH ↑    □ STATION    ● YOU    "+bindings.describe("map")+"  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,11,MUTED)
 		return
 	var origin = Vector2(172,191)
 	var sc = 5.2
@@ -1391,7 +1541,7 @@ func _draw_map() -> void:
 		minimap.draw_circle(origin+Vector2(map_actor.x,map_actor.z)*sc,5,PAPER)
 	for p in map_positions:
 		minimap.draw_circle(origin+Vector2(p.x,p.z)*sc,4,MINT)
-	minimap.draw_string(mono_font,Vector2(20,329),"NORTH ↑    TAB  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
+	minimap.draw_string(mono_font,Vector2(20,329),"NORTH ↑    "+bindings.describe("map")+"  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
 
 func show_result(won: bool, text_value: String, stats: String) -> void:
 	practice_view.hide_all()
@@ -1447,7 +1597,7 @@ func _draw_record() -> void:
 	_map_symbol(3,you,PAPER)
 	minimap.draw_string(mono_font,base+Vector2(10 if v.side<0 else -25,4),"OUT",HORIZONTAL_ALIGNMENT_LEFT,-1,10,MINT)
 	var message := "STAND CLEAR" if v.phase!="rest" else "SIDE RECORD"
-	minimap.draw_string(mono_font,Vector2(18,333),message+"   /   CLOCK RUNNING    TAB  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,11,MUTED)
+	minimap.draw_string(mono_font,Vector2(18,333),message+"   /   CLOCK RUNNING    "+bindings.describe("map")+"  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,11,MUTED)
 
 
 func _map_symbol(id: int, pos: Vector2, color: Color) -> void:
