@@ -97,6 +97,40 @@ func _indicators() -> void:
 	_check(is_equal_approx(works.needle.rotation_degrees.z,-126.0),"needle reaches the stop")
 
 
+func _lift() -> void:
+	cases += 1
+	var hoist = arena.lift
+	var previous := total
+	for part in [arena.portal,arena.get_node("Lift"),hoist.shutter,hoist.lock]:
+		_model(part)
+	_check(total-previous<22000,"service lift detail budget")
+	_check(hoist.shutter.visible and not hoist.cage_light.visible,"shutter starts shut")
+	for key in arena.STATIONS:
+		arena.set_seal(key,false)
+		_check(hoist.dogs[key].visible,"locked "+key+" crosses the lens")
+		arena.set_seal(key,true)
+		_check(not hoist.dogs[key].visible,"free "+key+" reveals the full circle")
+	arena.open_exit(true)
+	hoist.step(0.23,false)
+	_check(hoist.lock.rotation.z < -0.5 and is_zero_approx(hoist.shutter.position.y),"bolt turns before travel")
+	hoist.step(0.61,false)
+	_check(hoist.shutter.position.y>0.6 and hoist.shutter.position.y<1.6,"intermediate height")
+	arena.open_exit(true)
+	hoist.step(1.0,false)
+	_check(not hoist.shutter.visible and hoist.cage_light.visible and is_equal_approx(hoist.shutter.position.y,3.55),"shutter clears lintel without restarting")
+	_check(arena.portal.visible and arena.portal.find_children("*","StaticBody3D",true,false).size()==1,"safety grille remains in place")
+	arena.open_exit(false)
+	_check(hoist.shutter.visible and not hoist.cage_light.visible and is_zero_approx(hoist.lock.rotation.z) and is_zero_approx(hoist.shutter.position.y),"rematch relocks the frame")
+	arena.open_exit(true,true)
+	_check(not hoist.shutter.visible and hoist.cage_light.visible,"private rejoin skips the lift")
+	arena.open_exit(false)
+	arena.reduced_motion = true
+	arena.open_exit(true)
+	_check(not hoist.shutter.visible and hoist.cage_light.visible,"reduced motion presents the open cage")
+	arena.reduced_motion = false
+	arena.open_exit(false)
+
+
 func _reset() -> void:
 	cases += 1
 	game.start_match("survivor","Keeper","standard",271126,"second")
@@ -132,6 +166,7 @@ func _run() -> void:
 	works = arena.workshop
 	_bays()
 	_indicators()
+	_lift()
 	_reset()
 	game.soundscape.stop_all()
 	game.queue_free()

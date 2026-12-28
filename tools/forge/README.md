@@ -9,7 +9,7 @@ warning takes precedence over any decorative colour.
 
 ## Rebuild
 
-All eight pieces are original procedural models made for THE EYES. Blender
+The pieces are original procedural models made for THE EYES. Blender
 4.3.2 and Godot 4.7.2 were used for this bake. Letter outlines come from the
 bundled [Liberation Serif](../../THIRD_PARTY_NOTICES.md) under the SIL Open
 Font License. The geometry is shipped as compressed Godot meshes under the
@@ -32,7 +32,7 @@ godot --path game --resolution 1152x720 --script res://tests/capture_foundry.gd 
 
 ## Asset manifest
 
-All files below are in `game/assets/works`. Units are metres in Godot axes,
+The bay models below are in `game/assets/works`. Units are metres in Godot axes,
 +Y up, +Z toward the operator. Coordinates refer to the bay centre at floor
 level, except for the three marked local pivots. These meshes are exclusively
 visual. Navigation and cover use the existing solid body, 1.3 × 1.3 × 1.1 m.
@@ -82,3 +82,28 @@ maps and hardware-instanced placement. The three tile maps passed the
 project's raster size and opacity checks. `capture_foundry.gd` records fixed
 views from the running game. Timings under a CPU rasterizer are diagnostic
 only.
+
+## North lift
+
+The ceremony ends by calling the lift. The grating stays solid throughout.
+Players can hold Use within the same 3.2 m area even against its front face.
+The concrete floor ends shortly behind this face. The five metres of car
+interior beyond it provide depth and parallax.
+
+| Mesh | Function and pivot | Full triangles | Coarser index sets |
+| --- | --- | ---: | ---: |
+| `cage.res` | Grating and interior. Centred on the permanent stop | 6,312 | 2 |
+| `lintel.res` | Rails, recesses and housing. Lift floor centre | 6,943 | 2 |
+| `shutter.res` | Sliding seal. Lift floor centre | 5,624 | 2 |
+| `spindle.res` | Three-way lock. Local pivot on the shutter | 760 | 1 |
+
+A dark bar covers each closed seal light. A completed seal exposes a full
+circle. During the escape phase the lamps on the jambs brighten, the lock
+turns through 60° in 0.39 seconds and the shutter rises in 1.24 seconds. A
+reconnecting peer or a player with reduced motion sees the settled pose.
+These timings never gate the 1.5 second evacuation hold.
+
+Review `capture_works.gd` for the approach, two seals, release, interior
+and close-up. `test_world.gd` moves the survivor capsule against both sides
+and the centre in both phases. `test_foundry.gd` checks all four castings,
+light barriers, order of motion, immediate presentation and reset.

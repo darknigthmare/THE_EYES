@@ -27,7 +27,7 @@ var receivers: Array[MeshInstance3D] = []
 var bursts := Node3D.new()
 var reduced_motion := false
 var portal: MeshInstance3D
-var portal_material: StandardMaterial3D
+var lift := preload("res://scripts/lift.gd").new()
 var relay_wheel: Node3D
 var workshop := preload("res://scripts/workshop.gd").new()
 var echo_lights: Array[StandardMaterial3D] = []
@@ -52,7 +52,7 @@ func _ready() -> void:
 	_build_eyes()
 	_build_traps()
 	_build_motes()
-	_build_exit()
+	lift.build(self)
 	preload("res://scripts/service_works.gd").build(self,self,Vector2(26.0,23.0))
 	set_socket(0)
 
@@ -480,7 +480,11 @@ func _build_eyes() -> void:
 		eye.build(self,i)
 		_place_batch(eye, "IrisRays", Vector3.ZERO, iris_rays, mats.brass).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		eyes.append(eye)
-		inscription("%02d" % (i+1),SOCKETS[i]+Vector3(0,-3.8,0),Color("b5a68a"),30)
+		var number := inscription("%02d"%(i+1),Vector3(0,-2.773,0.42),Color("ddd1b8"),44,eye)
+		number.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		number.rotation.y = PI
+		number.pixel_size = 0.009
+		number.outline_size = 2
 
 func _build_traps() -> void:
 	var ticks: Array[Transform3D] = []
@@ -532,19 +536,6 @@ func move_devices(room: Node3D, sockets: Array, plates: Array, size: float) -> v
 			part.position = plates[i]+Vector3.UP*part.position.y
 
 
-func _build_exit() -> void:
-	for x in [-2.8,2.8]:
-		box(Vector3(x,3.6,-22.8),Vector3(1,7.2,1.6),mats.dark,true)
-		door_trim.append(box(Vector3(x,3.6,-21.95),Vector3(0.15,5.9,0.1),mats.brass))
-	box(Vector3(0,7.4,-22.8),Vector3(6.8,0.9,1.6),mats.brass)
-	portal_material = material(Color("253b3d"),0.4,0.2,0.3)
-	# The usable exit is the 1.5 s hold in front of this grille. The floor
-	# ends behind it, so the stop stays solid even after the third seal.
-	portal = box(Vector3(0,3.4,-23.48),Vector3(4.6,6.8,0.28),portal_material,true)
-	inscription("THE UNSEEN DOOR",Vector3(0,8.2,-22),Color("d6c5a1"),33)
-	for i in range(3):
-		door_seals[STATIONS.keys()[i]] = sphere(Vector3(-0.8+i*0.8,6.2,-22.9),0.17,mats.amber)
-
 func configure_trials(mapping: Dictionary, names: Dictionary) -> void:
 	slot_trials = mapping.duplicate()
 	var subtitles = {"silent":"DELIVER THREE WHISPER MOTES","echoes":"OBSERVE. REMEMBER. REPEAT.","relay":"HOLD THE WHEEL. BREAK THE GAZE.","vault":"FOUR RELICS. FOUR EXACT CRADLES.","ritual":"CARRY THE EMBER. BANK EACH PAIR.","clock":"THREE COUPLED HANDS. ONE CONSTELLATION.","light":"THREE CELLS. PERMANENT REFUGES.","strings":"READ BOTH CLUES. CUT WITH CARE.","chimes":"TWO PHRASES. EVERY SOUND HAS A COST."}
@@ -580,16 +571,15 @@ func pulse_iris(index: int) -> void:
 	if not reduced_motion:
 		eyes[index].contraction = 1.0
 
-func open_exit(opened: bool) -> void:
+func open_exit(opened: bool, instant := false) -> void:
 	for strip in door_trim:
 		strip.material_override = mats.cyan if opened else mats.brass
-	portal_material.albedo_color = Color("79cbb9") if opened else Color("253b3d")
-	portal_material.emission = Color("79cbb9") if opened else Color("253b3d")
-	portal_material.emission_energy_multiplier = 2.1 if opened else 0.15
+	lift.set_open(opened,instant or reduced_motion)
 
 func set_seal(key: String, completed: bool) -> void:
 	if beacon_lights.has(key):
 		door_seals[key].material_override = mats.cyan if completed else mats.amber
+		lift.dogs[key].visible = not completed
 		beacon_lights[key].material_override = mats.cyan if completed else {"silent":mats.cyan,"echoes":mats.violet,"relay":mats.amber}[key]
 		beacon_lights[key].scale = Vector3(1,1,0.51)*(1.18 if completed else 1.0)
 
@@ -668,6 +658,7 @@ func spray(at: Vector3, tint: Color, radius: float = 0.25, debris: bool = false)
 func _process(delta: float) -> void:
 	if visible:
 		workshop.step(self,delta)
+		lift.step(delta,reduced_motion)
 	for eye in eyes:
 		if eye.visible:
 			eye.animate(delta,reduced_motion)

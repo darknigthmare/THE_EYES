@@ -138,7 +138,7 @@ func apply(data: Dictionary) -> bool:
 		if floori(data.progress[2]*3)>floori(last.progress[2]*3):
 			game.soundscape.play("checkpoint",1.0,-12)
 	if first or data.phase!=last.phase:
-		game.arena.open_exit(data.phase=="escape" or data.seals==7)
+		game.arena.open_exit(data.phase=="escape" or data.seals==7,first)
 		if data.phase=="escape":
 			game.ui.toast("The north door is open.",5)
 			game.soundscape.play("exit",1,-7)
