@@ -10,10 +10,15 @@ const POOL_SIZE := 3
 var lights: Array[OmniLight3D] = []
 var fixtures: Array[Light3D] = []
 var failed_lamp: Light3D
+var shades: Array[Node] = []
+var keys: Array[SpotLight3D] = []
+var shadow: SpotLight3D
+var local_shadows := false
 var healthy_energy := 0.0
 var last_cycle := -1
 var enabled := true
 var launch_limit := Engine.max_fps
+var bounce := preload("res://scripts/diffuse_return.gd").new()
 
 
 func apply(game, settings: Dictionary) -> void:
@@ -26,9 +31,15 @@ func apply(game, settings: Dictionary) -> void:
 	view.positional_shadow_atlas_size = ATLAS[level]
 	game.arena.moon.shadow_enabled = level > 0
 	game.arena.moon.directional_shadow_max_distance = 36.0 if level == 1 else 58.0
-	if RenderingServer.get_current_rendering_method() == "forward_plus":
+	var forward := RenderingServer.get_current_rendering_method()=="forward_plus"
+	if forward:
 		var sky: Environment = game.arena.environment
 		sky.ssao_enabled = level >= 2
+		sky.ssil_enabled = level >= 2
+		sky.ssil_radius = 2.45 if level==3 else 1.72
+		sky.ssil_intensity = 0.85
+		sky.ssil_sharpness = 0.91
+		sky.ssil_normal_rejection = 1.2
 		sky.ssr_enabled = level >= 2
 		sky.ssr_max_steps = 64 if level == 3 else 32
 		sky.volumetric_fog_enabled = level >= 2
@@ -40,7 +51,11 @@ func apply(game, settings: Dictionary) -> void:
 	for lamp in game.get_tree().get_nodes_in_group("ShadowLamp"):
 		if game.is_ancestor_of(lamp):
 			lamp.shadow_enabled = level >= 2
+	local_shadows = level>=2
+	if not local_shadows:
+		_choose(null)
 	enabled = settings.dynamic_lights
+	bounce.configure(game,enabled and not forward and level>=2)
 	if not enabled or settings.reduced_motion:
 		_repair()
 	if not enabled:
@@ -62,14 +77,55 @@ func begin(game) -> void:
 	for lamp in game.get_tree().get_nodes_in_group("Practical"):
 		if room.is_ancestor_of(lamp):
 			fixtures.append(lamp)
+			if lamp.is_in_group("RecordKey"):
+				keys.append(lamp)
+	for shade in game.get_tree().get_nodes_in_group("Diffusers"):
+		if room.is_ancestor_of(shade):
+			shades.append(shade)
 
 
 func reset() -> void:
 	_repair()
+	bounce.reset()
+	_choose(null)
+	shades.clear()
+	keys.clear()
 	fixtures.clear()
 	last_cycle = -1
 	for light in lights:
 		light.hide()
+
+
+func _choose(source: SpotLight3D) -> void:
+	if shadow==source:
+		return
+	if is_instance_valid(shadow):
+		shadow.shadow_enabled = false
+	shadow = source
+	if shadow!=null:
+		shadow.shadow_enabled = true
+
+
+func update_view(camera: Camera3D) -> void:
+	for glass in shades:
+		glass.refresh()
+	if not local_shadows or keys.is_empty():
+		return
+	# At most one shadowed task light in the records. The hall maintains
+	# its own key. Do not allocate an atlas pass for rooms beyond the wall.
+	var nearest: SpotLight3D
+	var cost := 9.4*9.4
+	for key in keys:
+		var room = key.get_parent()
+		if not room.in_area(camera.global_position,4.2):
+			continue
+		var distance := key.global_position.distance_squared_to(camera.global_position)
+		if key==shadow:
+			distance *= 0.79
+		if distance<cost:
+			cost = distance
+			nearest = key
+	_choose(nearest)
 
 
 func _repair() -> void:
@@ -114,17 +170,19 @@ func _spill(slot: int, point: Vector3, color: Color, energy: float) -> void:
 	light.show()
 
 
-func step(game) -> void:
+func step(game, delta := 1.0/60.0) -> void:
 	if not enabled:
 		return
 	var camera: Camera3D = game.get_viewport().get_camera_3d()
 	if camera == null or game.punishment:
 		_repair()
+		bounce.reset()
 		for lamp in lights:
 			lamp.hide()
 		return
 	if game.powers==null or game.powers.dark_left<=0.0:
 		_sag(game,camera)
+	bounce.step(game.elapsed,delta,camera,fixtures,game.contract)
 	var used := 0
 	for shadow in game.shadows:
 		var hunter = shadow.node

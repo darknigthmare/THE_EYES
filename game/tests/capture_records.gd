@@ -17,6 +17,10 @@ func _place(room: Wing, pos: Vector2, target: Vector2, height := 1.4) -> void:
 	game._update_hud()
 	await physics_frame
 	await physics_frame
+	# Physics is frozen for these views. Sample after each camera cut
+	# without carrying the previous room's light contacts across the cut.
+	game.picture.bounce.reset()
+	game.picture.step(game,0.5)
 
 
 func _run() -> void:

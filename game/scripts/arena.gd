@@ -140,6 +140,7 @@ func _environment() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		env.ssao_enabled = true
+		env.ssil_enabled = true
 		env.ssao_radius = 1.15
 		env.ssao_intensity = 1.7
 		env.ssr_enabled = true

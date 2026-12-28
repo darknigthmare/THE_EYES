@@ -19,9 +19,13 @@ var _wall := Transform3D.IDENTITY
 var _rng := RandomNumberGenerator.new()
 
 
-static func build(parent: Node3D, arena: EyesArena, realm: String) -> void:
+static func build(parent: Node3D, arena: EyesArena, realm: String) -> PackedVector3Array:
 	var kit := new()
 	kit._assemble(parent,arena,realm)
+	var positions := PackedVector3Array()
+	for cast in kit._casts:
+		positions.append(cast.origin)
+	return positions
 
 
 # Cast-iron tread with a different mechanical silhouette in each realm.
@@ -219,7 +223,7 @@ func _assemble(parent: Node3D, arena: EyesArena, realm: String) -> void:
 	if realm == "dollhouse":
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = preload("res://scripts/hunter_wardrobe.gd").mask("Reflection",1)
+		batch.mesh = preload("res://scripts/hunter_wardrobe.gd").mask("Reflection",2)
 		batch.instance_count = _casts.size()
 		for j in _casts.size():
 			batch.set_instance_transform(j,_casts[j])
@@ -228,7 +232,9 @@ func _assemble(parent: Node3D, arena: EyesArena, realm: String) -> void:
 		china.clearcoat_enabled = true
 		china.clearcoat = 0.28
 		china.clearcoat_roughness = 0.32
-		arena._place_batch(parent,"Porcelain",Vector3.ZERO,batch,china)
+		# Wall reliefs lie beyond the downward key light's cone. The
+		# cabinet and wall behind each cast already provide its silhouette.
+		arena._place_batch(parent,"Porcelain",Vector3.ZERO,batch,china).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_batch(parent,_paint,paint,"Relief")
 	_batch(parent,_metal,metal,"Hardware")
 	_batch(parent,_lit,lit,"Marquetry")

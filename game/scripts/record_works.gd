@@ -36,12 +36,13 @@ func build(parent: Node3D, room: EyesArena, flooring: Material, shape: Plan) -> 
 	arena = room
 	plan = shape
 	floor_mat = flooring.duplicate()
+	var finish := preload("res://scripts/revetment.gd").make(arena,plan.realm,plan.height)
 	var m := arena.mats
 	for wall in plan.walls():
 		if wall.size.x!=1.0: # The full-height return wall belongs to the gallery.
-			_block(wall,HEIGHT,0.0,m.stone)
+			_block(wall,HEIGHT,0.0,m.stone).material_override = finish
 	for screen in plan.screens:
-		_block(screen,HEIGHT-0.18,0.0,m.dark)
+		_block(screen,HEIGHT-0.18,0.0,m.dark).material_override = finish
 	_block(Rect2(0, -2,1.0,4.0),HEIGHT-HEADROOM,HEADROOM,m.iron)
 	_block(Rect2(0,-15.08,11.0,30.16),THICKNESS,-THICKNESS,floor_mat)
 	_block(Rect2(15,-2,3,4),THICKNESS,-THICKNESS,floor_mat)
@@ -53,6 +54,10 @@ func build(parent: Node3D, room: EyesArena, flooring: Material, shape: Plan) -> 
 	_cut()
 	_reader()
 	_lamps()
+	var contacts := preload("res://scripts/contact_shade.gd").new()
+	for rect in plan.walls()+plan.screens+[plan.counter(),plan.rack(0),plan.rack(1)]:
+		contacts.footprint(plan.footprint(rect),plan.height)
+	contacts.build(root,arena)
 	furnishings.name = "Furnishings"
 	root.add_child(furnishings)
 	Dress.new().install(furnishings,arena,plan)
@@ -94,11 +99,26 @@ func _gate(direction: int) -> void:
 	for k in [-1,1]:
 		_bevel(middle+Vector2(0,k*2.08),1.82,Vector3(0.85,3.64,0.17))
 		_bevel(middle+Vector2(k*0.63,0),0.028,Vector3(0.047,0.027,3.94))
-	var strip := arena.box(plan.point(middle,0.026),Vector3(1.05,0.028,3.92),m.brass,false,root)
-	tracks[direction] = strip
+	# Recess the signals between the two iron rails. The twelve paired
+	# lenses remain visible from either end of the lane during a warning.
+	_bevel(middle,0.016,Vector3(1.05,0.024,3.92))
+	var indicator := Fittings.new()
+	for i in 12:
+		var z := (i-5.5)*0.324
+		_bevel(middle+Vector2(0,z),0.033,Vector3(0.52,0.012,0.25),true)
+		for edge: int in [-1,1]:
+			var p := middle+Vector2(edge*0.394,z)
+			_bevel(p,0.036,Vector3(0.164,0.018,0.253))
+			indicator.block(plan.point(p,0.05),Vector3(0.092,0.014,0.17))
+			indicator.block(plan.point(middle+Vector2(edge*0.46,z),2.87),Vector3(0.035,0.038,0.088))
+	tracks[direction] = indicator.mount(arena,root,"NorthSignal" if direction<0 else "SouthSignal",m.brass)
 	tell[direction] = []
 	for k in [-1,1]:
-		var signpost := _label("",middle+Vector2(0.34*k,0),3.12,26,-k)
+		_bevel(middle+Vector2(0.52*k,0),3.12,Vector3(0.076,0.32,2.77))
+		_bevel(middle+Vector2(0.417*k,0),2.87,Vector3(0.073,0.071,3.88))
+		for z in [-1.22,1.22]:
+			_bevel(middle+Vector2(0.57*k,z),3.12,Vector3(0.018,0.045,0.041),true)
+		var signpost := _label("",middle+Vector2(0.584*k,0),3.12,26,-k)
 		tell[direction].append(signpost)
 
 
@@ -110,7 +130,7 @@ func update_gate(opened: int, phase: String, timer: float) -> void:
 	for dir in [-1,1]:
 		var available: bool = dir==opened if phase in ["rest","warning","opening"] else dir!=opened or phase=="clear"
 		var message := "OPEN" if available else "SHUT"
-		var plate: MeshInstance3D = tracks[dir]
+		var plate: MultiMeshInstance3D = tracks[dir]
 		plate.material_override = arena.mats.cyan if available else arena.mats.brass
 		if phase=="warning":
 			message = ("LAST CALL" if available else "OPENS IN")+"   /   %ds"%ceili(timer)
@@ -292,13 +312,31 @@ func _lamps() -> void:
 		arena.box(plan.point(post,2.27),Vector3(0.083,0.276,1.31),arena.mats.iron,false,root)
 		var letters := _label("NORTH" if k<0 else "SOUTH",post-Vector2(0.057,0),2.27,22,1)
 		letters.pixel_size = 0.00458
+	var covers := preload("res://scripts/diffusers.gd").new()
 	for u in [2.78,8.52,13.74]:
 		for z in [-10.2,0.0,10.2]:
 			var p := Vector2(u,z)
 			_bevel(p,3.59,Vector3(1.41,0.179,0.36))
-			_bevel(p,3.481,Vector3(1.29,0.072,0.27),true)
-			var lamp := arena.light(plan.point(p,3.13),tint,2.94,8.3,root)
+			var lamp: Light3D
+			if u==8.52 or z==0.0:
+				var key := SpotLight3D.new()
+				key.position = plan.point(p,3.13)
+				key.rotation.x = -PI*0.5
+				key.light_color = tint
+				key.light_energy = 3.28
+				key.spot_range = 8.3
+				key.spot_angle = 69.0
+				key.spot_angle_attenuation = 0.53
+				key.shadow_bias = 0.037
+				key.shadow_normal_bias = 0.67
+				root.add_child(key)
+				key.add_to_group("RecordKey")
+				lamp = key
+			else:
+				lamp = arena.light(plan.point(p,3.13),tint,2.94,8.3,root)
 			lamp.add_to_group("Practical")
+			covers.bind(lamp,plan.point(p,3.481),Vector3(1.29,0.072,0.27))
+	covers.install(root,arena,tint)
 	for z in range(-14,15,4):
 		_bevel(Vector2(9,z),3.71,Vector3(18,0.161,0.174))
 	for u in [0.96,5.55,6.45,17.92]:

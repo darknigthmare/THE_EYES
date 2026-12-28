@@ -12,6 +12,7 @@ static func build(parent: Node3D, arena: EyesArena, id: String, side: int, floor
 	var outside := inside+Plan.EXTENSION
 	var middle := (inside+outside)*0.5*side
 	var deck := Plan.landing(id,side)
+	var finish := preload("res://scripts/revetment.gd").make(arena,id,deck.y,parent.global_position.x+side*outside)
 	var tint := Color(Plan.TINT[id]).lerp(Color("d4d7b8" if side < 0 else "93b8b2"),0.54 if side < 0 else 0.79)
 	var span := float(Plan.EXTENSION)
 	var wing := Node3D.new()
@@ -19,11 +20,11 @@ static func build(parent: Node3D, arena: EyesArena, id: String, side: int, floor
 	parent.add_child(wing)
 	# A solid return wall remains above and below the small record arch.
 	for end in [-1,1]:
-		arena.box(Vector3(side*(outside+0.5),1.75,end*9),Vector3(1,10.5,14),m.stone,true,wing)
+		arena.box(Vector3(side*(outside+0.5),1.75,end*9),Vector3(1,10.5,14),m.stone,true,wing).material_override = finish
 	# The room floor and lintel close the remaining height up to the ceiling.
 	for limits: Vector2 in [Vector2(-3.5,deck.y-Works.THICKNESS),Vector2(deck.y+Works.HEIGHT,7.0)]:
 		var y := (limits.x+limits.y)*0.5
-		arena.box(Vector3(side*(outside+0.5),y,0),Vector3(1,limits.y-limits.x,4),m.stone,true,wing)
+		arena.box(Vector3(side*(outside+0.5),y,0),Vector3(1,limits.y-limits.x,4),m.stone,true,wing).material_override = finish
 	arena.box(Vector3(middle,deck.y-0.18,0),Vector3(span,0.36,Plan.LANDING*2),flooring,true,wing)
 	if side > 0:
 		arena.box(Vector3(middle,0.6,0),Vector3(span,0.4,Plan.LANDING*2),m.dark,true,wing)

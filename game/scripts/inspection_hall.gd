@@ -52,6 +52,12 @@ func start_layout() -> void:
 	if passage != null:
 		cover.append_array(passage.obstacles)
 	_build_layout(arena.mats)
+	var contacts := preload("res://scripts/contact_shade.gd").new()
+	for area in cover:
+		if passage==null or absf(area.get_center().x)<Passage.Plan.WIDTH[passage.id]:
+			if passage==null or not passage.gates.values().any(func(gate): return gate.footprint==area):
+				contacts.footprint(area)
+	contacts.build(layout,arena)
 	_refresh()
 
 
@@ -72,7 +78,9 @@ func _shell() -> void:
 	for signum: int in [-1,1]:
 		if passage == null:
 			arena.box(Vector3(11.45*signum,3.5,0),Vector3(0.9,7,32),m.stone,true,self)
-		arena.box(Vector3(0,3.5,15.95*signum),Vector3(span,7,0.9),m.dark,true,self)
+		var wall := arena.box(Vector3(0,3.5,15.95*signum),Vector3(span,7,0.9),m.dark,true,self)
+		if passage!=null:
+			wall.material_override = passage.finish
 		var uprights := Fittings.new()
 		for z in range(-12,13,6):
 			if passage != null and abs(z) == 6:
@@ -80,12 +88,11 @@ func _shell() -> void:
 			uprights.block(Vector3(signum*10.91,3.4,z),Vector3(0.16,6.8,0.52))
 		uprights.mount(arena,self,"WestPosts" if signum<0 else "EastPosts",m.iron,true)
 		arena.box(Vector3(signum*9.7,0.012,0),Vector3(0.08,0.022,31),m.brass,false,self)
-	var tube := arena.material(Color("b7c7b1"),0.54,0.12,1.35)
 	var steel := Fittings.new()
-	var bulbs := Fittings.new()
+	var bulbs := preload("res://scripts/diffusers.gd").new()
 	for z in [-11,-4,4,11]:
 		steel.block(Vector3(0,6.4,z),Vector3(22,0.48,0.58))
-		bulbs.block(Vector3(0,6.12,z),Vector3(3.2,0.12,0.24))
+		var source: Light3D
 		if z==4:
 			# One shadow map aimed down the aisle. The beam clears both
 			# side walls at floor level and cannot light the roof above it.
@@ -102,11 +109,13 @@ func _shell() -> void:
 			key.shadow_normal_bias = 0.55
 			add_child(key)
 			key.add_to_group("ShadowLamp")
-			key.add_to_group("Practical")
+			source = key
 		else:
-			arena.light(Vector3(0,5.55,z),tint,3.45,13,self).add_to_group("Practical")
+			source = arena.light(Vector3(0,5.55,z),tint,3.45,13,self)
+		source.add_to_group("Practical")
+		bulbs.bind(source,Vector3(0,6.12,z),Vector3(3.2,0.12,0.24))
 	steel.mount(arena,self,"Joists",m.iron)
-	bulbs.mount(arena,self,"Fluorescents",tube)
+	bulbs.install(self,arena,Color("b7c7b1"))
 	if passage == null:
 		arena.inscription("NORTH  /  04",Vector3(0,4.7,-15.35),Color("bdab88"),32,self).billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	else:
@@ -116,7 +125,9 @@ func _shell() -> void:
 
 
 func partition(centre: Vector3, size: Vector3, parent: Node3D) -> void:
-	arena.box(centre,size,arena.mats.stone,true,parent)
+	var wall := arena.box(centre,size,arena.mats.stone,true,parent)
+	if passage!=null:
+		wall.material_override = passage.finish
 	var footprint := Vector2(size.x,size.z)
 	cover.append(Rect2(Vector2(centre.x,centre.z)-footprint*0.5,footprint))
 

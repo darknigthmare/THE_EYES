@@ -16,6 +16,7 @@ var gates := {}
 var shortcut := false
 var floor_name := ""
 var flooring := ShaderMaterial.new()
+var finish: ShaderMaterial
 var obstacles: Array[Rect2]
 var targets: Array[Vector3] = []
 var station: Node3D
@@ -26,6 +27,8 @@ var index := 0
 var side := 0
 var wing := ""
 var crossings := 0
+var casts := PackedVector3Array()
+var near_casts := false
 
 
 func build(room, realm: String) -> void:
@@ -42,6 +45,7 @@ func build(room, realm: String) -> void:
 	flooring.set_shader_parameter("patina",m.floor.albedo_texture)
 	flooring.set_shader_parameter("relief",m.floor.normal_texture)
 	flooring.set_shader_parameter("wear",m.floor.ao_texture)
+	finish = preload("res://scripts/revetment.gd").make(arena,id)
 	var tint := Color(Plan.TINT[id])
 	# The structural dividing walls and the obstacles along the return paths
 	# use the same extents as the map and path planner.
@@ -50,7 +54,7 @@ func build(room, realm: String) -> void:
 		var top := 7.0 if absf(centre.x) == 11.5 else 4.45
 		var bottom := -3.4 if centre.x > inside else 0.0
 		var size := Vector3(rect.size.x,top-bottom,rect.size.y)
-		arena.box(Vector3(centre.x,(top+bottom)/2.0,centre.y),size,m.stone,true,self)
+		arena.box(Vector3(centre.x,(top+bottom)/2.0,centre.y),size,m.stone,true,self).material_override = finish
 	for direction: int in [-1,1]:
 		var lane := direction*(12.0+inside)*0.5
 		Gallery.build(self,arena,id,direction,flooring)
@@ -88,7 +92,7 @@ func build(room, realm: String) -> void:
 		add_child(room_wing)
 		room_wing.build(self,direction)
 		rooms.append(room_wing)
-	Art.build(self,arena,id)
+	casts = Art.build(self,arena,id)
 	station = Node3D.new()
 	add_child(station)
 	arrow = Art.return_plate(station,arena,id)
@@ -98,6 +102,19 @@ func build(room, realm: String) -> void:
 
 func update_visibility(observer: Vector3) -> void:
 	var local := to_local(observer)
+	if not casts.is_empty():
+		# Keep all fourteen in a single draw. Reserve the denser shared
+		# mould for close inspection. Hysteresis prevents threshold chatter.
+		var close := false
+		var distance := 8.8 if near_casts else 7.5
+		for point in casts:
+			if point.distance_squared_to(local)<distance*distance:
+				close = true
+				break
+		if close!=near_casts:
+			near_casts = close
+			var mould := get_node("Porcelain") as MultiMeshInstance3D
+			mould.multimesh.mesh = preload("res://scripts/hunter_wardrobe.gd").mask("Reflection",1 if close else 2)
 	for room in rooms:
 		var details := room.works.furnishings
 		var exposed := room.plan.entrance_visible(local,Wing.Works.HEADROOM)

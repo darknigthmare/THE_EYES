@@ -231,6 +231,17 @@ func _check_room(id: String) -> void:
 		var casts := route.get_node("Porcelain") as MultiMeshInstance3D
 		_check(casts != null and casts.multimesh.instance_count == 14,"four cabinets and ten hanging casts share one batch")
 		_check(casts.multimesh.mesh.get_surface_count() == 1,"one porcelain surface")
+		var point: Vector3 = route.casts[0]
+		var inward := Vector3.FORWARD*signf(point.z)
+		route.update_visibility(route.to_global(point+inward*9.5))
+		var low := casts.multimesh.mesh
+		route.update_visibility(route.to_global(point+inward*5.2))
+		var high := casts.multimesh.mesh
+		_check(high.surface_get_array_index_len(0)>2*low.surface_get_array_index_len(0),"walk-up doubles detail in the shared batch")
+		route.update_visibility(route.to_global(point+inward*8.15))
+		_check(casts.multimesh.mesh==high,"casts retain near detail on retreat")
+		route.update_visibility(route.to_global(point+inward*9.12))
+		_check(casts.multimesh.mesh==low and casts.multimesh.instance_count==14,"all casts use the lighter mould across the hall")
 	var pos: Vector3 = game.player.global_position
 	for side in [-1,1]:
 		for z in [-Plan.APERTURE,Plan.APERTURE]:

@@ -703,7 +703,7 @@ func _physics_process(delta: float) -> void:
 	if mode == "survivor" and not director.is_practice():
 		soundscape.observe_player(delta,player,player_seen,director.phase == "hunt" and director.time_left > 12.0 and not punishment and not echo_open)
 	elapsed += delta
-	picture.step(self)
+	picture.step(self,delta)
 	if gloves != null:
 		var source := trial_world.cargo_source(player)
 		gloves.show_cargo(source)
@@ -790,10 +790,12 @@ func _process(delta: float) -> void:
 			menu_elapsed += delta
 		_frame_title()
 	elif director != null:
-		if hall!=null and hall.passage!=null:
+		if hall!=null:
 			var view := get_viewport().get_camera_3d()
 			if view!=null:
-				hall.passage.update_visibility(view.global_position)
+				picture.update_view(view)
+				if hall.passage!=null:
+					hall.passage.update_visibility(view.global_position)
 		_update_hud()
 	if not qa_capture.is_empty() and not qa_done:
 		qa_age += delta
