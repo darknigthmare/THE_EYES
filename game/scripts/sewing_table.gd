@@ -2,11 +2,8 @@ extends "res://scripts/hall_works.gd"
 ## The volunteer is a physical ally, not a second order system. The squad
 ## allocates real rescue tasks first. A mechanical carriage takes the loose end.
 const Line = preload("res://scripts/tow_line.gd")
-const BED = preload("res://assets/works/tow_bed.res")
-const LOOM = preload("res://assets/works/tow_loom.res")
-const SLED = preload("res://assets/works/tow_carriage.res")
-const BOBBIN = preload("res://assets/works/tow_bobbin.res")
-const REED = preload("res://assets/works/tow_reed.res")
+enum { BED, LOOM, SLED, BOBBIN, REED }
+const CASTINGS := ["tow_bed","tow_loom","tow_carriage","tow_bobbin","tow_reed"]
 const PIECES := 16
 var trays := preload("res://scripts/loom_trays.gd").new()
 var driver: EyesSurvivor
@@ -249,7 +246,7 @@ func _clear_pair() -> void:
 func configure() -> void:
 	var m := arena.mats
 	for i in 4:
-		var frame := mount(BED,"Bed%d"%i,Line.post(i))
+		var frame := mount(models[BED],"Bed%d"%i,Line.post(i))
 		var key := arena.ring(Vector3(0,.068,0),.976,1.003,m.brass,frame)
 		beds.append(key)
 		var brand := stamp(frame,"0%d"%(i+1),Vector3(0,.082,.496),.145)
@@ -285,13 +282,13 @@ func configure() -> void:
 				rails.block(pos+Vector3.UP*.016,Vector3(.049,.026,span/32.),basis)
 				if k%2==0:
 					teeth.block(pos+Vector3.UP*.029,Vector3(.182,.019,.045),basis)
-	posts.mount(arena,root,"Machines",arena.workshop.cast,true,LOOM)
+	posts.mount(arena,root,"Machines",arena.workshop.cast,true,models[LOOM])
 	rails.mount(arena,root,"GuideRails",m.brass)
 	teeth.mount(arena,root,"Ruler",m.iron)
 	guide = arena.box(Vector3.ZERO,Vector3(15.26,.012,.26),m.amber,false,root)
-	reed = mount(REED,"Reed",Vector3.ZERO)
-	carriage = mount(SLED,"Runner",Vector3.ZERO)
-	spool = mount(BOBBIN,"Axle",Vector3(0,.483,-.014),carriage)
+	reed = mount(models[REED],"Reed",Vector3.ZERO)
+	carriage = mount(models[SLED],"Runner",Vector3.ZERO)
+	spool = mount(models[BOBBIN],"Axle",Vector3(0,.483,-.014),carriage)
 	var links := Fittings.new()
 	for i in PIECES:
 		links.block(Vector3.ZERO,Vector3.ONE)

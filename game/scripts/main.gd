@@ -933,7 +933,7 @@ func _process(delta: float) -> void:
 		if view!=null:
 			picture.update_view(view,player,delta)
 			if hall!=null and hall.passage!=null:
-				hall.passage.update_visibility(view.global_position,view)
+				hall.passage.update_visibility(view.global_position,view,delta)
 		if direct.replica!=null:
 			direct.replica.hud()
 		else:

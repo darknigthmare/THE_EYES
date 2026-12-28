@@ -12,6 +12,7 @@ var game
 var arena: EyesArena
 var root: Node3D
 var rules: Rules
+var models: Array[ArrayMesh] = []
 var planted: Array[Rect2] = []
 
 

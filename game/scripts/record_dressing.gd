@@ -10,7 +10,9 @@ const ASH := Color("797567")
 var shape: Layout
 
 
-func install(parent: Node3D, arena: EyesArena, plan: Layout) -> void:
+# A private pair of SurfaceTools and RNG are filled on a worker. The
+# record's floor plan is immutable. No part of the node tree is touched.
+func prepare(plan: Layout) -> void:
 	shape = plan
 	_rng.seed = 827+plan.number
 	_paint.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -40,6 +42,9 @@ func install(parent: Node3D, arena: EyesArena, plan: Layout) -> void:
 		_dado(12.04)
 	_wall = Transform3D(Basis(Vector3.UP,-shape.side*PI/2),plan.point(Vector2(17.99,0)))
 	_icon()
+
+
+func install(parent: Node3D, arena: EyesArena) -> void:
 	var wood: StandardMaterial3D = arena.mats.iron.duplicate()
 	wood.albedo_color = Color.WHITE
 	wood.vertex_color_use_as_albedo = true

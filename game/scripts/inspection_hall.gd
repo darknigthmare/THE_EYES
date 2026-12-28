@@ -2,12 +2,8 @@ extends Node3D
 ## The hall uses local trial coordinates. Actors, navigation and physics rays
 ## use world coordinates in a room separate from the observatory.
 const Assembly = preload("res://scripts/hall_works.gd")
-const ASSEMBLIES := {
-	"labyrinth":preload("res://scripts/index_gates.gd"),
-	"mirrors":preload("res://scripts/glass_gallery.gd"),
-	"masks":preload("res://scripts/mask_house.gd"),
-	"threads":preload("res://scripts/sewing_table.gd"),
-}
+const Library = preload("res://scripts/hall_library.gd")
+var stock := Library.new()
 var works: Assembly
 const Fittings = preload("res://scripts/fittings.gd")
 const Rules = preload("res://scripts/annex_trials.gd")
@@ -38,8 +34,13 @@ func configure(controller) -> void:
 	game = controller
 	arena = game.arena
 	position = EyesSoundscape.HALL_CENTER
+	stock.prime(game.director.annex.trial_id)
 	_shell()
 	start_layout()
+
+
+func _exit_tree() -> void:
+	stock.retire()
 
 
 func start_layout() -> void:
@@ -61,9 +62,11 @@ func start_layout() -> void:
 		cover.append_array(passage.obstacles)
 	works = null
 	_build_layout(arena.mats)
-	if ASSEMBLIES.has(rules.trial_id):
-		works = ASSEMBLIES[rules.trial_id].new(self)
+	if Library.ASSEMBLIES.has(rules.trial_id):
+		works = Library.ASSEMBLIES[rules.trial_id].new(self)
+		works.models = stock.take(rules.trial_id)
 		works.configure()
+	stock.advance(game.director)
 	if works==null or not works.lay_deck():
 		arena.box(Vector3(0,-.5,0),Vector3(floor_span,1,32),finish,true,layout)
 	var contacts := preload("res://scripts/contact_shade.gd").new()

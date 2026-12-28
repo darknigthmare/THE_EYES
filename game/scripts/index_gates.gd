@@ -2,10 +2,8 @@ extends "res://scripts/hall_works.gd"
 ## Each leaf has a real underside. First open the new passage, then let
 ## unoccupied panels descend. A body can delay closure indefinitely.
 const Cycle = preload("res://scripts/index_cycle.gd")
-const PIER = preload("res://assets/works/index_pier.res")
-const PORT = preload("res://assets/works/index_port.res")
-const LEAF = preload("res://assets/works/index_leaf.res")
-const PRESS = preload("res://assets/works/index_stamp.res")
+enum { PIER, PORT, LEAF, PRESS }
+const CASTINGS := ["index_pier","index_port","index_leaf","index_stamp"]
 const LIFT := 2.98
 const HALF_WIDTH := 1.66
 const THICK := .42
@@ -51,7 +49,7 @@ func configure() -> void:
 		for lane in 3:
 			var at := Vector3(6.*(lane-1),0,z)
 			portals.pieces.append(Transform3D(Basis.IDENTITY,at))
-			var leaf := mount(LEAF,"Shutter%d%d"%[row,lane],at)
+			var leaf := mount(models[LEAF],"Shutter%d%d"%[row,lane],at)
 			leaf.position.y = 0. if row==0 and not rules.cycle.admits(lane) else LIFT
 			solid(leaf,Vector3.UP*1.45,Vector3(HALF_WIDTH*2,2.9,THICK))
 			leaves.append(leaf)
@@ -69,11 +67,11 @@ func configure() -> void:
 		# The lamps are bound to physical bays. The power system is free
 		# to dim them. Admission is also engraved in both directions.
 		arena.light(Vector3(0,3.64,z+2.17),Color("ffdaa6"),1.9,8.6,root)
-	piers.mount(arena,root,"IndexPiers",arena.workshop.cast,true,PIER)
-	portals.mount(arena,root,"IndexPorts",arena.workshop.cast,true,PORT)
+	piers.mount(arena,root,"IndexPiers",arena.workshop.cast,true,models[PIER])
+	portals.mount(arena,root,"IndexPorts",arena.workshop.cast,true,models[PORT])
 	track.mount(arena,root,"FloorGrooves",arena.mats.brass)
 	iron.mount(arena,root,"WinchRails",arena.mats.iron,true)
-	bench = mount(PRESS,"Press",Vector3.ZERO)
+	bench = mount(models[PRESS],"Press",Vector3.ZERO)
 	plate = stamp(bench,"",Vector3(0,1.54,.169),.093)
 	blocked.resize(9)
 	stopped.resize(9)

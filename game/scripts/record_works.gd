@@ -10,6 +10,11 @@ const HEIGHT := 3.82
 const THICKNESS := 0.38
 var root: Node3D
 var furnishings := Node3D.new()
+const KEEP_SECONDS := 6.
+const APPROACH := 16.
+var _absent := .0
+var _task := -1
+var _batch: Dress
 var arena: EyesArena
 var plan: Plan
 var gates := {}
@@ -60,9 +65,41 @@ func build(parent: Node3D, room: EyesArena, flooring: Material, shape: Plan) -> 
 	contacts.build(root,arena)
 	furnishings.name = "Furnishings"
 	root.add_child(furnishings)
-	Dress.new().install(furnishings,arena,plan)
+	furnishings.hide()
 	arena._place_batch(root,"Girder",Vector3.ZERO,arena._box_batch(Vector3.ONE,metalwork),m.iron)
 	arena._place_batch(root,"Porcelain",Vector3.ZERO,arena._box_batch(Vector3.ONE,bulbs),m.enamel)
+
+
+# Start at the far lip of a gallery. Projection, rather than distance
+# alone, decides when the meshes must be ready. Keep a warm copy when the
+# player briefly steps behind a partition or reverses direction.
+func stream(observer: Vector3, delta: float) -> void:
+	var visible := plan.entrance_visible(observer,HEADROOM)
+	var wanted := visible or plan.local(observer).length_squared()<=APPROACH*APPROACH
+	_absent = 0. if wanted else _absent+maxf(.0,delta)
+	if wanted and furnishings.get_child_count()==0 and _task<0:
+		_batch = Dress.new()
+		_task = WorkerThreadPool.add_task(_batch.prepare.bind(plan),false,"Record room reliefs")
+	if _task>=0 and (visible or WorkerThreadPool.is_task_completed(_task)):
+		_finish(wanted or _absent<KEEP_SECONDS)
+	if _absent>=KEEP_SECONDS and furnishings.get_child_count()>0:
+		for part in furnishings.get_children():
+			furnishings.remove_child(part)
+			part.queue_free()
+	furnishings.visible = visible
+
+
+func _finish(mount: bool) -> void:
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	if mount:
+		_batch.install(furnishings,arena)
+	_batch = null
+
+
+func retire() -> void:
+	if _task>=0:
+		_finish(false)
 
 
 func _block(rect: Rect2, high: float, base: float, mat: Material) -> MeshInstance3D:

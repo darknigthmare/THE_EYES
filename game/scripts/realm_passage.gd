@@ -147,15 +147,12 @@ func _update_casts(local: Vector3, camera: Camera3D) -> void:
 		_cast_batch.mesh = Masks.mask("Reflection",1 if close else 2)
 
 
-func update_visibility(observer: Vector3, camera: Camera3D = null) -> void:
+func update_visibility(observer: Vector3, camera: Camera3D = null, delta := 0.) -> void:
 	var local := to_local(observer)
 	if not casts.is_empty():
 		_update_casts(local,camera)
 	for room in rooms:
-		var details := room.works.furnishings
-		var exposed := room.plan.entrance_visible(local,Wing.Works.HEADROOM)
-		if details.visible!=exposed:
-			details.visible = exposed
+		room.works.stream(local,delta)
 
 
 func _details(direction: int) -> void:

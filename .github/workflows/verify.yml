@@ -135,6 +135,8 @@ jobs:
               images.append({'view': view, 'path': target.relative_to(output).as_posix(),
                   'sha256': hashlib.sha256(data).hexdigest()})
 
+          result = native('streaming', 'test_streaming.gd', resolution='640x400')
+          assert 'meshes, native threaded request true' in result and 'assertions, 0 failures' in result
           result = native('weather', 'test_weather.gd', resolution='640x400')
           assert 'Weather: ' in result and 'assertions, 0 failures' in result
           result = native('silver', 'test_silver.gd', resolution='640x400')

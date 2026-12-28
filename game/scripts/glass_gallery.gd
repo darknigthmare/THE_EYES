@@ -2,13 +2,10 @@ extends "res://scripts/hall_works.gd"
 ## Permanent cuts on the plates survive the loss of light or a reflection.
 ## Only the raised sash changes standing room, sight and the floor plan.
 const Glass = preload("res://scripts/glass_record.gd")
+enum { ARCH, WALL, LEAF, ARROW, SCRATCH }
+const CASTINGS := ["glass_arch","glass_wall","glass_sash","glass_etch","glass_mark"]
 const Plate = preload("res://scripts/plate_view.gd")
 const Ghost = preload("res://scripts/false_witness.gd")
-const ARCH = preload("res://assets/works/glass_arch.res")
-const WALL = preload("res://assets/works/glass_wall.res")
-const LEAF = preload("res://assets/works/glass_sash.res")
-const ARROW = preload("res://assets/works/glass_etch.res")
-const SCRATCH = preload("res://assets/works/glass_mark.res")
 const ROWS := ["GILT","SILVER","LEAD"]
 var books: Glass
 var leaves: Array[MeshInstance3D] = []
@@ -28,7 +25,7 @@ var drawn := -1
 
 func configure() -> void:
 	books = rules.gallery
-	chalk = mount(SCRATCH,"Chalk",Vector3.ZERO)
+	chalk = mount(models[SCRATCH],"Chalk",Vector3.ZERO)
 	chalk.rotation.z = .68
 	chalk.scale = Vector3(1.34,1.52,1.)
 	chalk.hide()
@@ -50,7 +47,7 @@ func configure() -> void:
 			cue.block(at,Vector3(1.16,.532,.079))
 			stamp(root,"MASTER   /   "+ROWS[row],at+Vector3(0,.149,.064),.073)
 			_engrave(root,at+Vector3(0,-.074,.065),books.source[row],true)
-		walls.mount(arena,root,"Infill%d"%row,arena.workshop.cast,true,WALL)
+		walls.mount(arena,root,"Infill%d"%row,arena.workshop.cast,true,models[WALL])
 		cue.mount(arena,root,"Proofs%d"%row,arena.mats.iron)
 		for lane in 3:
 			var at := Glass.frame(row,lane)
@@ -61,21 +58,21 @@ func configure() -> void:
 				var legend := stamp(root,"",at+Vector3(0,3.063,.404*side),.093)
 				legend.rotation.y = 0. if side==1 else PI
 				notices.append(legend)
-			var sash := mount(LEAF,"Sash"+key,at)
+			var sash := mount(models[LEAF],"Sash"+key,at)
 			leaves.append(sash)
 			solid(sash,Vector3.UP*1.365,Vector3(2.*Glass.HALF,2.73,.27))
 			hall.cover.append(_footprint(row,lane))
 			var face := Transform3D(Basis.IDENTITY,Vector3(0,1.359,.088))
 			plates.append(Plate.plate(sash,"Silver"+key,face,Vector2(1.912,2.497)))
 			_engrave(sash,Vector3(0,.463,.166),books.side(row,lane),books.scratched(row,lane))
-		arches.mount(arena,root,"Proscenium%d"%row,arena.workshop.cast,true,ARCH)
+		arches.mount(arena,root,"Proscenium%d"%row,arena.workshop.cast,true,models[ARCH])
 
 
 func _engrave(parent: Node3D, at: Vector3, direction: int, nick: bool) -> void:
-	var arrow := mount(ARROW,"Mark",at+Vector3.LEFT*.112,parent)
+	var arrow := mount(models[ARROW],"Mark",at+Vector3.LEFT*.112,parent)
 	arrow.rotation.z = PI if direction==0 else .0
 	if nick:
-		mount(SCRATCH,"Nick",at+Vector3.RIGHT*.281,parent)
+		mount(models[SCRATCH],"Nick",at+Vector3.RIGHT*.281,parent)
 
 
 func replaces(kind: String) -> bool:

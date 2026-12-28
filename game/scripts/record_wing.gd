@@ -41,6 +41,10 @@ func build(path, side: int) -> void:
 		passage.obstacles.append(plan.footprint(wall))
 
 
+func _exit_tree() -> void:
+	works.retire()
+
+
 func coords(point: Vector3) -> Vector2:
 	return plan.local(to_local(point))
 

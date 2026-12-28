@@ -1,11 +1,8 @@
 extends "res://scripts/hall_works.gd"
 ## T22. One physical mask per cradle passes to the wearer. The giant
 ## suspended plaster model is a demonstration of the current threat.
-const MODELS := [preload("res://assets/works/still.res"),preload("res://assets/works/hollow.res"),
-	preload("res://assets/works/lantern_face.res")]
-const CRADLE = preload("res://assets/works/mask_cradle.res")
-const STAND = preload("res://assets/works/mask_stand.res")
-const COWL = preload("res://assets/works/mask_cowl.res")
+enum { STILL, HOLLOW, LANTERN, CRADLE, STAND, COWL }
+const CASTINGS := ["still","hollow","lantern_face","mask_cradle","mask_stand","mask_cowl"]
 const OFFSET := Vector3(0,1.66,0)
 const SIZE := 2.45
 const LETTERS := ["I","II","III"]
@@ -31,11 +28,11 @@ func configure() -> void:
 	for i in 3:
 		var position := rules._lane(i,7)
 		var offset := 1.37 if i>0 else -1.37
-		var rack := mount(CRADLE,"Vitrine%d"%i,position+Vector3(offset,0,-.55))
+		var rack := mount(models[CRADLE],"Vitrine%d"%i,position+Vector3(offset,0,-.55))
 		rack.rotation.y = -signf(offset)*.53
 		cabinet(rack.position,Vector3(.88,2.29,.83))
 		cases.append(rack)
-		var mask := mount(MODELS[i],Rules.FACES[i],OFFSET,rack)
+		var mask := mount(models[i],Rules.FACES[i],OFFSET,rack)
 		mask.scale = Vector3.ONE*SIZE
 		masks.append(mask)
 		var mark := stamp(rack,"%s   /   %s"%[Rules.FACES[i],Rules.THREATS[i]],Vector3(0,.945,.39),.063)
@@ -46,7 +43,7 @@ func configure() -> void:
 		arena.ring(position+Vector3.UP*.021,.615,.643,m.brass,root)
 	# The north lip of the deposit has a direct diagonal to Still. Keep
 	# both that line and the opposite trip to the effigy clear at speed.
-	var counter := mount(STAND,"Deposit",Vector3(-1.83,0,-.74))
+	var counter := mount(models[STAND],"Deposit",Vector3(-1.83,0,-.74))
 	counter.scale = Vector3(.82,1.,.72)
 	counter.rotation.y = PI*.5
 	# Follow the turned pedestal. A box around the tray would put its
@@ -81,8 +78,8 @@ func _apparition() -> void:
 	for j in 7:
 		links.block(Vector3(0,5.37-j*.111,-9.6),Vector3(.093,.147,.044),Basis(Vector3.UP,PI*.5*(j%2)))
 	links.mount(arena,root,"Swivel",m.brass)
-	puppet = mount(COWL,"Decoy",Vector3(0,3.54,-9.6))
-	model = mount(MODELS[0],"TeachingFace",Vector3(0,0,.03),puppet)
+	puppet = mount(models[COWL],"Decoy",Vector3(0,3.54,-9.6))
+	model = mount(models[0],"TeachingFace",Vector3(0,0,.03),puppet)
 	model.scale = Vector3.ONE*5.7
 	var pillar := arena.cylinder(Vector3(0,.051,-8.),.86,.102,m.iron,root)
 	arena.ring(Vector3(0,.056,0),.72,.782,m.brass,pillar)
@@ -148,7 +145,7 @@ func sync(delta: float) -> void:
 		seals[i].visible = rules.stage>i
 	var threat := rules._threat()
 	if threat!=former:
-		model.mesh = MODELS[threat]
+		model.mesh = models[threat]
 		former = threat
 	var neck := PI if rules._passed or rules.completed else 0.
 	puppet.rotation.y = neck if arena.reduced_motion else move_toward(puppet.rotation.y,neck,delta*3.32)

@@ -41,3 +41,11 @@ The cloud shader integrates extinction and forward scattering through a 19 m lay
 New openings use `Weather.expose(position, half_extents)`, in room metres. For permanent ones add a point in `WELLS` and regenerate the UE tables. Keep wells away from solid ceilings and routes that rely on a sharp silhouette. The fixed particle seed, finite bounds and level budgets apply automatically. Reduced motion holds the cloud drift, stops streaks and removes animated rain rings. Changes in lighting, wet surfaces, subtitles and the ambience mix remain available. The six-second rain recording loops on the room bus, with listener distance, obstruction on the spatial drain, and ducking under danger cues.
 
 Run `test_weather.gd` to verify the two clocks, room transitions, presets, extra apertures and shaft alignment. Native runs also measure HDR values and read all 64 slices. Use `capture_weather.gd` with an output folder after `--` for the eight fixed reference views. `test_soundscape.gd` checks routing, volume, interruptions, muting and reset.
+
+## Loading an annex
+
+Keep the story state, floor, walls, gate physics, hand map, route planner and clues resident. `hall_library.gd` maps an admitted trial ID to its assembly. Declare an ordered `CASTINGS` list of model names on the script and read `models` in `configure`. All files use `res://assets/works/<name>.res`. The exporter includes all resource files. No user string is passed to the loader.
+
+The first batch starts before constructing the shell. Later batches load one leg ahead. The scene thread takes the results in registry order before placing any actors. Returning to the menu drains abandoned requests. In headless mode the dummy renderer can race when allocating mesh RIDs, so it creates these resources at the same admission point on the scene thread.
+
+Record rooms start with empty decorative batches. At 16 m from the threshold, or earlier if the projected doorway opens, a worker builds two private surfaces using the immutable floor plan and room seed. Only the scene thread commits, attaches and removes meshes. A camera cut waits for the intended room. Six seconds out of range and out of sight release both batches. Reversing into the room within the grace period reuses them.
