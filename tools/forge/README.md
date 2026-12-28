@@ -304,3 +304,7 @@ two-faced sign make the current pass distinguishable from the next. Run
 ## Funeral masks
 
 `masques.py` forms a closed double skin, eye openings, leather returns, polished channels, separate spectacles and an adjustable block for each face. Use `still hollow lantern_face mask_cradle mask_stand mask_cowl` together. The origin of each face follows the skull. The same assets are enlarged on a plinth and the suspended demonstrator. `mask_cowl` is independent of the vigil's `shroud`. The baker rejects duplicate part IDs before replacing any outputs. Inspect `capture_masks.gd` for a close-up and a worn view of each shape.
+
+## Sewing table
+
+`tow.py` builds four indexed beds from one casting, the sled and its independently rotating bobbin, a row of six cast-iron sewing heads and the moving shuttle. The room batches the feed rails, graduations and tray drains. A single articulated MultiMesh traces the changing curvature of the hemp line. The four short physics probes use the same end fittings and sag function as the sixteen visible segments.

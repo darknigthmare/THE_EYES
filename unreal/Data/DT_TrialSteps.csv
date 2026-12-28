@@ -39,9 +39,9 @@ labyrinth_1,labyrinth,1,Read OPEN and NEXT on the cabinets. The plan changes eve
 labyrinth_2,labyrinth,2,Cross any OPEN frame to hold the route. Use E at the press beyond it.
 labyrinth_3,labyrinth,3,Two knocks warn of a shift. A safety stop cannot certify a closed lane.
 labyrinth_4,labyrinth,4,Use the cross aisles to change lanes. After three stamps use E at EXIT.
-threads_1,threads,1,Attach the sled at the start of each crossing.
-threads_2,threads,2,Walk towards the next anchor. Stop to let the sled catch up before the tether stretches to five metres.
-threads_3,threads,3,Secure both ends with E. A broken tether sends the sled back one stop.
+threads_1,threads,1,"E at TOW for the sled. In a squad, R at TOW calls a partner."
+threads_2,threads,2,Duck under the shuttle. R winds a fallen partner out or reels the sled once per anchor.
+threads_3,threads,3,E at SECURE locks both ends. Sustained overload costs health and resets this crossing.
 illusions_1,illusions,1,Match the bank engraving to a tile's symbol and test its support with E.
 illusions_2,illusions,2,A hollow response warns of a fracture. Step away or probe another tile.
 illusions_3,illusions,3,Stand still on a certified tile for one second to lock the span.

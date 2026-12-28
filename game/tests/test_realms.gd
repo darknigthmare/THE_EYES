@@ -219,7 +219,10 @@ func _check_room(id: String) -> void:
 	for panel in hall.find_children("*","MeshInstance3D",true,false):
 		if panel.material_override == route.flooring:
 			panels += 1
-	_check(panels == 11,id+" shares one aligned finish across the main floor and both galleries")
+	# Each tray leaves three strips above the sump. Four full-width
+	# sections join those strips and the galleries contribute ten panels.
+	var centre := 13 if hall.rules.trial_id=="threads" else 1
+	_check(panels==10+centre,id+" shares one aligned finish across the main floor and both galleries")
 	_check(game.ui.contract_ids.has(id) and route.id == id,id+" is available from the menu")
 	_check(game.ui.observance_label.text == str(Plan.NAMES[id]).to_upper(),"room title")
 	_check(game.navigation.region.size.x == 2*route.width-1,id+" navigation spans both wings")

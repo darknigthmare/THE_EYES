@@ -284,6 +284,10 @@ func drive_bot(data: Dictionary, number: int, delta: float) -> bool:
 		auto_ability(actor)
 		return true
 	state.cancel_revive(id)
+	if game.inspection!=null and game.director.phase=="hunt" and not game.inspection.travelling and game.hall.works!=null:
+		if game.hall.works.assist(data,delta):
+			auto_ability(actor)
+			return true
 	var follow = order == "follow" and eligible(game.player)
 	# Once the leader falls, the replacement must be able to leave a hold
 	# position to operate the inspection, even before a rescue finishes.

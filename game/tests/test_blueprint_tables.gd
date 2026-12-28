@@ -55,6 +55,7 @@ func _initialize() -> void:
 	_people()
 	_intake()
 	_masks()
+	_tow()
 	_powers()
 	_equipment()
 	_controls()
@@ -205,6 +206,17 @@ func _intake() -> void:
 		_verify(Cycle.PLANS[plan] in [1,2,4,3] and cycle.admits(Cycle.PRIMARY[plan]),"open lane in plan "+str(plan))
 		_add("IndexPlans",["intake_"+str(plan),plan,cycle.next(),Cycle.PLANS[plan],Cycle.LEGENDS[plan],
 			Cycle.PERIOD,Cycle.NOTICE,Cycle.TRAVEL,100*Gates.LIFT,100*Gates.CLEARANCE])
+
+
+func _tow() -> void:
+	const Line = preload("res://scripts/tow_line.gd")
+	const Trays = preload("res://scripts/loom_trays.gd")
+	_table("TowBanks","TowBank","Ordinal:i XCm:f YCm:f ReachCm:f SlackCm:f TautCm:f OverloadCm:f ReleaseCm:f StrainSeconds:f InjuryHp:f SledCmPerSec:f ReelCmPerSec:f ReelSeconds:f SeekSeconds:f LiftSeconds:f TrayDepthCm:f TrayPeriodSeconds:f WarningSeconds:f SweepSeconds:f")
+	for i in 4:
+		var at := Line.post(i)
+		_add("TowBanks",["bed_"+str(i+1),i,-100*at.z,100*at.x,100*Line.CONTACT,100*Line.SLACK,
+			100*Line.TAUT,100*Line.LONG,100*Line.CUT,Line.LOAD_SECONDS,Line.BITE,100*Line.SPEED,
+			100*Line.HAUL_SPEED,Line.HAUL,Line.SEEK,Line.LIFT,100*Trays.DROP,Trays.PERIOD,Line.NOTICE,Line.SWEEP])
 
 
 func _masks() -> void:

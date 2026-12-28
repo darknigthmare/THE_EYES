@@ -73,6 +73,10 @@ Odd teams assign one person a movable anchor sled. Solo practice uses that sled 
 
 **Acceptance:** no tether can cross a solid wall or multiply collision impulses; latency does not generate damage by itself; both endpoints have a recovery route. The trial is about negotiated movement rather than sacrificing a partner.
 
+**Current Godot implementation.** Four anchor beds cross a working sewing table. E takes the gravity sled, R at the home bed calls a free squad volunteer. Stop when the mechanical gauges rise. Above 3.2 m the leader loses speed. Sustaining more than 4.12 m for 1.65 seconds opens the latch, injuring each partner by up to 8 HP without knocking anyone down. A rescue assignment or a lost helper transfers the hitch to the carriage on the spot. A low obstruction breaks the slack line. R reels a sled once per span.
+
+The six sliding covers halt for bodies or the sled. Each catch tray has two exit ramps. R winds a trapped volunteer out. A standing volunteer winds for a fallen driver. Both must regain the deck. Solo falls, double falls or leaving the table reset only the current hitch. The Eye can spend a Blackout on a marked shuttle once per span. Its 2.4 s warning leaves time to clear the line or crouch. The three compact crossings are shorter than the production timing target. The local volunteer is AI-controlled. Human pairing over the network remains a production goal.
+
 ## T04 — Light in the Darkness
 
 **Status / realm:** playable observatory contract. The island network in the Void of Despair remains planned. **Skill:** resource management and route discovery. **Goal:** connect three refuge lamps and reach the lit exit.

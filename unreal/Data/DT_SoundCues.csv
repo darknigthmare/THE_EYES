@@ -117,4 +117,8 @@ portcullis,portcullis.wav,1,0,3800,False,Iron shutters moving
 strap,strap.wav,1,0,1200,False,Mask fastening
 craquelure,craquelure.wav,1,0,2400,False,Porcelain splitting
 throat,throat.wav,1,0,3200,False,Phantom exhaling
+towpin,towpin.wav,1,0,1700,False,Tow catch clicking
+twist,twist.wav,1,0,2400,False,Cord under strain
+haulback,haulback.wav,1,0,1800,False,Return winch
+shuttle,shuttle.wav,1,0,2800,False,Shuttle sweeping
 ambience,ambience.wav,1,0,0,False,

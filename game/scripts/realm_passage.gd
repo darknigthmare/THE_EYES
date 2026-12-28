@@ -278,8 +278,6 @@ func begin() -> void:
 		fixture.root.hide()
 	for rail in hall.rails:
 		rail.hide()
-	if hall.sled != null:
-		hall.sled.hide()
 	station.show()
 	_mark()
 

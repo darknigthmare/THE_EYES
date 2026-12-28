@@ -31,6 +31,7 @@ var active: bool = false
 var controls_locked: bool = false
 var is_bot: bool = false
 var archetype: String = "Veil"
+var tow_drag := 1.
 var worn_face := -1
 var mask_left := 0.0
 var guarding := false
@@ -178,6 +179,7 @@ func reset_body(at: Vector3, role: String, bot: bool, alternate := false) -> voi
 	under_care = false
 	aiding = false
 	rescued_left = 0.0
+	tow_drag = 1.
 	worn_face = -1
 	mask_left = 0.0
 	guarding = false
@@ -242,6 +244,7 @@ func can_stand(at: Vector3, include_others := false) -> bool:
 
 func clear_effects() -> void:
 	ability_left = 0.0
+	tow_drag = 1.
 	worn_face = -1
 	mask_left = 0.0
 	guarding = false
@@ -410,6 +413,7 @@ func _physics_process(delta: float) -> void:
 		speed *= 0.72
 	if gaze >= 70:
 		speed *= 0.85
+	speed *= tow_drag
 	velocity.x = move_toward(velocity.x,movement.x*speed,delta*25.0)
 	velocity.z = move_toward(velocity.z,movement.z*speed,delta*25.0)
 	if not is_on_floor():

@@ -288,6 +288,9 @@ func step(delta: float) -> void:
 		# Guarding or a rescue must not prolong a purchased outage.
 		hall.rules.age_face(delta)
 		hall._refresh(delta)
+	elif not travelling and director.annex==hall.rules and hall.rules.tow!=null:
+		hall.rules.age_sweep(delta)
+		hall._refresh(delta)
 
 
 func _change_layout() -> void:

@@ -188,6 +188,10 @@ away. The operation has no effect on a banked stamp.
 
 Use `DT_FuneralMasks` for the three shapes, scope, limitations and constants. Keep a single authoritative operator and face ID. Resolve a handover against current distance, active life and unobstructed head-to-head sight, before moving the mesh to the new head socket. A staged crack references the cradle by ordinal. Taking that face during notice cancels the crack. Store the spent bit until a new deposit, and send the expiry against server time. Distinguish the three signals `strap`, `craquelure` and `throat`. Put the vignette behind the HUD and respect reduced motion. The first stage and Workshop never cause HP loss from the apparatus.
 
+### T03 · Threads of Fate
+
+`DT_TowBanks` carries four centre points in centimetres and the shared constraint values. In `BP_Trial_ThreadsOfFate` latch the operator and either a free volunteer or a sled. On the server, sample both feet and the slack curve against world solids, tax only the leading walk speed, limit charge time on hitches, and cap injury at remaining HP minus one. Replicate the two IDs, carriage transform, last bank, normalized load, tray lock mask, falling side and winch deadline. Stop a lid before any overlap. Keep deck access along the middle. Require both bodies clear before rearming. Substitute the current endpoint when the second ID leaves. Keep the paid shuttle and the solo reel consumed through handover. Use `towpin`, `twist`, `haulback` and `shuttle` for latch, overload, recovery and the actual pass.
+
 ## Enhanced Input
 
 Create `IMC_Common`, `IMC_Survivor`, `IMC_Eye`, `IMC_Watch` and `IMC_Echo`. The binding table uses context bits 1 for a survivor, 2 for the Eye, 4 for spectating and 8 for Echo answers. `QuickMenu` is a route through the command list. Leave that device mapping empty.

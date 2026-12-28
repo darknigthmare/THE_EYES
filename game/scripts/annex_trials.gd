@@ -5,6 +5,7 @@ extends RefCounted
 # Emit once at each transition. The HUD and admission still use simulation time.
 signal cue(kind: String, origin: Vector3)
 
+const Line = preload("res://scripts/tow_line.gd")
 const Cycle = preload("res://scripts/index_cycle.gd")
 const IDS = ["labyrinth", "threads", "illusions", "glass", "babel", "mirrors", "abyss", "chains", "marionette", "spiral", "time", "gauntlet", "carousel", "masks", "bone", "whispers"]
 const RUNES = ["SUN", "STAR", "MOON"]
@@ -26,7 +27,8 @@ var faces: Faces
 var cycle: Cycle
 var _pattern: Array[int] = []
 var _feet := SPAWN
-var _sled := SPAWN
+var tow: Line
+var burned := false
 var _elapsed := 0.0
 var _remaining := 0.0
 var _hold := 0.0
@@ -49,7 +51,8 @@ func configure(id: String, seed_value: int) -> bool:
 	errors = 0
 	feedback = ""
 	_feet = SPAWN
-	_sled = SPAWN
+	tow = null
+	burned = false
 	_angle = 0.0
 	_braked.clear()
 	faces = Faces.new() if id=="masks" else null
@@ -64,6 +67,12 @@ func configure(id: String, seed_value: int) -> bool:
 
 
 func _reset_section() -> void:
+	if trial_id=="threads" and not completed:
+		if tow==null or tow.near!=Line.post(stage):
+			tow = Line.new()
+			tow.set_course(stage)
+		else:
+			tow.reset()
 	if cycle!=null and stage<3:
 		cycle.start(_pick())
 	_supports.clear()
@@ -138,14 +147,34 @@ func _anchor(offset: int = 0) -> Vector3:
 	var band := stage + offset
 	var x := 0.0
 	if trial_id == "threads":
-		x = [0.0, -4.0, 4.0, 0.0][band]
+		return Line.post(band)
 	elif trial_id == "abyss":
 		x = [0.0, 4.0, -2.0, 2.0][band]
 	return Vector3(x, 0, 11 - 7 * band)
 
 
 func sled_position() -> Vector3:
-	return _sled if _active else _anchor()
+	return tow.point if _active else _anchor()
+
+
+func release_tow(result: int) -> void:
+	if not _active or tow==null:
+		return
+	_active = false
+	cue.emit("cut",tow.point)
+	tow.reset()
+	burned = result==Line.Code.STRAIN
+	match result:
+		Line.Code.EDGE: _error("Caught by the tray. Winch in at TOW.")
+		Line.Code.STRAIN: _error("Shared strain spent. Return to TOW.")
+		_: _error("Tether released. Reattach at the last anchor.")
+
+
+func warn_sweep(from: float) -> bool:
+	if completed or tow==null or not tow.mark(from):
+		return false
+	cue.emit("twist",tow.middle())
+	return true
 
 
 func _spiral(index: int) -> Vector3:
@@ -217,7 +246,7 @@ func stations() -> Array[Dictionary]:
 			result.append(_station(_lane(_pick(1), z - 4), "INDEX %d" % (stage + 1), "lever", _passed))
 		"threads":
 			result.append(_station(_anchor(), "TOW", "anchor", _active))
-			result.append(_station(_anchor(1), "SECURE", "anchor", _active and _sled.distance_to(_anchor(1)) <= 2.0))
+			result.append(_station(_anchor(1), "SECURE", "anchor", _active and tow.ready()))
 		"illusions":
 			for i in range(3):
 				var tested := _selected == i
@@ -308,8 +337,8 @@ func segments() -> Array[Dictionary]:
 				for i in range(3):
 					result.append(_line(_lane(i, z) + Vector3.LEFT * 1.8, _lane(i, z) + Vector3.RIGHT * 1.8, not cycle.admits(i)))
 		"threads":
-			if _active and _sled.distance_to(_feet) > 0.01:
-				result.append(_line(_sled, _feet, _sled.distance_to(_feet) > 3.5))
+			if _active and tow.point.distance_to(_feet) > 0.01:
+				result.append(_line(tow.point,_feet,tow.reach>=Line.TAUT))
 		"glass":
 			if stage < 3:
 				var wave := z - (_remaining if _active else 4.0 - fmod(_elapsed, 4.0)) * 1.5
@@ -372,9 +401,10 @@ func interact(index: int) -> void:
 			if index == 0:
 				if not _active:
 					_active = true
-					_sled = _anchor()
+					tow.reset()
+					cue.emit("towpin",tow.near)
 					feedback = "Tether attached. Move slowly."
-			elif _active and _sled.distance_to(_anchor(1)) <= 2.0:
+			elif _active and tow.ready():
 				_bank()
 			else:
 				_error("Both ends must reach this anchor.")
@@ -537,6 +567,11 @@ func age_face(delta: float) -> void:
 		cue.emit("craquelure",_lane(cracked,7.))
 
 
+func age_sweep(delta: float) -> void:
+	if tow.sweep_tick(delta):
+		cue.emit("shuttle",tow.arm())
+
+
 func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: bool) -> void:
 	if trial_id.is_empty() or completed or not is_finite(delta) or delta <= 0.0 or not feet.is_finite() or not is_finite(speed):
 		return
@@ -563,12 +598,19 @@ func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: b
 					_error("That route is closed. Follow the open frame.")
 				_contact = inside
 		"threads":
+			age_sweep(delta)
 			if _active:
-				_sled = _sled.move_toward(_feet, 2.8 * delta)
-				if _sled.distance_to(_feet) > 5.0:
-					_active = false
-					_sled = _anchor()
-					_error("Tether released. Reattach at the last anchor.")
+				var prior := tow.nicked
+				var code := tow.follow(delta,_feet,crouching)
+				if code!=Line.Code.OK:
+					release_tow(code)
+				elif not prior and tow.nicked:
+					cue.emit("towpin",_feet)
+				elif not tow.was_taut and tow.reach>=Line.TAUT:
+					cue.emit("twist",tow.point)
+					tow.was_taut = true
+				elif tow.reach<Line.TAUT-.45:
+					tow.was_taut = false
 		"illusions":
 			if _selected >= 0:
 				if grounded and _feet.distance_to(_lane(_selected, _z())) <= 1.6 and speed < 0.3:
@@ -697,8 +739,9 @@ func hint() -> String:
 			return cycle.prompt()
 		"threads":
 			if not _active:
-				return "Press E at TOW to attach the sled."
-			return "Tether %.1f / 5 m · Walk slowly or wait.\nE at SECURE when the sled is within 2 m." % _feet.distance_to(_sled)
+				return "Press E at TOW to attach the sled." + ("\n"+tow.status() if tow.until>0. else "")
+			var label := "Pair" if tow.paired else "Sled"
+			return "%s   %.1f m   /   Strain %d%%\n%s"%[label,tow.reach,floori(100.*tow.meter),tow.status()]
 		"illusions":
 			if _selected == _pick():
 				return "Stand still on SOLID · %d%%" % int(_hold * 100)
@@ -789,11 +832,11 @@ static func catalogue() -> Array[Dictionary]:
 			"Two knocks warn of a shift. A safety stop cannot certify a closed lane.",
 			"Use the cross aisles to change lanes. After three stamps use E at EXIT.",
 		], "Walk through frame · E switch / exit", "Each index locks its crossing."),
-		_entry("threads", "Threads of Fate", "Tow a partner sled to three anchors without breaking the tether.", [
-			"Attach the sled at the start of each crossing.",
-			"Walk towards the next anchor. Stop to let the sled catch up before the tether stretches to five metres.",
-			"Secure both ends with E. A broken tether sends the sled back one stop.",
-		], "E attach / secure · Walk or crouch to tow", "Both ends lock at each anchor."),
+		_entry("threads", "Threads of Fate", "Tow a partner or sled to three anchors without breaking the tether.", [
+			"E at TOW for the sled. In a squad, R at TOW calls a partner.",
+			"Duck under the shuttle. R winds a fallen partner out or reels the sled once per anchor.",
+			"E at SECURE locks both ends. Sustained overload costs health and resets this crossing.",
+		], "E tow / secure · R call / reel", "Both ends lock at each anchor."),
 		_entry("illusions", "Bridge of Illusions", "Probe three banks of uncertain tiles and cross on stable supports.", [
 			"Match the bank engraving to a tile's symbol and test its support with E.",
 			"A hollow response warns of a fracture. Step away or probe another tile.",

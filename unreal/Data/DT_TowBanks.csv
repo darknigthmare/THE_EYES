@@ -1,0 +1,5 @@
+Name,Ordinal,XCm,YCm,ReachCm,SlackCm,TautCm,OverloadCm,ReleaseCm,StrainSeconds,InjuryHp,SledCmPerSec,ReelCmPerSec,ReelSeconds,SeekSeconds,LiftSeconds,TrayDepthCm,TrayPeriodSeconds,WarningSeconds,SweepSeconds
+bed_1,0,-1100,0,200,86,320,412,685,1.65,8,280,540,1.48,9,1.24,36,9,2.4,4.25
+bed_2,1,-400,-400,200,86,320,412,685,1.65,8,280,540,1.48,9,1.24,36,9,2.4,4.25
+bed_3,2,300,400,200,86,320,412,685,1.65,8,280,540,1.48,9,1.24,36,9,2.4,4.25
+bed_4,3,1000,0,200,86,320,412,685,1.65,8,280,540,1.48,9,1.24,36,9,2.4,4.25

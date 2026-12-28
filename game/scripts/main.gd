@@ -781,6 +781,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					return
 			if event.is_action_pressed("interact"):
 				_interact_player()
+			elif event.is_action_pressed("reverse"):
+				hall.alternate(player)
 			elif event.is_action_pressed("ability"):
 				if squad_world != null:
 					squad_world.try_ability(player)

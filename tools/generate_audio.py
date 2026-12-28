@@ -12,10 +12,14 @@ from tempfile import TemporaryDirectory
 import wave
 
 RATE = 44100
+WRITTEN = set()
 DEST = Path(__file__).resolve().parents[1] / "game/assets/audio"
 
 
 def write(name, seconds, sample):
+    if name in WRITTEN:
+        raise ValueError(f"Duplicate sound identifier {name}")
+    WRITTEN.add(name)
     rng = random.Random(271126)
     frames = bytearray()
     for i in range(int(seconds * RATE)):
@@ -925,7 +929,46 @@ def generate_masks():
     write("throat",1.446,throat)
 
 
+def generate_towing():
+    """The loom's pawl, line under load, a fast recovery and a lateral reed."""
+    thumb, pine, lug = band(213.,61.), band(427.,138.), band(1788.,209.)
+    def dog(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        force = sum(k*pulse(t,s,w) for s,w,k in
+                    ((.003,.064,.53),(.076,.043,.4),(.126,.018,.27),(.183,.092,1.)))
+        return .63*thumb(x*force)+.32*pine(x*force)+.22*lug(x*(force+.29*pulse(t,.05,.13)))
+    write("towpin",.462,dog)
+
+    cord, throat, squeak = band(284.,71.), band(877.,84.), band(2968.,508.)
+    def stretch(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        strain = pulse(t,.003,.813)*(.63+.27*math.sin(111.*t+38.*t*t))
+        # Splintering strand, easing at the release.
+        scrape = .07*math.sin(math.tau*(268.*t+67.*t*t+2.*math.sin(13.*t)))
+        return strain*(.52*cord(x)+.37*throat(x)+.09*squeak(x)+scrape)
+    write("twist",.885,stretch)
+
+    drum, rim, chain = band(123.,29.), band(496.,105.), band(2030.,514.)
+    def ratchet(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        moving = pulse(t,.0,1.36)
+        tick = (1.-((t*12.+.57*t*t)%1.))**5
+        drive = x*(.25+.75*tick)*moving
+        return .53*drum(drive)+.21*rim(drive)+.17*chain(drive)
+    write("haulback",1.48,ratchet)
+
+    lower, carriage, steel = band(89.,32.), band(261.,46.), band(1891.,939.)
+    def rush(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        hiss = pulse(t,.078,d-.121)
+        rasp = 1.-.26*math.sin(math.tau*t*27.4)
+        weight = x*(hiss+.55*pulse(t,.004,.15))
+        return .65*lower(weight)+.44*carriage(weight)+.12*steel(x*hiss*rasp)
+    write("shuttle",1.36,rush)
+
+
 def main():
+    WRITTEN.clear()
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
     write("ambience", 12, lambda t, d, r: .22*sine(55,t)+.09*sine(82.5,t)+.06*sine(110,t)*(0.7+0.3*sine(0.25,t))+.025*sine(164.75,t))
@@ -955,6 +998,7 @@ def main():
     generate_property()
     generate_intake()
     generate_masks()
+    generate_towing()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

@@ -69,6 +69,8 @@ func preview(power: String, at: Vector3) -> String:
 	var state := status(power,at)
 	if state!="ready":
 		return state
+	if power=="blackout" and near_shuttle(at):
+		return "sweep"
 	if power=="blackout" and mask_at(at)>=0:
 		return "crack"
 	if power=="blackout" and near_index(at):
@@ -138,6 +140,16 @@ func issue(power: String, at: Vector3) -> bool:
 	else:
 		warn(at)
 	return true
+
+
+func near_shuttle(at: Vector3) -> bool:
+	if game.hall==null or game.inspection==null or game.inspection.travelling or game.director.phase!="hunt":
+		return false
+	var rules = game.hall.rules
+	if rules!=game.director.annex or rules.tow==null or rules.completed or rules.tow.sweep_used:
+		return false
+	var local: Vector3 = game.hall.to_local(at)
+	return absf(local.z-rules.tow.middle().z)<=rules.Line.REACH and absf(local.x)<rules.Line.HALF
 
 
 func mask_at(at: Vector3) -> int:
@@ -260,6 +272,8 @@ func near_register(at: Vector3) -> bool:
 
 func warn(at: Vector3) -> void:
 	zone = at
+	if near_shuttle(at):
+		game.hall.rules.warn_sweep(game.hall.to_local(at).x)
 	var face := mask_at(at)
 	if face>=0:
 		game.hall.rules.crack_face(face)
@@ -321,6 +335,8 @@ func input(power: String) -> void:
 	if not hit.is_empty() and issue(power,hit.position):
 		if reason in ["rail","invert","snuff","veil"]:
 			return # The station identifies the affected mechanism for both roles.
+		elif reason=="sweep":
+			game.ui.toast("Blackout    /    The shuttle moves in 2.4s. Low crossings clear it.",2.2)
 		elif reason=="crack":
 			game.ui.toast("Blackout    /    The cradle splits in 2.4s if still occupied.",2.2)
 		elif reason=="early":

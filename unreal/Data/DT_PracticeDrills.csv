@@ -9,7 +9,7 @@ light,T04,silent,7,Light in the Darkness,Carry numbered cells through safe light
 strings,T07,echoes,8,Strings of Despair,Read the clue and cut the matching tagged rope through three stages.,0.9.0
 chimes,T17,relay,9,Chimes of Doom,Read and play two four-note phrases on the southern numbered bells.,0.9.0
 labyrinth,T01,annex,10,The Labyrinth of Shadows,Navigate three shifting crossings and open the exit.,0.9.0
-threads,T03,annex,11,Threads of Fate,Tow a partner sled to three anchors without breaking the tether.,0.9.0
+threads,T03,annex,11,Threads of Fate,Tow a partner or sled to three anchors without breaking the tether.,0.9.0
 illusions,T06,annex,12,Bridge of Illusions,Probe three banks of uncertain tiles and cross on stable supports.,0.9.0
 glass,T09,annex,13,Glass Symphony,Shelter from three sound waves and silence the emitter.,0.9.0
 babel,T11,annex,14,The Tower of Babel,Balance pairs of supports to raise three tower platforms.,0.9.0

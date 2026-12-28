@@ -14,7 +14,7 @@ const NOTES := {
 	"strings":["Cut three ropes by their tags.","R marks. Hold E still to cut.","A wrong cut jams it for 3s.","Check both side and shape."],
 	"chimes":["Play two four-note phrases.","E   Preview or strike a bell.","Errors attract a Listener.","R   Dampen the next bell."],
 	"labyrinth":["Lock three crossings, then exit.","E   Use each far press.","Two knocks warn of a shift.","Check NEXT. Cross OPEN only."],
-	"threads":["Tow the sled to three anchors.","E   Attach, then secure both ends.","Too much strain snaps the line.","Stop to let the sled catch up."],
+	"threads":["Tow a partner or a sled.","E   Tow or secure. R   Call or reel.","Strain injures both partners.","Stop when taut. Duck the shuttle."],
 	"illusions":["Secure three real spans.","E   Probe a marked support.","Hollow tiles fracture.","Stand still on a safe tile for 1s."],
 	"glass":["Survive three waves, then exit.","E   Start a wave at a panel.","Glass lets the wave through.","Duck at a low iron shield."],
 	"babel":["Raise three platforms.","E   Clamp a pair, then test.","A bad sum rejects the load.","Unclamp one and try again."],

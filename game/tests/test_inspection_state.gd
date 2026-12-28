@@ -67,7 +67,9 @@ func _powers() -> void:
 	match_room.step(0.01)
 	_check(match_room.operator != bot and not game.hall._admitted(bot),"elimination forces replacement")
 	game._update_hud()
-	_check(game.ui.map_cover.size() == 6 and game.ui.map_plates.size() == 8,"live partitions and plates mapped")
+	_check(game.ui.map_cover.size()==12 and game.ui.map_plates.size()==8,"six partitions, six loom beds and eight plates mapped")
+	for rect: Rect2 in game.hall.works.planted:
+		_check(game.ui.map_cover.has(rect),"map agrees with loom footprint")
 	var before := director.time_left
 	director.annex.completed = true
 	director.settle_annex()

@@ -5,6 +5,7 @@ const Assembly = preload("res://scripts/hall_works.gd")
 const ASSEMBLIES := {
 	"labyrinth":preload("res://scripts/index_gates.gd"),
 	"masks":preload("res://scripts/mask_house.gd"),
+	"threads":preload("res://scripts/sewing_table.gd"),
 }
 var works: Assembly
 const Fittings = preload("res://scripts/fittings.gd")
@@ -25,8 +26,9 @@ var previous_errors := 0
 var previous_feedback := ""
 var last_kinds: Array[String] = []
 var drive: MeshInstance3D
-var sled: Node3D
 var layout: Node3D
+var floor_span := 0.
+var finish: Material
 var cover: Array[Rect2] = []
 var banks: Array[MeshInstance3D] = []
 
@@ -45,7 +47,6 @@ func start_layout() -> void:
 		remove_child(layout)
 		layout.queue_free()
 		drive = null
-		sled = null
 		banks.clear()
 		previous_stage = 0
 		previous_errors = 0
@@ -62,6 +63,8 @@ func start_layout() -> void:
 	if ASSEMBLIES.has(rules.trial_id):
 		works = ASSEMBLIES[rules.trial_id].new(self)
 		works.configure()
+	if works==null or not works.lay_deck():
+		arena.box(Vector3(0,-.5,0),Vector3(floor_span,1,32),finish,true,layout)
 	var contacts := preload("res://scripts/contact_shade.gd").new()
 	for area in cover:
 		if area.size.y<.5:
@@ -83,9 +86,8 @@ func _shell() -> void:
 		passage.build(self,game.contract)
 		span = 2.0*(passage.width+1)
 		tint = Color(Passage.Plan.TINT[game.contract])
-	var floor_span: float = span if passage == null else 2.0*Passage.Plan.WIDTH[passage.id]
-	var finish: Material = m.floor if passage == null else passage.flooring
-	arena.box(Vector3(0,-0.5,0),Vector3(floor_span,1,32),finish,true,self)
+	floor_span = span if passage == null else 2.0*Passage.Plan.WIDTH[passage.id]
+	finish = m.floor if passage == null else passage.flooring
 	arena.box(Vector3(0,7,0),Vector3(span,0.4,32),m.dark,false,self)
 	for signum: int in [-1,1]:
 		if passage == null:
@@ -156,14 +158,6 @@ func _build_layout(m: Dictionary) -> void:
 				arena.box(Vector3(side*9.3,3.12,z),Vector3(0.65,0.12,3.36),m.iron,false,layout)
 	for i in range(4 if rules.trial_id in ["labyrinth","glass"] else 3):
 		banks.append(arena.sphere(Vector3(i*0.68-0.8,3.7,-15.21),0.17,m.iron,layout))
-	if rules.trial_id == "threads":
-		sled = Node3D.new()
-		layout.add_child(sled)
-		arena.box(Vector3(0,0.17,0),Vector3(1.05,0.12,1.52),m.iron,false,sled)
-		arena.box(Vector3(0,0.4,0),Vector3(0.82,0.37,1.28),m.dark,false,sled)
-		for side in [-1,1]:
-			arena.box(Vector3(0.41*side,0.09,0),Vector3(0.11,0.18,1.68),m.brass,false,sled)
-			arena.box(Vector3(0,0.41,0.38*side),Vector3(0.85,0.41,0.09),m.brass,false,sled)
 	if rules.trial_id in ["spiral","carousel"]:
 		arena.ring(Vector3(0,0.03,0),6.89,7.05,m.brass,layout)
 		if rules.trial_id == "carousel":
@@ -288,7 +282,7 @@ func _cue(kind: String, origin: Vector3) -> void:
 		"gust": game.soundscape.play_at("duct",source,1.38,-9)
 		"intake": game.soundscape.play_at("intake",source,1.,-11)
 		"shift": game.soundscape.play_at("portcullis",source,1.,-11)
-		"throat","strap","craquelure": game.soundscape.play_at(kind,source,1.,-11)
+		"throat","strap","craquelure","towpin","twist","shuttle","haulback": game.soundscape.play_at(kind,source,1.,-11)
 		"cut": game.soundscape.play_at("cut",source,0.91,-8)
 
 
@@ -308,8 +302,6 @@ func occupies_floor(at: Vector3) -> bool:
 
 
 func _refresh(elapsed := 0.) -> void:
-	if sled != null:
-		sled.position = rules.sled_position()
 	points = rules.stations()
 	if drive != null and not points.is_empty():
 		var arm: Vector3 = points[0].position
@@ -379,6 +371,10 @@ func _nearest(actor: EyesSurvivor) -> int:
 
 func prompt() -> String:
 	var index := _nearest(game.player)
+	if works!=null:
+		var action := works.hint(index)
+		if not action.is_empty():
+			return action
 	if index < 0:
 		return "TAB   /   Locate the apparatus"
 	if rules.faces!=null and index<3:
@@ -396,6 +392,14 @@ func _admitted(actor: EyesSurvivor) -> bool:
 	if game.director.is_practice():
 		return game.director.practice.active
 	return game.director.phase == "hunt" and game.inspection != null and actor == game.inspection.operator
+
+
+func alternate(actor: EyesSurvivor) -> void:
+	if works==null or rules.completed or not _admitted(actor) or (game.inspection!=null and game.inspection.travelling):
+		return
+	points = rules.stations()
+	if works.alternate(actor,_nearest(actor)):
+		_present(false)
 
 
 func interact(actor: EyesSurvivor = null) -> void:
@@ -423,8 +427,12 @@ func advance(delta: float, actor: EyesSurvivor = null) -> void:
 		return
 	# A movement sample can finish a trial between station interactions.
 	# The rules ignore further steps but the director still needs the result.
+	if works!=null:
+		works.sample(actor,delta)
 	var speed := Vector2(actor.velocity.x,actor.velocity.z).length()
 	rules.step(delta,to_local(actor.global_position),actor.crouching,speed,actor.bot_hold if actor.is_bot else actor.held("interact"))
+	if works!=null:
+		works.resolve(actor)
 	_present(false,delta)
 
 
@@ -439,7 +447,7 @@ func _present(used: bool, delta := 0.) -> void:
 		game.soundscape.play("fail")
 	elif rules.stage > previous_stage:
 		game.soundscape.play("checkpoint")
-	elif used and rules.faces==null:
+	elif used and rules.faces==null and rules.tow==null:
 		game.soundscape.play("pickup",0.76,-15)
 	if not rules.feedback.is_empty() and (rules.feedback != previous_feedback or rules.errors != previous_errors):
 		game.ui.toast(rules.feedback,2.0)

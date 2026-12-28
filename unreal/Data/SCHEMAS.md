@@ -480,6 +480,32 @@ Create **ST_FuneralMaskRow** for 3 rows.
 | CrackedSeconds | Float |
 | BiteHp | Float |
 
+## [DT_TowBanks](DT_TowBanks.csv)
+
+Create **ST_TowBankRow** for 4 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| Ordinal | Integer |
+| XCm | Float |
+| YCm | Float |
+| ReachCm | Float |
+| SlackCm | Float |
+| TautCm | Float |
+| OverloadCm | Float |
+| ReleaseCm | Float |
+| StrainSeconds | Float |
+| InjuryHp | Float |
+| SledCmPerSec | Float |
+| ReelCmPerSec | Float |
+| ReelSeconds | Float |
+| SeekSeconds | Float |
+| LiftSeconds | Float |
+| TrayDepthCm | Float |
+| TrayPeriodSeconds | Float |
+| WarningSeconds | Float |
+| SweepSeconds | Float |
+
 ## [DT_EyePowers](DT_EyePowers.csv)
 
 Create **ST_EyePowerRow** for 6 rows.
@@ -581,7 +607,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 119 rows.
+Create **ST_SoundCueRow** for 123 rows.
 
 | Member | Blueprint type |
 | --- | --- |
