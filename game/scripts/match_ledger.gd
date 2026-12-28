@@ -18,6 +18,29 @@ var recovery := false
 var distracted := false
 var settled := false
 
+# Review-only counters. They never add merit and contain no locations or IDs.
+var dwell := PackedFloat64Array([0.0,0.0,0.0,0.0])
+var under_pressure := 0.0
+var contested_trials := {}
+var no_angle := 0
+var no_subject := 0
+var evaded := 0
+var disarmed := 0
+
+
+func watch(socket: int, delta: float, visible: bool) -> void:
+	if settled or socket<0 or socket>=4 or delta<=0.0:
+		return
+	dwell[socket] += delta
+	if visible:
+		under_pressure += delta
+
+
+func review() -> Dictionary:
+	return {"dwell":Array(dwell).map(func(t): return roundi(t)),
+		"pressure":roundi(under_pressure),"contested":contested_trials.size(),
+		"no_angle":no_angle,"no_subject":no_subject,"evaded":evaded,"disarmed":disarmed}
+
 
 func record_pressure(actor_id: int, socket: int, prediction := false) -> void:
 	if settled:

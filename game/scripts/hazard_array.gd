@@ -118,6 +118,8 @@ func probe(at: Vector3) -> bool:
 
 func _neutralize(index: int, action: String) -> void:
 	var t: Dictionary = game.traps[index]
+	if game.mode=="eye":
+		game.ledger.disarmed += 1
 	last_counter = action
 	last_id = index
 	t.state = "cooling"

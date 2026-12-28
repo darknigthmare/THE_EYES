@@ -941,6 +941,13 @@ func show_ledger(report: Dictionary) -> void:
 	value += preload("res://scripts/witness_accounts.gd").reaction(report)
 	if not report.eye:
 		value += "\nUnder the gaze   /   %ds" % report.gaze_seconds
+		if report.has("tactics"):
+			value += "     ·     Searches by sound   %d     ·     Predicted turns   %d"%[report.tactics.noise_searches,report.tactics.learned_turns]
+	elif report.has("vision"):
+		var view: Dictionary = report.vision
+		value += "\n\nTime on watch    /    North %ds     East %ds     South %ds     West %ds"%view.dwell
+		value += "\nPressure   %ds     ·     Trials contested   %d/3     ·     Plates avoided   %d     ·     Disarmed   %d"%[view.pressure,view.contested,view.evaded,view.disarmed]
+		value += "\nBlocked plate angles   %d     ·     No target   %d"%[view.no_angle,view.no_subject]
 	if report.deal != "none":
 		value += "\nPrivate offer   /   "+report.deal.capitalize()
 	var advance: bool = report.won and (report.kind=="endless" or report.kind=="campaign" and report.stage<4)

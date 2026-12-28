@@ -2,6 +2,8 @@ extends Node3D
 ## The playable local slice. TrialDirector owns match authority; this scene
 ## verifies world interactions, simulates physical actors and presents feedback.
 
+const Strategy = preload("res://scripts/eye_strategy.gd")
+var strategy: Strategy
 const Powers = preload("res://scripts/eye_powers.gd")
 var powers: Powers
 const Hazards = preload("res://scripts/hazard_array.gd")
@@ -380,6 +382,9 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	if contract == "inspection" or TrialSet.Realm.NAMES.has(contract):
 		inspection = InspectionMatch.new()
 		inspection.configure(self)
+	if director.extended and mode=="survivor":
+		strategy = Strategy.new()
+		strategy.memory.visit(0)
 	soundscape.set_room(hall if hall != null else arena,contract)
 	_set_socket(0,true)
 	for eye in arena.eyes:
@@ -473,6 +478,7 @@ func _release_gameplay_input() -> void:
 			Input.action_release(action)
 
 func _cleanup_match() -> void:
+	strategy = null
 	if hazards!=null:
 		hazards.hide()
 		hazards.queue_free()
@@ -856,6 +862,9 @@ func _update_eye_ai(delta: float) -> void:
 	if squad_world != null:
 		observed = _perceived_squad_target()
 	var visible_player = observed != null and not observed.eliminated and not observed.downed and eye_sees(observed.target_point())
+	if strategy!=null:
+		strategy.step(self,delta,observed if visible_player else null)
+		return
 	var anticipate := director.difficulty != "story"
 	if anticipate and visible_player:
 		tracking.see(observed.get_instance_id(),observed.global_position,delta)
@@ -936,6 +945,15 @@ func _perceived_squad_target() -> EyesSurvivor:
 		if not squad_world.eligible(actor) or not eye_sees(actor.target_point()):
 			continue
 		var candidate = actor.gaze-eye_origin().distance_to(actor.target_point())*0.15
+		if strategy!=null:
+			if actor.respawn_shield>0 or not _away_from_start(actor):
+				continue
+			if strategy.memory.resting(actor.get_instance_id()):
+				candidate -= 150.0
+			if actor.carrying>=0 or trial_world.has_cargo(actor) or _at_unsealed_desk(actor):
+				candidate += 9.0
+			if strategy.memory.subject==actor.get_instance_id():
+				candidate += 6.0
 		if candidate > score:
 			score = candidate
 			selected = actor
@@ -944,6 +962,23 @@ func _perceived_squad_target() -> EyesSurvivor:
 func _away_from_start(actor: EyesSurvivor) -> bool:
 	var start: Vector3 = hall.to_global(TrialSet.Annex.SPAWN) if hall!=null else EyesArena.SPAWN
 	return start.distance_squared_to(actor.global_position)>16.0
+
+func _contest_near(actor: EyesSurvivor) -> void:
+	if director.phase!="hunt":
+		return
+	if hall!=null:
+		if inspection==null or inspection.travelling or inspection.operator!=actor:
+			return
+		var point := hall.to_local(actor.global_position)
+		for desk in hall.points:
+			if point.distance_squared_to(desk.position)<12.25:
+				ledger.contested_trials[hall.rules.trial_id] = true
+				return
+		return
+	for key in EyesArena.STATIONS:
+		if not director.seals.get(key,true) and actor.global_position.distance_squared_to(EyesArena.STATIONS[key])<8.5:
+			ledger.contested_trials[director.trial_for_slot(key)] = true
+
 
 func _at_unsealed_desk(actor: EyesSurvivor) -> bool:
 	if hall!=null:
@@ -955,8 +990,11 @@ func _at_unsealed_desk(actor: EyesSurvivor) -> bool:
 
 func _update_gaze(delta: float) -> void:
 	if director.phase == "preparation" or socket_warning_left > 0:
+		if mode=="eye" and director.is_live():
+			ledger.watch(director.eye_socket,delta,false)
 		player_seen = false
 		return
+	var held_sight := false
 	var was_seen := player_seen
 	player_seen = false
 	for a in actors:
@@ -980,6 +1018,9 @@ func _update_gaze(delta: float) -> void:
 			else:
 				gain *= 1.25 if director.difficulty == "story" else 1.7
 		if seen:
+			if mode=="eye" and _away_from_start(a):
+				held_sight = true
+				_contest_near(a)
 			if director.extended and _away_from_start(a):
 				director.notice(id,delta,a.carrying>=0 or trial_world.has_cargo(a) or _at_unsealed_desk(a))
 			if a.gaze <= 0.1:
@@ -990,6 +1031,8 @@ func _update_gaze(delta: float) -> void:
 		if a.gaze >= 100.0:
 			a.gaze = 35.0
 			_hurt(a,{"story":22.0,"standard":30.0,"ruthless":40.0}[director.difficulty],"The gaze found you. Break line of sight.")
+	if mode=="eye":
+		ledger.watch(director.eye_socket,delta,held_sight)
 	if player_seen != was_seen and not punishment and not player.downed and not player.eliminated:
 		soundscape.play("sight" if player_seen else "hidden",1.0,-17)
 
@@ -1084,6 +1127,8 @@ func _update_traps(delta: float) -> void:
 		elif t.state == "active":
 			hazards.resolve(i,delta)
 			if t.left <= TrialDirector.EPSILON:
+				if mode=="eye" and t.hit.is_empty() and t.get("kind","")!="rewind":
+					ledger.evaded += 1
 				t.state = "cooling"
 				t.left = Hazards.COOL
 				hazards.clear(i)
@@ -1092,13 +1137,13 @@ func _update_traps(delta: float) -> void:
 		elif t.state == "cooling" and t.left <= TrialDirector.EPSILON:
 			t.state = "idle"
 
-func _aimed_trap() -> int:
+func _aimed_trap(require_clear := true) -> int:
 	var result = -1
 	var best: float = 0.975
 	for i in range(trap_points.size()):
 		var p = trap_points[i]+Vector3.UP*0.2
 		var alignment = eye_forward.dot((p-eye_origin()).normalized())
-		if alignment > best and eye_sees(p):
+		if alignment > best and (not require_clear or eye_sees(p)):
 			best = alignment
 			result = i
 	return result
@@ -1118,6 +1163,12 @@ func _aimed_actor() -> EyesSurvivor:
 func _eye_trap_input() -> void:
 	var index = _aimed_trap()
 	if index < 0:
+		# Plates are public map objects. Never run this diagnostic on an
+		# occluded survivor, even after the clock has stopped.
+		if _aimed_trap(false)>=0:
+			ledger.no_angle += 1
+		else:
+			ledger.no_subject += 1
 		ui.toast("Aim at a visible brass floor trap.",2.0)
 	elif hazards.types[index]=="rewind" and not director.can_rewind():
 		ui.toast("The Relay needs unbanked, unbraced work.",2.2)
@@ -1127,6 +1178,7 @@ func _eye_trap_input() -> void:
 func _eye_mark_input() -> void:
 	var target = _aimed_actor()
 	if target == null:
+		ledger.no_subject += 1
 		ui.toast("Focus a visible survivor to mark them.",2)
 	elif not _mark(target):
 		ui.toast("Mark needs 20 energy and a ready cooldown.",2)
@@ -1151,6 +1203,7 @@ func _aimed_floor() -> Dictionary:
 func _eye_summon_input() -> void:
 	var hit := _aimed_floor()
 	if hit.is_empty():
+		ledger.no_subject += 1
 		ui.toast("Aim at an open floor area to call a shadow.",2.5)
 		return
 	if not _summon(hit.position):
@@ -1164,6 +1217,9 @@ func _summon_status(point: Vector3, preview: bool) -> String:
 		ground = hall.passage.floor_height(point)
 	if absf(point.y-ground) > 0.3 or (inspection == null and (absf(point.x) > 24 or absf(point.z) > 21)):
 		return "range"
+	var exit_at: Vector3 = inspection.exit_point if inspection!=null else EyesArena.EXIT_POSITION
+	if (exit_at-point).slide(Vector3.UP).length()<2.4:
+		return "blocked"
 	var cell = Vector2i(roundi(point.x),roundi(point.z))
 	if not navigation.is_in_boundsv(cell) or navigation.is_point_solid(cell):
 		return "blocked"
@@ -1218,6 +1274,8 @@ func _hurt(actor: EyesSurvivor, amount: float, reason: String, prediction := fal
 		squad_world.interrupt_actor(actor)
 	if mode == "eye":
 		ledger.record_pressure(actor.get_instance_id(),source_socket if source_socket>=0 else director.eye_socket,prediction)
+	if strategy!=null and eye_sees(actor.target_point()):
+		strategy.memory.setback(actor.get_instance_id(),director.difficulty=="story")
 	metrics.wounds += 1
 	if actor == player or mode == "eye" and eye_sees(actor.target_point()):
 		soundscape.play("hurt")
@@ -1598,6 +1656,8 @@ func _update_bots(delta: float, integrate_relay: bool = true) -> float:
 	return relay_rate
 
 func _start_punishment() -> void:
+	if strategy!=null:
+		strategy.clear_contact(self)
 	tracking.clear()
 	marked_until.erase(player.get_instance_id())
 	if kit!=null:
@@ -1874,6 +1934,11 @@ func _end_match(payload: Dictionary) -> void:
 	if not report.is_empty():
 		report.seed = session_rules.get("seed",seed_value)
 		report.gaze_seconds = roundi(guidance.under_gaze) if guidance != null else 0
+		if report.eye:
+			report.vision = ledger.review()
+		if strategy!=null:
+			report.tactics = {"decisions":strategy.decisions,"learned_turns":strategy.turns,"noise_searches":strategy.diversions,
+				"reasons":strategy.reasons.duplicate()}
 		var stored := chronicle.enter_result(report,qa_capture.is_empty() and not profiling)
 		report.storage_error = "" if stored else chronicle.last_error
 		if report.kind == "endless":

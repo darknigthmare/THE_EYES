@@ -62,6 +62,32 @@ func _run() -> void:
 	game.gloves.action_left = 0.7
 	game.gloves.step(game.player,0.5,false,false,false)
 	await _capture("use")
+	game._return_to_menu()
+	var seated := preload("res://scripts/observance_rules.gd").preset("custom",181)
+	seated.eye = "human"
+	seated.recovery = "final"
+	game.start_observance(seated,"Keeper",false)
+	game.director.step(25.0)
+	# Presentation fixtures only. Advance the real time limit and drive
+	# all three seal transitions below so both halves of each report agree.
+	for i in 4:
+		game.ledger.watch(i,150.0+20*i,i!=2)
+		game.ledger.record_pressure(i,i,i==1)
+	game.elapsed = 745.0
+	game.director.step(720.0)
+	await _capture("watch-report")
+	game._return_to_menu()
+	game.start_observance(preload("res://scripts/observance_rules.gd").preset("endless",181),"Keeper",true)
+	game.director.step(25.0)
+	game.elapsed = 148.0
+	game.director.step(123)
+	for slot in game.director.seals:
+		game.director._complete_seal(slot)
+	game.ledger.rescued[4] = true
+	game.ledger.helped = true
+	game.ledger.crossed = true
+	game.director.register_escape()
+	await _capture("regroup")
 	await _finish()
 
 

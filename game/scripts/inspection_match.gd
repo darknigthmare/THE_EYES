@@ -56,6 +56,8 @@ func shutdown() -> void:
 
 
 func _begin_leg() -> void:
+	if game.strategy!=null:
+		game.strategy.clear_contact(game)
 	var grid := AStarGrid2D.new()
 	var centre := Vector2i(int(hall.position.x),int(hall.position.z))
 	var span := hall.passage.width-1 if hall.passage != null else 10

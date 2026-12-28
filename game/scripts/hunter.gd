@@ -36,6 +36,10 @@ var observed := 0
 var steps := 0.0
 var hits := 0
 var aimed := false
+var stalled := 0.0
+var check_position := Vector3.ZERO
+var flanking := false
+var handed_off := 0
 
 
 func setup(controller, point: Vector3, species: String) -> void:
@@ -45,6 +49,7 @@ func setup(controller, point: Vector3, species: String) -> void:
 	collision_mask = 1
 	global_position = point+Vector3.UP*0.06
 	evidence = point
+	check_position = global_position
 	var col := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.35
@@ -135,8 +140,28 @@ func _exposed(delta: float) -> bool:
 	return false
 
 
+# Only competing claims are shared. Each hunter still needs its own
+# visual (and, for a Listener, acoustic) evidence of every candidate.
+func _claim(actor: EyesSurvivor) -> String:
+	if not game.director.extended:
+		return ""
+	var claimed := false
+	for entry in game.shadows:
+		var other = entry.node
+		if other==self or not is_instance_valid(other):
+			continue
+		if other.locked==actor and other.state in ["windup","strike","thread"]:
+			return "committed"
+		if other.state=="stalk" and other.observed==actor.get_instance_id():
+			claimed = true
+	return "pursued" if claimed else ""
+
+
 func _perceive() -> EyesSurvivor:
 	var nearest := 14.0
+	var reserve: EyesSurvivor
+	var reserve_distance := 14.0
+	flanking = false
 	var choice: EyesSurvivor
 	for actor in game.actors:
 		if not _valid(actor):
@@ -156,9 +181,24 @@ func _perceive() -> EyesSurvivor:
 				continue
 		elif distance > 4.4 and (-global_basis.z).dot(offset.normalized()) < 0.14:
 			continue
-		if _clear(actor):
-			choice = actor
-			nearest = distance
+		if not _clear(actor):
+			continue
+		match _claim(actor):
+			"committed":
+				handed_off += 1
+			"pursued":
+				if distance<reserve_distance:
+					reserve_distance = distance
+					reserve = actor
+			_:
+				choice = actor
+				nearest = distance
+	if reserve!=null:
+		if choice!=null:
+			handed_off += 1
+		else:
+			flanking = kind not in ["Listener","Usher"] and reserve_distance>4.8
+			return reserve
 	return choice
 
 
@@ -188,6 +228,18 @@ func _plan() -> void:
 		var intercept := evidence
 		if same and heading.length() > 0.23 and game.director.difficulty != "story" and kind != "Listener":
 			intercept += (heading*2.3).limit_length(2.4)
+		if flanking:
+			# Opposite approaches for two independent sightings. Decline
+			# lateral routes through a solid cell or an unseen wall.
+			var flank := Vector3.UP.cross(sample-global_position).normalized()
+			if game.shadows[0].node!=self:
+				flank = -flank
+			var turn := intercept+flank*1.93
+			var cell := Vector2i(roundi(turn.x),roundi(turn.z))
+			if game.navigation.is_in_boundsv(cell) and not game.navigation.is_point_solid(cell) and game.has_sight(sample+Vector3.UP,turn+Vector3.UP):
+				intercept = turn
+			else:
+				flanking = false
 		route.path = game._path(global_position,intercept)
 		route.index = 0
 	elif state != "ambush":
@@ -203,6 +255,14 @@ func _plan() -> void:
 
 
 func _prepare(actor: EyesSurvivor) -> void:
+	if game.director.extended:
+		# Never add a second unavoidable timing instruction to a plate.
+		if _claim(actor)=="committed":
+			return
+		for i in game.traps.size():
+			if game.traps[i].state in ["warning","active"] and game._in_trap(actor,i):
+				_enter("ambush",0.48)
+				return
 	if kind == "Seamstress":
 		var across := Vector3.UP.cross(actor.global_position-global_position).normalized()
 		if across.length_squared() < 0.1:
@@ -361,6 +421,8 @@ func advance(delta: float) -> bool:
 			motion = _stalk(delta)
 	velocity = motion+Vector3.DOWN*2.0
 	move_and_slide()
+	if game.director.extended:
+		_check_progress(delta)
 	# Follow the contact plane, even while the hunter turns to track a victim.
 	# The radius is measured in world space, just like the contact check.
 	if is_on_floor() and (signal_ring.visible or anchor.visible or state == "windup"):
@@ -377,6 +439,18 @@ func advance(delta: float) -> bool:
 		anchor.hide()
 	form.pose(delta,motion.length(),state,progress,game.arena.reduced_motion)
 	return true
+
+func _check_progress(delta: float) -> void:
+	if state not in ["stalk","search"] or kind=="Usher" or (evidence-global_position).slide(Vector3.UP).length()<1.45 \
+			or (global_position-check_position).slide(Vector3.UP).length()>0.68:
+		stalled = 0.0
+		check_position = global_position
+		return
+	stalled += delta
+	if stalled>=3.1:
+		# A broken path costs the summon. Never warp a body into range.
+		_enter("dissolve",0.45)
+
 
 func _direction(offset: Vector3) -> String:
 	if absf(offset.x) > absf(offset.z):
