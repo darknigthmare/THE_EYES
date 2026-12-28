@@ -71,7 +71,9 @@ func _run() -> void:
 		var items: Array = ["whisper"] if contract == "first" else (["crown","ember"] if contract == "second" else ["cell"])
 		for item in items:
 			match item:
-				"whisper": game.player.carrying = 1
+				"whisper":
+					game.player.global_position = game._mote_position(1)+Vector3.BACK
+					_check(game._pickup(game.player,1),"take an owned whisper")
 				"crown": _check(state.pickup_relic(id,4),"pick up crown")
 				"ember": _check(state.take_ember(id),"pick up ember")
 				"cell": _check(state.third.pickup_cell(id,0),"pick up lantern")

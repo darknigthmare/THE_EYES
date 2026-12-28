@@ -51,14 +51,17 @@ func _run() -> void:
 	game.director.step(8.0)
 	game.ui.toast("",0)
 	game.player.respawn_shield = 0.0
-	game.player.carrying = 0
+	var initial: Vector3 = game.player.global_position
+	game.player.global_position = game._mote_position(0)+Vector3.BACK
+	game._pickup(game.player,0)
+	game.player.global_position = initial
 	game.gloves.show_cargo(game.trial_world.cargo_source(game.player))
 	for fov in [65,79,100]:
 		game.player.camera.fov = fov
 		game.gloves.step(game.player,0.5,true,false,false)
 		await _capture("carry-%d" % fov)
 	game.player.camera.fov = 79
-	game.player.carrying = -1
+	game.trial_world.release(game.player)
 	game.gloves.action_left = 0.7
 	game.gloves.step(game.player,0.5,false,false,false)
 	await _capture("use")
