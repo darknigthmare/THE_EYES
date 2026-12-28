@@ -36,6 +36,7 @@ func fit(actor: EyesSurvivor) -> void:
 		_sew(forearm,[[-0.198,0.056,0.058],[-0.184,0.056,0.059]],trim)
 		if side < 0:
 			_cuff(forearm,role)
+			_oval(forearm,Vector3(0,-0.23,-0.048),Vector3(0.012,0.012,0.005),EyesArena.material(Color(actor.params.color,0.82),0.4,0.31))
 		_glove(forearm,side)
 	_bind_costume(key)
 	add_child(cargo)

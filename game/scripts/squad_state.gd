@@ -7,6 +7,7 @@ extends RefCounted
 
 signal event_raised(kind: String, payload: Dictionary)
 
+var rescue_allowed := true
 const BLEED_SECONDS: float = 35.0
 const REVIVE_SECONDS: float = 6.0
 const REVIVE_HEALTH: float = 35.0
@@ -45,7 +46,9 @@ func set_live(value: bool) -> void:
 func fall(actor_id: int) -> bool:
 	if not live or not is_active(actor_id):
 		return false
-	if int(members[actor_id]["recoveries"]) > 0:
+	if not rescue_allowed:
+		_eliminate_members([actor_id],"final_fall")
+	elif int(members[actor_id]["recoveries"]) > 0:
 		_eliminate_members([actor_id], "second_fall")
 	else:
 		members[actor_id]["state"] = "downed"

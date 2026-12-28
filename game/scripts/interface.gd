@@ -1,6 +1,8 @@
 class_name EyesInterface
 extends CanvasLayer
 
+signal register_requested
+signal continue_requested
 signal start_requested(mode: String, archetype: String, difficulty: String, seed_value: int, contract: String)
 signal resume_requested
 signal menu_requested
@@ -41,6 +43,10 @@ var help_panel: Control
 var title_font: Font = preload("res://assets/fonts/ObservanceSerif.ttf")
 var text_font: Font = preload("res://assets/fonts/Interface.ttf")
 var mono_font: Font = preload("res://assets/fonts/Readout.ttf")
+var register_view := preload("res://scripts/register_ui.gd").new()
+var ledger_label: Label
+var result_return: Button
+var continue_button: Button
 var role_select: OptionButton
 var difficulty_select: OptionButton
 var seed_select: SpinBox
@@ -57,6 +63,8 @@ var health_label: Label
 var gaze_label: Label
 var ability_label: Label
 var objective_label: Label
+var guidance_panel: Panel
+var guidance_label: Label
 var objective_detail_panel: Panel
 var hint_label: Label
 var notification: Label
@@ -94,6 +102,7 @@ var map_cover: Array = []
 var map_plates: Array = []
 var map_hazards: Array = []
 var is_eye_mode: bool = false
+var squad_size := 5
 var squad_enabled: bool = false
 var squad_panel: Panel
 var squad_order_label: Label
@@ -142,6 +151,7 @@ func _ready() -> void:
 	veil.material = overlay_material
 	root.add_child(veil)
 	_build_menu()
+	register_view.build(self)
 	_build_hud()
 	_build_pause()
 	_build_echo()
@@ -152,7 +162,7 @@ func _ready() -> void:
 	_build_help()
 	pause_panel.visibility_changed.connect(_sync_practice_visibility)
 	help_panel.visibility_changed.connect(_sync_practice_visibility)
-	for view: Control in [menu, hud, pause_panel, echo_panel, result_panel, help_panel, practice_view.catalog_panel, practice_view.result_panel]:
+	for view: Control in [menu, register_view.sheet, hud, pause_panel, echo_panel, result_panel, help_panel, practice_view.catalog_panel, practice_view.result_panel]:
 		view.visibility_changed.connect(_refresh_visible_panel.bind(view))
 	get_viewport().size_changed.connect(_fit_screen)
 	_fit_screen()
@@ -329,10 +339,10 @@ func _build_menu() -> void:
 	button(menu,"SETTINGS",Vector2(350,787),Vector2(288,43)).pressed.connect(func(): pause_panel.show())
 	label(menu,"PLAYABLE GODOT PROTOTYPE  /  0.8.0  /  ENGLISH",Vector2(68,853),Vector2(760,25),11,MUTED,mono_font)
 	var workshop = panel(menu,Vector2(875,295),Vector2(502,207),Color(0.03,0.07,0.09,0.92),Color("658675"))
-	label(workshop,"FIRST TIME IN THE CHAMBER?",Vector2(24,18),Vector2(454,24),12,MINT,mono_font)
-	var workshop_copy = label(workshop,"Practise all 25 trials at your own pace.\nNo Eye. No countdown. A local notebook.",Vector2(24,58),Vector2(454,58),18,PAPER)
-	workshop_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	button(workshop,"ENTER THE TRIAL WORKSHOP   →",Vector2(24,137),Vector2(454,46),true).pressed.connect(func(): practice_catalog_requested.emit())
+	label(workshop,"CAMPAIGN    /    CHALLENGES    /    ARCHIVE",Vector2(24,16),Vector2(454,24),12,MINT,mono_font)
+	button(workshop,"OPEN THE REGISTER    →",Vector2(24,54),Vector2(454,51),true).pressed.connect(func(): register_requested.emit())
+	button(workshop,"TRIAL WORKSHOP    /    ALL 25    →",Vector2(24,117),Vector2(454,48)).pressed.connect(func(): practice_catalog_requested.emit())
+	label(workshop,"Practise without an Eye or a countdown.",Vector2(24,173),Vector2(452,22),13,MUTED)
 	var contract_panel = panel(menu,Vector2(875,538),Vector2(502,282),Color(0.03,0.07,0.09,0.92),Color("54635c"))
 	label(contract_panel,"CHOOSE YOUR OBSERVANCE",Vector2(24,20),Vector2(454,25),13,GOLD,mono_font)
 	var titles: Array[String] = ["First Observance","Second Observance","Seeded Mix","Third Observance","The Inspection"]
@@ -427,6 +437,12 @@ func _build_hud() -> void:
 	objective_label = label(objective_detail_panel,"",Vector2(16,12),Vector2(456,74),15,MUTED)
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	objective_label.set_deferred("size",Vector2(456,74))
+	guidance_panel = panel(hud,Vector2(36,407),Vector2(344,158),Color("0f1919ed"),Color("665b48"))
+	guidance_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	guidance_label = label(guidance_panel,"",Vector2(14,11),Vector2(316,135),15,GOLD)
+	guidance_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	guidance_label.set_deferred("size",Vector2(316,135))
+	guidance_panel.hide()
 	var bottom = panel(hud,Vector2(36,744),Vector2(334,116),Color(0.025,0.06,0.075,0.85),Color("344a4e"))
 	health_label = label(bottom,"VITALITY  100",Vector2(16,12),Vector2(270,20),11,PAPER,mono_font)
 	health_bar = _bar(bottom,Vector2(16,39),Vector2(300,5),MINT)
@@ -521,7 +537,12 @@ func _update_commands(aim: Dictionary, energy: float) -> void:
 		var status = "READY"
 		var color = MINT
 		var charge = minf(1.0-left/float(spec.cooldown),energy/float(spec.cost))
-		if aim.phase not in ["hunt","escape"]:
+		var lesson: int = aim.get("lesson",0)
+		if lesson>0 and (power=="summon" or (power=="trap" and lesson<4) or (power=="mark" and lesson==4)):
+			status = "NOT IN LESSON"
+			color = MUTED
+			charge = 0.0
+		elif aim.phase not in ["hunt","escape"]:
 			status = "LOCKED"
 			color = MUTED
 			charge = 0.0
@@ -558,7 +579,7 @@ func _build_squad() -> void:
 	squad_order_label = label(squad_panel,"ORDER / WORK",Vector2(16,38),Vector2(306,23),11,PAPER,mono_font)
 	squad_keys_label = label(squad_panel,"B  Work    F  Follow    V  Hold",Vector2(16,65),Vector2(306,20),10,MINT,mono_font)
 	squad_status_label = label(squad_panel,"YOU + FOUR AI ALLIES",Vector2(16,89),Vector2(306,20),10,MUTED,mono_font)
-	for index in range(5):
+	for index in range(7):
 		var row_panel = panel(squad_panel,Vector2(12,118+index*72),Vector2(314,67),Color(0.065,0.115,0.135,0.8))
 		row_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var name_text = label(row_panel,"",Vector2(10,3),Vector2(214,22),13,PAPER)
@@ -602,7 +623,7 @@ func _refresh_mode_controls() -> void:
 	elif is_eye_mode:
 		controls_label.text = "1–4 / WHEEL  Socket    MOUSE  Aim    LMB  Trap    RMB  Mark    R  Creature    Q/A  Summon    TAB  Map    F1  Manual    ESC  Pause"
 	elif squad_enabled and squad_leader_state == "eliminated":
-		controls_label.text = "SPECTATING  /  1–4 or WHEEL  Watch an ally    TAB  Map    F1  Manual    ESC  Pause"
+		controls_label.text = "SPECTATING  /  1–%d or WHEEL  Watch an ally    TAB  Map    F1  Manual    ESC  Pause" % (squad_size-1)
 	elif squad_enabled and squad_leader_state == "downed":
 		controls_label.text = "DOWNED  /  A standing ally can rescue you before bleedout    TAB  Map    F1  Manual    ESC  Pause"
 	else:
@@ -630,6 +651,8 @@ func _squad_task_text(task: String) -> String:
 func update_squad(data: Dictionary) -> void:
 	if not is_instance_valid(squad_panel):
 		return
+	var members: Array = data.get("members",[])
+	squad_size = clampi(members.size(),5,7)
 	var order: String = str(data.get("order","work")).to_lower()
 	var orders = {"work":"WORK / Advance trials", "follow":"FOLLOW / Stay near you", "hold":"HOLD / Keep position"}
 	squad_order_label.text = str(orders.get(order,orders.work))
@@ -643,12 +666,19 @@ func update_squad(data: Dictionary) -> void:
 	else:
 		squad_status_label.text = "YOU + FOUR AI ALLIES"
 		squad_status_label.add_theme_color_override("font_color",MUTED)
-	var members: Array = data.get("members",[])
+	if squad_size > 5 and squad_leader_state not in ["downed","eliminated"]:
+		squad_status_label.text = "YOU + %d AI ALLIES" % (squad_size-1)
 	for index in range(squad_rows.size()):
 		var row: Dictionary = squad_rows[index]
 		if index >= members.size() or not (members[index] is Dictionary):
 			row.panel.hide()
 			continue
+		var compact := squad_size > 5
+		row.panel.position.y = 118+index*(52 if compact else 72)
+		row.panel.size.y = 49 if compact else 67
+		row.bar.position.y = 24 if compact else 29
+		row.detail.position.y = 27 if compact else 35
+		row.detail.size.y = 21 if compact else 30
 		var member: Dictionary = members[index]
 		var state: String = str(member.get("state","alive")).to_lower()
 		var archetype: String = str(member.get("archetype","Survivor"))
@@ -663,7 +693,7 @@ func update_squad(data: Dictionary) -> void:
 			color = GOLD
 			row.state.text = "DOWNED"
 			row.bar.value = progress*100.0
-			row.detail.text = "%s · %ds LEFT\nRESCUE %d%%" % [archetype,bleed,roundi(progress*100.0)]
+			row.detail.text = ("%s · %ds · HELP %d%%" if compact else "%s · %ds LEFT\nRESCUE %d%%") % [archetype,bleed,roundi(progress*100.0)]
 		elif state == "eliminated":
 			color = MUTED
 			row.state.text = "OUT"
@@ -677,7 +707,8 @@ func update_squad(data: Dictionary) -> void:
 		else:
 			row.state.text = "ALIVE"
 			row.bar.value = health
-			row.detail.text = "%s · %d HP\n%s" % [archetype,roundi(health),_squad_task_text(str(member.get("task","")))]
+			var task := _squad_task_text(str(member.get("task","")))
+			row.detail.text = ("%d HP · %s" % [roundi(health),task]) if compact else ("%s · %d HP\n%s" % [archetype,roundi(health),task])
 		row.state.add_theme_color_override("font_color",color)
 		row.fill.bg_color = color
 	var rescue_text: String = str(data.get("rescue_text",""))
@@ -823,7 +854,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			pause_panel.hide()
 			resume_requested.emit()
 			get_viewport().set_input_as_handled()
-		elif practice_view.catalog_panel.visible:
+		elif practice_view.catalog_panel.visible or register_view.sheet.visible:
 			menu_requested.emit()
 			get_viewport().set_input_as_handled()
 
@@ -853,14 +884,49 @@ func show_echo_step(index: int, text_value: String, interactive: bool) -> void:
 
 func _build_result() -> void:
 	result_panel = _full(root,Color(0.015,0.035,0.045,0.9))
-	var p = panel(result_panel,Vector2(310,175),Vector2(820,552),INK,Color("667064"))
+	var p = panel(result_panel,Vector2(256,67),Vector2(928,766),INK,Color("667064"))
 	label(p,"THE OBSERVANCE IS COMPLETE",Vector2(48,34),Vector2(724,26),12,GOLD,mono_font)
 	result_title = label(p,"YOU WERE UNSEEN",Vector2(44,90),Vector2(730,77),53,PAPER,title_font)
 	result_body = label(p,"",Vector2(48,190),Vector2(722,90),19,MUTED)
 	result_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	result_body.set_deferred("size",Vector2(722,90))
 	result_stats = label(p,"",Vector2(48,302),Vector2(722,74),13,GOLD,mono_font)
-	button(p,"ANOTHER OBSERVANCE",Vector2(48,421),Vector2(724,63),true).pressed.connect(func(): menu_requested.emit())
+	ledger_label = label(p,"",Vector2(48,383),Vector2(832,248),17,PAPER)
+	ledger_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ledger_label.set_deferred("size",Vector2(832,248))
+	result_return = button(p,"ANOTHER OBSERVANCE",Vector2(48,653),Vector2(391,63))
+	result_return.pressed.connect(func(): menu_requested.emit())
+	continue_button = button(p,"CONTINUE",Vector2(465,653),Vector2(415,63),true)
+	continue_button.pressed.connect(func(): continue_requested.emit())
+	continue_button.hide()
+
+func show_ledger(report: Dictionary) -> void:
+	if report.is_empty():
+		return
+	var sources := PackedStringArray()
+	for key in report.sources:
+		sources.append("%s +%d" % [key,report.sources[key]])
+	var value := "MERIT   /   +%d     %s\n\n" % [report.total,"   ·   ".join(sources)]
+	value += preload("res://scripts/witness_accounts.gd").reaction(report)
+	if not report.eye:
+		value += "\nUnder the gaze   /   %ds" % report.gaze_seconds
+	if report.deal != "none":
+		value += "\nPrivate offer   /   "+report.deal.capitalize()
+	var advance: bool = report.won and (report.kind=="endless" or report.kind=="campaign" and report.stage<4)
+	if report.kind == "endless":
+		value += "\n\nSET %d     /     BANKED %d" % [report.stage,report.bank]
+		if advance:
+			var next := preload("res://scripts/observance_rules.gd").preset("endless",report.seed,report.stage+1)
+			value += "\nNext   /   %s   ·   %ds   ·   seed %d   ·   tier %d" % [register_view.Rules.CARDS[next.contract],next.hunt,register_view.Rules.match_seed(next),register_view.Rules.tier(next)]
+	elif report.kind == "campaign" and report.won:
+		value += "\n\n"+register_view.Accounts.ACTS[report.stage-1].after
+	if not report.storage_error.is_empty():
+		value += "\nSession only   /   "+report.storage_error
+	ledger_label.text = value
+	result_return.text = "EXTRACT   /   MAIN MENU" if report.kind=="endless" and report.won else "MAIN MENU"
+	continue_button.visible = advance
+	continue_button.text = "CONTINUE   /   NEXT SET" if report.kind=="endless" else "READ THE NEXT ACT    →"
+	(continue_button if advance else result_return).grab_focus()
 
 func _build_help() -> void:
 	help_panel = _full(root,Color(0.01,0.025,0.035,0.96))
@@ -974,6 +1040,7 @@ func close_field_manual() -> void:
 		manual_menu_button.grab_focus.call_deferred()
 
 func show_menu() -> void:
+	register_view.close()
 	overlay_material.set_shader_parameter("blink",0.0)
 	is_eye_mode = false
 	_set_practice_enabled(false)
@@ -988,6 +1055,7 @@ func show_menu() -> void:
 	overlay_material.set_shader_parameter("danger",0.0)
 
 func show_game(eye_mode: bool) -> void:
+	register_view.close()
 	overlay_material.set_shader_parameter("blink",0.0)
 	map_route = PackedVector2Array()
 	_set_practice_enabled(false)
@@ -1120,7 +1188,12 @@ func update_hud(info: Dictionary) -> void:
 		stats_label.text = "%d FPS   /   %d DRAWS   /   3D %d%%" % [Engine.get_frames_per_second(),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),settings.scale_3d]
 	var seconds = maxi(0,ceili(info.time))
-	timer_label.text = "NO TIME LIMIT" if practice_enabled else "%02d:%02d" % [seconds/60,seconds%60]
+	var training: bool = info.get("training",false)
+	if training:
+		timer_label.add_theme_font_size_override("font_size",15)
+		controls_label.text = "1–4 / WHEEL  Socket     MOUSE  Aim     LMB  Trap     RMB  Mark     TAB  Map     ESC  Pause"
+	objective_box.visible = not training and not practice_enabled
+	timer_label.text = "NO TIME LIMIT" if practice_enabled or training else "%02d:%02d" % [seconds/60,seconds%60]
 	phase_label.text = "ONE TRIAL / NO EYE / YOUR OWN PACE" if practice_enabled else info.phase
 	health_label.text = info.health_text
 	health_bar.value = info.health
@@ -1138,6 +1211,8 @@ func update_hud(info: Dictionary) -> void:
 	if hunt_panel.visible:
 		hunt_prompt.text = attack.text
 		hunt_bar.value = attack.amount*100.0
+	guidance_label.text = info.get("guidance","")
+	guidance_panel.visible = not guidance_label.text.is_empty() and not minimap.visible
 	objective_label.text = info.objective
 	hint_label.text = info.hint
 	eye_label.text = "ACTIVE SOCKET  %02d  /  %s" % [info.socket+1,["NORTH","EAST","SOUTH","WEST"][info.socket]]
@@ -1246,6 +1321,8 @@ func show_result(won: bool, text_value: String, stats: String) -> void:
 	practice_view.hide_all()
 	echo_panel.hide()
 	result_panel.show()
+	ledger_label.text = ""
+	continue_button.hide()
 	result_title.text = ("THE GAZE PREVAILS" if is_eye_mode else "YOU WERE UNSEEN") if won else ("THEY BROKE YOUR GAZE" if is_eye_mode else "THE EYE REMEMBERS")
 	if squad_enabled and not is_eye_mode:
 		result_title.text = "YOUR SQUAD ESCAPED" if won else "THE SQUAD HAS FALLEN"

@@ -6,7 +6,7 @@ const SOCKETS := [Vector3(0,4.85,-14.5),Vector3(10,4.85,0),Vector3(0,4.85,14.5),
 const PLATES := [Vector3(-3,0,-10.5),Vector3(3,0,-10.5),Vector3(-3,0,-3.5),Vector3(3,0,-3.5),
 	Vector3(-3,0,3.5),Vector3(3,0,3.5),Vector3(-3,0,10.5),Vector3(3,0,10.5)]
 const EXIT := Vector3(0,0,-14.6)
-const FORMATION := [0.0,-2.0,2.0,-4.0,4.0]
+const FORMATION := [0.0,-2.0,2.0,-4.0,4.0,-6.0,6.0]
 
 var game
 var hall: Hall
@@ -162,6 +162,9 @@ func _escort(data: Dictionary, i: int, delta: float) -> void:
 	var destination := hall.to_global(Vector3(7.8 if i%2 else -7.8,0,6 if i<2 else -6))
 	if operator != null:
 		destination.z = clampf(operator.global_position.z+(3 if i<2 else -3),-13.0,13.0)
+	if i >= 4:
+		destination.x += 1.8 if i%2 == 0 else -1.8
+		destination.z = clampf(destination.z+2.6,-13.0,13.0)
 	_move(data,destination,delta)
 	for index in game.traps.size():
 		if game.traps[index].state == "warning" and game._in_trap(actor,index):
@@ -188,6 +191,7 @@ func _escape(actor: EyesSurvivor, delta: float) -> void:
 	var held := actor.is_bot or Input.is_action_pressed("interact")
 	holds[id] = float(holds.get(id,0.0))+delta if held and _at_door(actor) else 0.0
 	if holds[id] >= 1.5:
+		game.ledger.crossed = actor == game.player
 		director.register_escape()
 
 

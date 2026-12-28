@@ -6,6 +6,7 @@ extends RefCounted
 
 signal event_raised(kind: String, payload: Dictionary)
 
+const Lobby = preload("res://scripts/observance_rules.gd")
 const TrialSetRules = preload("res://scripts/trial_set.gd")
 const PracticeRules = preload("res://scripts/practice_state.gd")
 const PREPARATION_SECONDS: float = 8.0
@@ -26,6 +27,8 @@ const DIFFICULTY_SPECS: Dictionary = {
 	"ruthless": {"hunt": 360.0, "escape": 50.0},
 }
 
+var pressure_tier := 0
+var training := false
 var phase: String = "preparation"
 var mode: String = "survivor"
 var difficulty: String = "standard"
@@ -60,6 +63,14 @@ func configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_count
 	_configure(p_mode, p_difficulty, p_seed, survivor_count, p_contract)
 
 
+func configure_lobby(rules: Dictionary) -> bool:
+	if not Lobby.problem(rules).is_empty():
+		return false
+	var role := "eye" if rules.eye == "human" else "survivor"
+	_configure(role,rules.difficulty,Lobby.match_seed(rules),rules.count,rules.contract,"",rules)
+	return true
+
+
 func configure_practice(trial_id: String, p_seed: int) -> bool:
 	if TrialSetRules.slot_for_trial(trial_id).is_empty() or not TrialSetRules.valid_practice_seed(p_seed):
 		return false
@@ -76,17 +87,19 @@ func is_live() -> bool:
 	return phase == "hunt" or phase == "escape" or phase == "practice"
 
 
-func _configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_count: int, p_contract: String, practice_trial: String = "") -> void:
+func _configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_count: int, p_contract: String, practice_trial: String = "", lobby: Dictionary = {}) -> void:
 	mode = p_mode.to_lower() if p_mode.to_lower() in ["survivor", "eye"] else "survivor"
 	difficulty = p_difficulty.to_lower()
 	if not DIFFICULTY_SPECS.has(difficulty):
 		difficulty = "standard"
 	var settings: Dictionary = DIFFICULTY_SPECS[difficulty]
+	pressure_tier = Lobby.tier(lobby)
+	training = lobby.get("kind") == "training"
 	phase = "preparation"
 	winner = ""
-	time_left = float(settings["hunt"])
-	grace_left = PREPARATION_SECONDS
-	_escape_duration = float(settings["escape"])
+	time_left = float(lobby.get("hunt",settings["hunt"]))
+	grace_left = PREPARATION_SECONDS if lobby.is_empty() else (2.0 if lobby.kind == "training" else Lobby.PREP)
+	_escape_duration = float(settings["escape"]) if lobby.is_empty() else Lobby.ESCAPE
 	escape_left = _escape_duration
 	energy = MAX_ENERGY
 	terror = 0.0
@@ -112,7 +125,7 @@ func _configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_coun
 	annex = null
 	inspection_slot = ""
 	if practice_trial.is_empty():
-		trial_set.configure(p_seed, p_contract)
+		trial_set.configure(p_seed,p_contract,lobby.get("trials",[]))
 		if trial_set.contract == "inspection" or TrialSetRules.Realm.NAMES.has(trial_set.contract):
 			inspection_seed = posmod(p_seed-1, TrialSetRules.PRACTICE_MAX_SEED) + 1
 			_begin_inspection("silent")
@@ -160,10 +173,12 @@ func step(delta: float) -> void:
 	# Do not regenerate resources beyond the instant at which a match terminates.
 	var budget: float = time_left if phase == "hunt" else escape_left
 	var live_delta: float = minf(remaining_delta, maxf(0.0, budget))
-	energy = clampf(energy + ENERGY_PER_SECOND * live_delta, 0.0, MAX_ENERGY)
+	energy = clampf(energy + (ENERGY_PER_SECOND + pressure_tier*0.25) * live_delta, 0.0, MAX_ENERGY)
 	terror = clampf(terror + 0.7 * live_delta, 0.0, 100.0)
 	for power: String in cooldowns:
 		cooldowns[power] = maxf(0.0, float(cooldowns[power]) - live_delta)
+	if training:
+		return
 	trial_set.step(live_delta)
 	if phase == "hunt":
 		time_left = maxf(0.0, time_left - live_delta)
@@ -254,8 +269,14 @@ func charge_relay(delta: float, actively_holding: bool) -> void:
 		relay_progress = maxf(_relay_checkpoint, relay_progress - delta * RELAY_DECAY_PER_SECOND)
 
 
+func finish_lesson() -> void:
+	if training and phase=="hunt":
+		trial_set.set_live(false)
+		phase = "ended"
+
+
 func register_elimination() -> void:
-	if is_practice() or not _is_live() or alive_count <= 0:
+	if training or is_practice() or not _is_live() or alive_count <= 0:
 		return
 	alive_count -= 1
 	if alive_count == 0:
@@ -263,7 +284,7 @@ func register_elimination() -> void:
 
 
 func register_escape() -> void:
-	if phase != "escape" or alive_count <= 0:
+	if training or phase != "escape" or alive_count <= 0:
 		return
 	escaped_count += 1
 	alive_count -= 1
@@ -352,7 +373,7 @@ func _on_trial_completed(slot: String, trial_id: String) -> void:
 
 
 func _finish(result: String, reason: String) -> void:
-	if phase == "ended" or is_practice():
+	if phase == "ended" or is_practice() or training:
 		return
 	winner = result
 	_change_phase("ended")

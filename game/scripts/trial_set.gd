@@ -53,8 +53,8 @@ var _solution_from: Vector3i = Vector3i(-1, -1, -1)
 var _solution_cache: Array[Vector2i] = []
 
 
-func configure(p_seed: int, p_contract: String = "first") -> void:
-	_configure(p_seed, p_contract)
+func configure(p_seed: int, p_contract: String = "first", chosen: Array = []) -> void:
+	_configure(p_seed,p_contract,"",chosen)
 
 
 func configure_practice(trial_id: String, p_seed: int) -> bool:
@@ -78,7 +78,7 @@ static func valid_practice_seed(p_seed: int) -> bool:
 	return p_seed >= PRACTICE_MIN_SEED and p_seed <= PRACTICE_MAX_SEED
 
 
-func _configure(p_seed: int, p_contract: String, practice_trial: String = "") -> void:
+func _configure(p_seed: int, p_contract: String, practice_trial: String = "", chosen: Array = []) -> void:
 	contract = p_contract.to_lower()
 	if not practice_trial.is_empty():
 		contract = "practice"
@@ -110,6 +110,9 @@ func _configure(p_seed: int, p_contract: String, practice_trial: String = "") ->
 		slot_trials.silent = choices.pop_at(posmod(p_seed-1,choices.size()))
 		for slot in ["echoes","relay"]:
 			slot_trials[slot] = choices.pop_at(selection_rng.randi_range(0,choices.size()-1))
+	if not chosen.is_empty():
+		# The local lobby validated all three IDs before retiring a match.
+		slot_trials = {"silent":chosen[0],"echoes":chosen[1],"relay":chosen[2]}
 	# Separate random streams keep the same trial's puzzle stable across contracts
 	# and prevent any change to the original director's Echo random stream.
 	var vault_rng: RandomNumberGenerator = RandomNumberGenerator.new()

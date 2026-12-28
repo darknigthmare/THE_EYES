@@ -2,6 +2,18 @@ extends Node3D
 ## The playable local slice. TrialDirector owns match authority; this scene
 ## verifies world interactions, simulates physical actors and presents feedback.
 
+const Guidance = preload("res://scripts/match_guidance.gd")
+var guidance: Guidance
+const Lesson = preload("res://scripts/eye_lesson.gd")
+var lesson: Lesson
+const Lobby = preload("res://scripts/observance_rules.gd")
+const Chronicle = preload("res://scripts/chronicle.gd")
+const MatchLedger = preload("res://scripts/match_ledger.gd")
+var chronicle := Chronicle.new()
+var ledger := MatchLedger.new()
+var report := {}
+var run_score := 0
+var session_rules := {}
 const HandRig = preload("res://scripts/survivor_hands.gd")
 var gloves: HandRig
 const Hunter = preload("res://scripts/hunter.gd")
@@ -122,6 +134,10 @@ func _ready() -> void:
 	ui = EyesInterface.new()
 	add_child(ui)
 	ui.start_requested.connect(_start_from_menu)
+	ui.register_requested.connect(_open_register)
+	ui.register_view.requested.connect(_begin_draft)
+	ui.register_view.finish_requested.connect(_choose_finish)
+	ui.continue_requested.connect(_continue_run)
 	ui.resume_requested.connect(_resume)
 	ui.menu_requested.connect(_return_to_menu)
 	ui.echo_pressed.connect(_echo_input)
@@ -135,6 +151,7 @@ func _ready() -> void:
 	ui.practice_catalog_requested.connect(_show_practice_catalog)
 	ui.guide_requested.connect(_open_field_manual)
 	_load_settings()
+	chronicle.load_records()
 	practice_records.load_records()
 	practice_journal = practice_records.snapshot()
 	practice_journal["_storage_error"] = practice_records.last_error
@@ -204,15 +221,67 @@ func _block_rect(center: Vector2, size_value: Vector2) -> void:
 			if navigation.is_in_boundsv(Vector2i(x,z)):
 				navigation.set_point_solid(Vector2i(x,z))
 
+func _open_register(section := "campaign") -> void:
+	ui.register_view.open(chronicle.snapshot(),chronicle.last_error,section)
+
+func _choose_finish(index: int) -> void:
+	var saved := chronicle.equip(index,qa_capture.is_empty() and not profiling)
+	var view := ui.register_view
+	view.progress = chronicle.snapshot()
+	view.refresh_account(chronicle.last_error)
+	view._read_archive()
+	if not saved:
+		view.message("Could not save this finish. "+chronicle.last_error,true)
+
+func _begin_draft(data: Dictionary, person: int) -> void:
+	var error := start_observance(data,EyesSurvivor.ARCHETYPES.keys()[person%4],person>=4)
+	if not error.is_empty():
+		ui.register_view.message(error,true)
+
+func _continue_run() -> void:
+	if lesson != null and lesson.passed:
+		if lesson.lesson < 4:
+			start_observance(Lobby.preset("training",session_rules.seed,lesson.lesson+1),"Veil",false)
+		else:
+			_return_to_menu()
+			_open_register("training")
+		return
+	if report.is_empty() or not report.won or director == null or director.phase!="ended":
+		return
+	if report.kind == "campaign" and report.stage<4:
+		_return_to_menu()
+		_open_register()
+	elif report.kind=="endless" and report.stage<Lobby.MAX_STAGE:
+		var next := Lobby.preset("endless",session_rules.seed,report.stage+1)
+		start_observance(next,player.archetype,player.display_name!=player.params.name)
+
 func _start_from_menu(requested_mode: String, role: String, difficulty: String, match_seed: int, selected_contract: String) -> void:
 	start_match(requested_mode,role,difficulty,match_seed,selected_contract,"",ui.alternate_selected())
 
-func start_match(requested_mode: String, archetype: String, difficulty: String, match_seed: int, selected_contract: String = "first", practice_trial: String = "", alternate := false) -> void:
+func start_observance(data: Dictionary, archetype: String, alternate: bool) -> String:
+	var error := Lobby.problem(data)
+	if not error.is_empty():
+		return error
+	if not chronicle.can_enter(data):
+		return "Complete the previous act first."
+	if not EyesSurvivor.ARCHETYPES.has(archetype):
+		return "Choose a survivor."
+	start_match(Lobby.session(data),archetype,data.difficulty,Lobby.match_seed(data),data.contract,"",alternate,data)
+	return ""
+
+func start_match(requested_mode: String, archetype: String, difficulty: String, match_seed: int, selected_contract: String = "first", practice_trial: String = "", alternate := false, rules := {}) -> void:
+	if not rules.is_empty() and (not Lobby.problem(rules).is_empty() or not practice_trial.is_empty() or Lobby.session(rules) != requested_mode or Lobby.match_seed(rules) != match_seed or rules.contract != selected_contract):
+		return
 	var entry := PracticeState.entry(practice_trial) if not practice_trial.is_empty() else {}
 	if not practice_trial.is_empty() and (entry.is_empty() or archetype not in PracticeRecords.ARCHETYPES or not TrialSet.valid_practice_seed(match_seed)):
 		return
 	get_tree().paused = false
 	_cleanup_match()
+	session_rules = rules.duplicate(true)
+	ledger = MatchLedger.new()
+	report = {}
+	if session_rules.get("kind") != "endless" or session_rules.stage == 1:
+		run_score = 0
 	practice_entry = entry
 	session_mode = "practice" if not practice_trial.is_empty() else (requested_mode if requested_mode in ["survivor","eye","squad"] else "survivor")
 	mode = "survivor" if session_mode in ["squad","practice"] else session_mode
@@ -236,6 +305,8 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	director.event_raised.connect(_on_event)
 	if session_mode == "practice":
 		director.configure_practice(practice_trial,match_seed)
+	elif not session_rules.is_empty():
+		director.configure_lobby(session_rules)
 	else:
 		director.configure(mode,difficulty,match_seed,5 if session_mode == "squad" else (4 if mode == "eye" else 1),selected_contract)
 	contract = director.trial_set.contract
@@ -244,7 +315,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	trial_world = EyesTrialWorld.new()
 	trial_world.configure(self,director.trial_set,apparatus)
 	punishment = false
-	punishment_used = false
+	punishment_used = session_rules.get("recovery","") == "final"
 	echo_open = false
 	escape_hold = 0.0
 	eye_switch_left = 5.0
@@ -265,6 +336,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 		gloves = HandRig.new()
 		player.camera.add_child(gloves)
 		gloves.fit(player)
+		gloves.expression.set_shader_parameter("finish",chronicle.snapshot().finish)
 		actors.append(player)
 		if not player.footstep.is_connected(_player_step):
 			player.footstep.connect(_player_step)
@@ -272,12 +344,17 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 		player.active = false
 		player.visible = false
 	if mode == "eye" or session_mode == "squad":
-		var roles = ["Veil","Tinker","Runner","Keeper"]
-		for i in range(4):
+		var roles := EyesSurvivor.ARCHETYPES.keys()
+		var count := director.alive_count - actors.size()
+		for role: String in EyesSurvivor.ARCHETYPES:
+			if session_mode == "eye" or role != player.archetype:
+				roles.append(role)
+		for i in count:
 			var bot = EyesSurvivor.new()
 			add_child(bot)
-			var partner: bool = session_mode == "squad" and roles[i] == player.archetype and not alternate
-			bot.reset_body(Vector3(-3+i*2,0.1,19 if session_mode == "squad" else 20),roles[i],true,partner)
+			var partner: bool = i >= 4 or session_mode == "squad" and roles[i] == player.archetype and not alternate
+			var x: float = [-3,-1,1,3,-5,5,-7][i]
+			bot.reset_body(Vector3(x,0.1,19 if session_mode == "squad" else 20),roles[i],true,partner)
 			bot.footstep.connect(_ally_step.bind(bot))
 			actors.append(bot)
 			bots.append({"actor":bot,"task":"","target":Vector3.ZERO,"path":PackedVector2Array(),"path_index":0,"repath":0.0,"think":0.0,"action_time":0.0,"hiding":0.0,"mote":-1})
@@ -286,6 +363,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	if session_mode == "squad":
 		squad_world = EyesSquadWorld.new()
 		squad_world.configure(self)
+		squad_world.state.rescue_allowed = session_rules.get("recovery","rescue") == "rescue"
 		spectator_index = 0
 	if contract == "inspection" or TrialSet.Realm.NAMES.has(contract):
 		inspection = InspectionMatch.new()
@@ -299,7 +377,13 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	ui.show_game(mode == "eye")
 	ui.set_squad_enabled(session_mode == "squad")
 	ui.set_trial_names(director.trial_set.slot_trials,contract)
-	if session_mode == "practice":
+	if mode=="survivor" and not director.is_practice():
+		guidance = Guidance.new()
+		guidance.configure(self)
+	if director.training:
+		lesson = Lesson.new()
+		lesson.configure(self,session_rules.stage)
+	elif session_mode == "practice":
 		ui.show_practice_game(EyesPracticeGuide.snapshot(self,practice_journal))
 		if hall != null:
 			ui.toast("",0)
@@ -308,7 +392,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	elif inspection != null:
 		ui.toast(inspection.briefing(),6.0)
 	else:
-		ui.toast("Eight seconds of grace. Learn the chamber.",6.0)
+		ui.toast("Eight seconds of grace. Learn the chamber." if session_rules.is_empty() else "25 seconds of grace. Learn the chamber.",6.0)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if profiling else Input.MOUSE_MODE_CAPTURED
 
 func start_practice(trial_id: String, archetype: String, match_seed: int) -> bool:
@@ -362,6 +446,9 @@ func _release_gameplay_input() -> void:
 			Input.action_release(action)
 
 func _cleanup_match() -> void:
+	lesson = null
+	guidance = null
+	session_rules = {}
 	if gloves != null:
 		gloves.hide()
 		gloves.queue_free()
@@ -466,6 +553,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		ui.minimap.visible = not ui.minimap.visible
 		get_viewport().set_input_as_handled()
 	if mode == "eye":
+		if lesson != null:
+			if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+				lesson.command(event.button_index)
+				return
+			if event.is_action_pressed("ability") or (event is InputEventKey and event.physical_keycode==KEY_R):
+				ui.toast("Summoning is disabled in this exercise.",2.0)
+				return
 		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			eye_yaw -= event.relative.x*0.0022*ui.settings.sensitivity
 			eye_pitch = clampf(eye_pitch-event.relative.y*0.0022*ui.settings.sensitivity*(-1 if ui.settings.invert_y else 1),-1.4,0.35)
@@ -488,6 +582,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ability"):
 			_eye_summon_input()
 	elif mode == "survivor":
+		if guidance != null and guidance.offer_left>0.0 and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_Y,KEY_N]:
+			guidance.answer(event.physical_keycode==KEY_Y)
+			return
 		if squad_world != null:
 			if player.eliminated:
 				_spectator_input(event)
@@ -549,6 +646,9 @@ func _physics_process(delta: float) -> void:
 		var reviving: bool = squad_world != null and squad_world.player_rescuing
 		gloves.step(player,delta,source != null,reviving,punishment or echo_open)
 	director.step(delta)
+	if lesson != null:
+		lesson.step(delta)
+		return
 	if director.phase == "ended":
 		return
 	if squad_world != null:
@@ -560,6 +660,8 @@ func _physics_process(delta: float) -> void:
 	sight_memory = maxf(0.0,sight_memory-delta)
 	socket_warning_left = maxf(0.0,socket_warning_left-delta)
 	mote_notice_left = maxf(0.0,mote_notice_left-delta)
+	if guidance != null:
+		guidance.step(delta)
 	if not director.is_practice():
 		var remaining := ceili(director.escape_left if director.phase == "escape" else director.time_left)
 		if remaining <= 10 and remaining != pressure_second:
@@ -890,7 +992,7 @@ func _update_traps(delta: float) -> void:
 				if a.eliminated or a.downed or t.hit.has(a.get_instance_id()):
 					continue
 				if _in_trap(a,i):
-					_hurt(a,35.0,"The floor was marked. Leave the warning ring.")
+					_hurt(a,35.0,"The floor was marked. Leave the warning ring.",true)
 					t.hit.append(a.get_instance_id())
 			if t.left <= 0:
 				t.state = "cooling"
@@ -940,6 +1042,8 @@ func _eye_mark_input() -> void:
 func _mark(actor: EyesSurvivor) -> bool:
 	if actor not in actors or actor.eliminated or actor.downed or not director.try_use("mark",eye_sees(actor.target_point())):
 		return false
+	if mode == "eye":
+		ledger.record_pressure(actor.get_instance_id(),director.eye_socket)
 	marked_until[actor.get_instance_id()] = elapsed+6.0
 	soundscape.play("mark",1.0,-14)
 	arena.pulse_iris(director.eye_socket)
@@ -1013,13 +1117,15 @@ func _hunter_alert(actor: EyesSurvivor) -> Dictionary:
 			best = cue
 	return best
 
-func _hurt(actor: EyesSurvivor, amount: float, reason: String) -> void:
-	if actor not in actors or director.phase not in ["hunt","escape"] or not actor.damage(amount):
+func _hurt(actor: EyesSurvivor, amount: float, reason: String, prediction := false) -> void:
+	if actor not in actors or director.training or director.phase not in ["hunt","escape"] or not actor.damage(amount):
 		return
 	if trial_world != null:
 		trial_world.cancel_actor(actor)
 	if squad_world != null:
 		squad_world.interrupt_actor(actor)
+	if mode == "eye":
+		ledger.record_pressure(actor.get_instance_id(),director.eye_socket,prediction)
 	metrics.wounds += 1
 	if actor == player or mode == "eye" and eye_sees(actor.target_point()):
 		soundscape.play("hurt")
@@ -1069,6 +1175,7 @@ func _drop_mote(actor: EyesSurvivor) -> void:
 	if actor.carrying < 0:
 		return
 	var index = actor.carrying
+	ledger.drops += 1
 	actor.carrying = -1
 	motes_state[index] = 0
 	arena.motes[index].get_parent().global_position = Vector3(clampf(actor.global_position.x,-24,24),0,clampf(actor.global_position.z,-21,21))
@@ -1142,6 +1249,7 @@ func _update_player_objectives(delta: float, integrate_relay: bool = true) -> fl
 				if Input.is_action_pressed("interact"):
 					escape_hold += delta
 					if escape_hold >= 1.5:
+						ledger.crossed = true
 						director.register_escape()
 				else:
 					escape_hold = 0.0
@@ -1260,7 +1368,7 @@ func _choose_bot_goal(data: Dictionary, number: int) -> void:
 		return
 	if trial_world.cargo_goal(data):
 		return
-	var preferred: String = ["silent","echoes","relay","silent"][number]
+	var preferred: String = ["silent","echoes","relay","silent","relay","echoes","silent"][number]
 	var priorities: Array[String] = [preferred]
 	for slot: String in ["silent","relay","echoes"]:
 		if not priorities.has(slot):
@@ -1445,6 +1553,7 @@ func _punishment_input() -> void:
 			player.invulnerability = 2.0
 			player.gaze = 0
 			player.global_position = hall.to_global(TrialSet.Annex.SPAWN) if inspection != null else EyesArena.SPAWN
+			ledger.recovery = true
 			metrics.punishments_survived += 1
 			soundscape.play("recover")
 			ui.toast("A second chance. Your next fall is final.",4)
@@ -1465,6 +1574,10 @@ func _on_squad_event(kind: String, payload: Dictionary) -> void:
 			ui.toast("%s is down. Reach them and hold E for six seconds." % actor.display_name,5)
 			soundscape.play("warning",0.8,-13)
 		"squad_revived":
+			if payload.helper_id == player.get_instance_id():
+				ledger.rescued[payload.actor_id] = true
+			if actor == player:
+				ledger.recovery = true
 			ui.toast("%s is back — five seconds of protection. Their next fall is final." % actor.display_name,5)
 			soundscape.play("recover",0.9,-12)
 			arena.spray(actor.global_position+Vector3.UP*0.9,Color("89d8c5"))
@@ -1475,6 +1588,8 @@ func _on_squad_event(kind: String, payload: Dictionary) -> void:
 					_close_echo()
 				_switch_spectator(0)
 		"squad_heal":
+			if actor == player and payload.target_id != player.get_instance_id() and payload.amount > 0.0:
+				ledger.helped = true
 			var recipient: EyesSurvivor = squad_world.roster.get(int(payload.target_id))
 			soundscape.play("recover")
 			ui.toast("MEND / %s restores %d vitality to %s." % [actor.display_name,int(payload.amount),recipient.display_name],3)
@@ -1498,7 +1613,7 @@ func _switch_spectator(index: int) -> void:
 
 func _spectator_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_4:
+		if event.physical_keycode >= KEY_1 and event.physical_keycode < KEY_1+bots.size():
 			_switch_spectator(event.physical_keycode-KEY_1)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -1515,13 +1630,16 @@ func _update_spectator() -> void:
 	spectator_camera.global_position = actor.head.global_position-actor.global_basis.z*0.24
 	spectator_camera.global_rotation = Vector3(actor.head.rotation.x,actor.global_rotation.y,0)
 	spectator_camera.current = true
-	active_hint = "SPECTATING %s  /  [ 1–4 / WHEEL ] Switch allies" % actor.display_name
+	active_hint = "SPECTATING %s  /  [ 1–%d / WHEEL ] Switch allies" % [actor.display_name,bots.size()]
 
 func _on_event(kind: String, payload: Dictionary) -> void:
+	ledger.observe(kind)
 	event_log.append({"time":snappedf(elapsed,0.01),"kind":kind,"data":payload.duplicate(true)})
 	if kind == "phase":
 		if squad_world != null:
 			squad_world.state.set_live(payload.phase in ["hunt","escape"])
+		if director.training:
+			return
 		if payload.phase == "hunt":
 			ui.toast("The observance begins. Stay out of its gaze.",4)
 		elif payload.phase == "escape":
@@ -1535,6 +1653,7 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 				data.think = 0
 				data.hiding = 0
 	elif kind == "seal":
+		ledger.seal(director.trial_for_slot(payload.seal),director.annex == null or director.annex.errors == 0)
 		arena.set_seal(payload.seal,true)
 		var title: String = ui.trial_name(director.trial_for_slot(payload.seal))
 		ui.toast("%s — seal broken." % title,4)
@@ -1633,12 +1752,25 @@ func _end_match(payload: Dictionary) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var reasons = {"first_escape":"A survivor reached the Unseen Door. The entire team wins.","all_eliminated":"Every survivor has fallen. The chamber belongs to the Eye.","hunt_timeout":"The hunt clock expired before the three seals were broken.","escape_timeout":"The open door closed before any survivor could escape."}
 	var won = (payload.winner == "eye") == (mode == "eye")
+	var identity := EyesSurvivor.ARCHETYPES.keys().find(player.archetype)+(4 if player.display_name!=player.params.name else 0)
+	report = ledger.settle(session_rules,won,mode=="eye",identity,ledger.crossed)
+	if not report.is_empty():
+		report.seed = session_rules.get("seed",seed_value)
+		report.gaze_seconds = roundi(guidance.under_gaze) if guidance != null else 0
+		var stored := chronicle.enter_result(report,qa_capture.is_empty() and not profiling)
+		report.storage_error = "" if stored else chronicle.last_error
+		if report.kind == "endless":
+			if won:
+				run_score += report.total
+			report.bank = run_score
+
 	soundscape.play("victory" if won else "defeat")
 	ui.show_result(won,reasons.get(payload.reason,"The observance has ended."),"TIME  %02d:%02d    SEALS  %d/3    WOUNDS  %d\nSEED  %d    DIFFICULTY  %s" % [int(elapsed)/60,int(elapsed)%60,director.seals.values().count(true),metrics.wounds,seed_value,director.difficulty.to_upper()])
-	if qa_capture.is_empty():
+	ui.show_ledger(report)
+	if qa_capture.is_empty() and not profiling and not report.is_empty():
 		var file = FileAccess.open("user://last_observance.json",FileAccess.WRITE)
 		if file:
-			file.store_string(JSON.stringify({"schema_version":3,"game_version":ProjectSettings.get_setting("application/config/version"),"mode":session_mode,"session_mode":session_mode,"contract":contract,"trials":director.trial_set.slot_trials,"seed":seed_value,"difficulty":director.difficulty,"result":payload,"elapsed":elapsed,"metrics":metrics,"squad_summary":squad_world.summary() if squad_world != null else {},"events":event_log},"\t"))
+			file.store_string(JSON.stringify({"schema_version":3,"game_version":ProjectSettings.get_setting("application/config/version"),"mode":session_mode,"session_mode":session_mode,"contract":contract,"trials":director.trial_set.slot_trials,"seed":seed_value,"difficulty":director.difficulty,"result":payload,"elapsed":elapsed,"metrics":metrics,"squad_summary":squad_world.summary() if squad_world != null else {},"events":event_log,"rules":session_rules,"ledger":report},"\t"))
 
 func _update_hud() -> void:
 	var eye_mode = mode == "eye"
@@ -1724,7 +1856,7 @@ func _update_hud() -> void:
 		elif trap >= 0:
 			hint = "[ LMB ]  Trigger floor trap" if eye_commands.trap == "idle" else "Floor trap  /  %s" % str(eye_commands.trap).to_upper()
 		if director.phase == "preparation":
-			hint = "PREPARATION  /  The survivors have eight seconds of grace."
+			hint = "PREPARATION  /  Survivors have %d seconds of grace." % ceili(director.grace_left)
 	var gaze_text = "UNSEEN"
 	if eye_mode:
 		gaze_text = "TERROR  /  %d%%" % int(director.terror)
@@ -1757,7 +1889,13 @@ func _update_hud() -> void:
 		else:
 			hint = hall.prompt()
 			objective = director.annex.hint()
+	if lesson != null:
+		objective = "EXERCISE %02d    /    NO SCORE\n%s" % [lesson.lesson,lesson.Registry.LESSONS[lesson.lesson-1][0]]
+		hint = lesson.prompt()
+		phase_text = "TRAINING    /    "+("TEST THE PLATE" if lesson.lesson==4 else "TEST THE MARK")
+		eye_commands.lesson = lesson.lesson
 	ui.update_hud({
+		"training":lesson!=null,"guidance":guidance.text() if guidance != null else "",
 		"map_width":hall.passage.width if hall != null and hall.passage != null else 11,
 		"hunter_alert":_hunter_alert(hud_actor),
 		"annex":hall != null, "stations":hall.points if hall != null else [],

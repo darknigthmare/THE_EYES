@@ -6,6 +6,7 @@ uniform sampler2D wear : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D relief : hint_normal, repeat_enable, filter_linear_mipmap;
 
 uniform bool view_model = false;
+uniform int finish = 0;
 uniform bool clasp = false;
 uniform float alarm : hint_range(0.0,1.0) = 0.0;
 uniform float exertion : hint_range(0.0,1.0) = 0.0;
@@ -152,6 +153,9 @@ void fragment() {
 		}
 	} else {
 		if (COLOR.a < .87) {
+			if (finish == 1) { dye = vec3(.79,.74,.57); }
+			if (finish == 2) { dye = vec3(.26,.64,.52); }
+			if (finish == 3) { dye = vec3(.57,.4,.51); }
 			if (clasp) {
 				EMISSION = dye*1.54;
 			}

@@ -256,7 +256,7 @@ func drive_bot(data: Dictionary, number: int, delta: float) -> bool:
 		var point: Vector3 = hold_points.get(id,actor.global_position)
 		data.task = "follow" if follow else "hold"
 		if follow:
-			var offsets = [Vector3(-2.0,0,2.5),Vector3(2.0,0,2.5),Vector3(-2.0,0,4.5),Vector3(2.0,0,4.5)]
+			var offsets = [Vector3(-2.0,0,2.5),Vector3(2.0,0,2.5),Vector3(-2.0,0,4.5),Vector3(2.0,0,4.5),Vector3(-4.0,0,3.5),Vector3(4.0,0,3.5)]
 			var desired: Vector3 = game.player.global_position+offsets[number].rotated(Vector3.UP,game.player.rotation.y)
 			var cell: Vector2i = game._nearest_cell(desired)
 			point = Vector3(cell.x,actor.global_position.y,cell.y)
@@ -383,7 +383,7 @@ func hud_data() -> Dictionary:
 			if data.actor == actor:
 				task = str(data.task).replace("_"," ").capitalize()
 		rows.append({"name":actor.display_name,"archetype":actor.archetype,"state":row.state,"health":actor.health,"bleed_left":row.bleed_left,"revive_progress":float(row.revive_progress)/EyesSquadState.REVIVE_SECONDS,"task":task,"is_player":actor == game.player})
-	var text: String = "Rescue takes priority. One escape wins for everyone."
+	var text: String = "Rescue takes priority. One escape wins for everyone." if state.rescue_allowed else "Final fall. One escape wins for everyone."
 	var human = state.member(game.player.get_instance_id())
 	if human.state == "downed":
 		var helper_id: int = int(human.reviver) if int(human.reviver) != 0 else int(assignments.get(game.player.get_instance_id(),0))
