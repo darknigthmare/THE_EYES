@@ -25,8 +25,8 @@ class Wire extends Link:
 	func send_heartbeat(id: int) -> void:
 		pulses.append(id)
 
-	func send_motion(stick: Vector2, aim: Vector2, buttons: int, socket: int) -> void:
-		turns.append([stick,aim,buttons,socket])
+	func send_motion(stick: Vector2, aim: Vector2, buttons: int, socket: int, held := 0) -> void:
+		turns.append([stick,aim,buttons,socket,held])
 
 
 func _store() -> void:

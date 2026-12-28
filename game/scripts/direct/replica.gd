@@ -460,7 +460,8 @@ func _send(delta: float) -> void:
 		motion = a.move_input().limit_length(1.0)
 		if not a.downed:
 			flags = int(a.held("sprint")) | int(a.held("crouch"))<<1 | int(a.held("shield"))<<2
-	link.send_motion(motion,aim,flags,last.socket)
+	var held: int = last.own.lease if not eye and channeling and not game.direct.overlay else 0
+	link.send_motion(motion,aim,flags,last.socket,held)
 
 
 func _animate(delta: float) -> void:

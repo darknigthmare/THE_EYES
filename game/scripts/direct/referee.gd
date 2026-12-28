@@ -96,13 +96,13 @@ func disconnect_seat(slot: int) -> void:
 	game.bots[slot-1].repath = 0.0
 
 
-func navigate(peer: int, epoch: int, seq: int, stick: Vector2, aim: Vector2, buttons: int, socket: int, now: float) -> bool:
+func navigate(peer: int, epoch: int, seq: int, stick: Vector2, aim: Vector2, buttons: int, socket: int, now: float, held := 0) -> bool:
 	var slot := room.slot_of(peer)
 	if not actions.has(slot) or not stick.is_finite() or not aim.is_finite() or stick.length_squared()>1.001:
 		return false
-	if buttons<0 or buttons>7 or absf(aim.x)>PI+0.001 or absf(aim.y)>1.401:
+	if held<0 or buttons<0 or buttons>7 or absf(aim.x)>PI+0.001 or absf(aim.y)>1.401:
 		return false
-	if slot==Room.EYE and (socket!=game.director.eye_socket or buttons!=0 or not stick.is_zero_approx()):
+	if slot==Room.EYE and (held!=0 or socket!=game.director.eye_socket or buttons!=0 or not stick.is_zero_approx()):
 		return false
 	if not room.validate(peer,epoch,"move",seq,now):
 		return false
@@ -131,6 +131,8 @@ func navigate(peer: int, epoch: int, seq: int, stick: Vector2, aim: Vector2, but
 			actor.head.rotation.x = actor.pitch
 			state.stick = stick.limit_length(1.0)
 			state.buttons = buttons
+			if held>0:
+				_renew(slot,held,now)
 	return true
 
 
@@ -311,6 +313,10 @@ func _interact(slot: int, actor: EyesSurvivor, now: float) -> String:
 	_cancel(slot)
 	var subject: EyesSurvivor = game.squad_world.nearby_downed(actor)
 	if subject!=null:
+		# Two peers can arrive before the next physics step. Reserve here
+		# and accrue zero time until eligibility is checked again by work().
+		if not game.squad_world.reserve_rescue(actor,subject):
+			return DENY
 		return _hold(slot,"rescue",now,game.actors.find(subject))
 	for shadow in game.shadows:
 		if shadow.node.cut(actor):
@@ -384,7 +390,7 @@ func cue(slot: int, now: float) -> Array:
 func _hold(slot: int, kind: String, now: float, subject := -1) -> String:
 	serial += 1
 	var actor: EyesSurvivor = game.actors[slot]
-	leases[slot] = {"id":serial,"kind":kind,"until":now+LEASE,"last":now,"subject":subject,"work":0.0,"health":actor.health}
+	leases[slot] = {"id":serial,"kind":kind,"until":now+LEASE,"last":now,"renew":now,"subject":subject,"work":0.0,"health":actor.health}
 	return SUCCESS
 
 
@@ -394,7 +400,19 @@ func heartbeat(peer: int, epoch: int, seq: int, id: int, now: float) -> bool:
 		return false
 	if not room.validate(peer,epoch,"beat",seq,now):
 		return false
-	leases[slot].until = now+LEASE
+	return _renew(slot,id,now)
+
+
+func _renew(slot: int, id: int, now: float) -> bool:
+	# A validated movement sample can carry the same intent as a heartbeat.
+	# Both paths spend one shared refresh budget. Neither adds work, revives
+	# an expired hold or transfers it between different seats.
+	var entry: Dictionary = leases.get(slot,{})
+	if entry.is_empty() or entry.id!=id or now>=entry.until:
+		return false
+	if now>=entry.renew:
+		entry.renew = now+1.0/Room.RATES.beat
+		entry.until = now+LEASE
 	return true
 
 
@@ -436,10 +454,11 @@ func work(now: float, delta: float) -> float:
 					rate += speed*elapsed/delta
 			"rescue":
 				var subject: EyesSurvivor = game.actors[entry.subject]
-				if not game.squad_world.in_rescue_range(actor,subject) or not actor.remote_move.is_zero_approx():
+				var member: Dictionary = game.squad_world.state.members[subject.get_instance_id()]
+				if member.reviver!=actor.get_instance_id() or not actor.remote_move.is_zero_approx():
 					_cancel(slot)
-				elif elapsed>0.0:
-					game.squad_world._hold_rescue(actor,subject,elapsed)
+				elif elapsed>0.0 and (not game.squad_world._hold_rescue(actor,subject,elapsed) or not subject.downed):
+					_cancel(slot)
 			"exit":
 				if game.director.phase!="escape" or not _near(actor,EyesArena.EXIT_POSITION,3.2):
 					_cancel(slot)

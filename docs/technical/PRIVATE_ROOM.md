@@ -65,10 +65,21 @@ condition. Guests send a bounded directional stick, aim and held buttons at
 up to 18 Hz. The host stops stale movement after 0.29 s. Interaction and
 Eye requests are reliable. The host checks a separate 4/s socket budget and
 an 8/s general action budget. A held interaction needs the current server's
-lease and heartbeats every 0.21 s. Silence expires the lease after 0.6 s.
+lease. A held key sends a heartbeat every 0.21 s. While held, the ordinary
+movement sample also identifies that lease. Either channel can renew an
+unexpired action. The host checks both streams independently for stale or
+replayed packets and applies a **shared** maximum of five renewals per second
+per hold. A released key sends the reliable stop and removes the identifier
+from movement. Silence still expires the lease after 0.6 s. Builds must
+agree on the fourth revision of the First Observance protocol.
 Actual work is integrated once per host physics step across all contributors.
 If the host interrupts a dressing or the wheel while a guest still holds
 the control, the guest sees a notice and must explicitly start again.
+Two rescue requests in the same frame race for **one** reservation. Accepting
+the first request grants no rescue time. The host checks both bodies, range,
+cover, wounds and the current reservation again at every step. An interruption
+clears progress. A new helper must complete the full six seconds.
+
 An Echo attempt sends only the symbol currently on display to its operator.
 
 Movement, heartbeats and 12 Hz snapshots have separate ordered unreliable
@@ -96,7 +107,9 @@ python3 tools/check_direct.py --full
 The Python commands choose a temporary loopback UDP port and use separate
 Godot processes with isolated user data. The first two use four processes each. The first exercise delays
 received views by 100 ms for the Eye and 200 ms for the survivor and discards
-every twentieth periodic view. The reliable result must still arrive. The
+every twentieth periodic view. It withholds the entire dedicated heartbeat
+stream while turning the wheel and relies solely on that stream at the exit.
+The reliable result must still arrive. The
 second exercises the actual lobby UI, a seven-seat game, input mappings,
 a live host overlay, a remote signal and movement, an Eye power, AI takeover,
 return, a dressing and the shared result. The host checks horizontal travel

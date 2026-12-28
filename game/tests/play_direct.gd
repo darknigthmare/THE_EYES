@@ -319,6 +319,12 @@ func _client() -> void:
 	if state=="relay" and last.phase=="escape" and actor.distance_to(EyesArena.EXIT_POSITION)<3.2:
 		_send("use")
 		state = "exit"
-	if own.lease>0 and now-pulse>=205:
+	if state=="relay" and own.work=="relay":
+		# Deliberately lose the entire heartbeat stream for the wheel.
+		# The exit below uses only the independent heartbeat channel.
+		if now>=next_frame:
+			next_frame = now+65
+			link.send_motion(Vector2.ZERO,Vector2.ZERO,0,last.socket,own.lease)
+	elif own.lease>0 and now-pulse>=205:
 		pulse = now
 		link.send_heartbeat(own.lease)

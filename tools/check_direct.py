@@ -93,8 +93,9 @@ def check(godot, work, logs, scene, full):
                       if line.startswith("PRIVATE_OK ")]
             seats = sorted(int(re.search(r"slot=(-?\d+)", line)[1]) for line in roster)
             owners = sum("grant=1" in line for line in roster)
-            if seats != list(range(-1, 7)) or owners != 1:
-                raise RuntimeError("Full-room seats or contested cargo did not agree")
+            carers = sum("care=1" in line for line in roster)
+            if seats != list(range(-1, 7)) or owners != 1 or carers != 1:
+                raise RuntimeError("Full-room seats, cargo ownership or rescue grants did not agree")
     except RuntimeError as error:
         # Keep the host's phase even if another instance reports the first
         # nonzero exit. Never put the temporary invitation in job annotations.

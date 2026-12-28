@@ -316,9 +316,9 @@ func launch(game) -> bool:
 	return true
 
 
-func send_motion(stick: Vector2, aim: Vector2, buttons: int, socket: int) -> void:
+func send_motion(stick: Vector2, aim: Vector2, buttons: int, socket: int, held := 0) -> void:
 	if playing and not loading and not host:
-		_move.rpc_id(1,seat.epoch,_next("move"),stick,aim,buttons,socket)
+		_move.rpc_id(1,seat.epoch,_next("move"),stick,aim,buttons,socket,held)
 
 
 func send_action(action: String, arg := 0, attempt := 0) -> int:
@@ -470,9 +470,9 @@ func _play() -> void:
 
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
-func _move(epoch: int, seq: int, stick: Vector2, aim: Vector2, buttons: int, socket: int) -> void:
+func _move(epoch: int, seq: int, stick: Vector2, aim: Vector2, buttons: int, socket: int, held: int) -> void:
 	if host and playing and not loading and not awaiting.has(api.get_remote_sender_id()):
-		referee.navigate(api.get_remote_sender_id(),epoch,seq,stick,aim,buttons,socket,referee.game.elapsed)
+		referee.navigate(api.get_remote_sender_id(),epoch,seq,stick,aim,buttons,socket,referee.game.elapsed,held)
 
 
 @rpc("any_peer","call_remote","unreliable_ordered",2)

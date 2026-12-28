@@ -114,9 +114,12 @@ func _seat(peer: int) -> void:
 		_act("interact")
 		client.tick(0.1)
 		_check(wire.pulses==[client.last.own.lease],"heartbeat spends the right lease")
+		_check(wire.turns.back()[4]==client.last.own.lease,"held movement sample uses the same server lease")
 		Input.action_release("interact")
 		_act("interact",false)
 		_check(wire.inputs.back()[0]=="stop" and not client.channeling,"release")
+		client.tick(0.1)
+		_check(wire.turns.back()[4]==0,"no lease in movement after release")
 		var cancelled: Dictionary = client.last.own.duplicate(true)
 		cancelled.lease = 0
 		cancelled.work = ""

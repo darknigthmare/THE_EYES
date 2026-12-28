@@ -102,7 +102,7 @@ func _stationary(actor: EyesSurvivor) -> bool:
 		return false
 	return true
 
-func _hold_rescue(helper: EyesSurvivor, subject: EyesSurvivor, delta: float) -> bool:
+func reserve_rescue(helper: EyesSurvivor, subject: EyesSurvivor) -> bool:
 	var id = helper.get_instance_id()
 	if not state.live or interrupted.has(id) or not in_rescue_range(helper,subject) or not _stationary(helper):
 		state.cancel_revive(id)
@@ -113,7 +113,12 @@ func _hold_rescue(helper: EyesSurvivor, subject: EyesSurvivor, delta: float) -> 
 	if not state.begin_revive(id,subject.get_instance_id()):
 		state.cancel_revive(id)
 		return false
-	return state.advance_revive(id,subject.get_instance_id(),delta)
+	return true
+
+func _hold_rescue(helper: EyesSurvivor, subject: EyesSurvivor, delta: float) -> bool:
+	if not reserve_rescue(helper,subject):
+		return false
+	return state.advance_revive(helper.get_instance_id(),subject.get_instance_id(),delta)
 
 func _update_player_rescue(delta: float) -> void:
 	var helper: EyesSurvivor = game.player

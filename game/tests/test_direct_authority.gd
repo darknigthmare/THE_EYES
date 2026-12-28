@@ -215,7 +215,22 @@ func _trials() -> void:
 	_pulse(0.35,false)
 	_check(is_equal_approx(d.relay_progress,Referee.LEASE/TrialDirector.RELAY_SECONDS),"lost release grants at most six tenths of a second")
 	_check(not referee.leases.has(1) and not referee.heartbeat(BODY,room.seats[1].epoch,7,lease,game.elapsed),"old heartbeat cannot reopen expired lease")
+	var epoch: int = room.seats[1].epoch
+	_check(referee.navigate(BODY,epoch,2,Vector2.ZERO,Vector2.ZERO,0,1,game.elapsed,lease) and not referee.leases.has(1),"movement cannot resurrect a dead lease")
 	_send(BODY,"use")
+	var current: int = referee.leases[1].id
+	var expiry: float = referee.leases[1].until
+	_pulse(0.25,false)
+	_check(not referee.navigate(BODY,epoch-1,3,Vector2.ZERO,Vector2.ZERO,0,1,game.elapsed,current),"old seat cannot carry a hold")
+	_check(referee.navigate(BODY,epoch,3,Vector2.ZERO,Vector2.ZERO,0,1,game.elapsed,lease) and referee.leases[1].until==expiry,"old intent on fresh motion is inert")
+	_check(referee.navigate(BODY,epoch,4,Vector2.ZERO,Vector2.ZERO,0,1,game.elapsed,current) and referee.leases[1].until>expiry,"current intent on fresh motion refreshes the lease")
+	expiry = referee.leases[1].until
+	_pulse(0.1,false)
+	beats += 1
+	_check(referee.heartbeat(BODY,epoch,beats,current,game.elapsed) and referee.leases[1].until==expiry,"a duplicate path cannot spend a second refresh")
+	_pulse(0.21,false)
+	_check(not referee.navigate(BODY,epoch,4,Vector2.ZERO,Vector2.ZERO,0,1,game.elapsed,current) and referee.leases[1].until==expiry,"a replay does not renew")
+	_check(referee.navigate(BODY,epoch,5,Vector2.ZERO,Vector2.ZERO,0,1,game.elapsed) and referee.leases[1].until==expiry,"ordinary motion does not extend an action")
 	body.global_position += Vector3.RIGHT*4
 	_check(_pulse(0.1,false)==0 and not referee.leases.has(1),"leaving volume cancels work")
 	body.global_position -= Vector3.RIGHT*4
@@ -238,6 +253,56 @@ func _trials() -> void:
 	_check(d.escaped_count==1 and _send(BODY,"use")==Referee.DENY,"terminal result commits once")
 
 
+func _care() -> void:
+	cases += 1
+	const RIVAL := 114
+	seq[RIVAL] = 0
+	seq[BODY] = 0
+	beats = 0
+	room = Room.new(5)
+	_join(BODY,"survivor")
+	_join(RIVAL,"survivor")
+	_join(EYE,"eye")
+	_check(room.begin(),"reserve two remote responders")
+	game.start_observance(Room.rules(5,18465),"Keeper",false)
+	game.set_physics_process(false)
+	for actor in game.actors:
+		actor.set_physics_process(false)
+	await physics_frame
+	referee = Referee.new()
+	referee.configure(game,room)
+	game.director.step(25.0)
+	game.squad_world.step(0.35)
+	_advance(25.0)
+	body = game.actors[1]
+	var rival: EyesSurvivor = game.actors[2]
+	var casualty: EyesSurvivor = game.actors[3]
+	casualty.global_position = Vector3(9,0,11)
+	body.global_position = casualty.global_position-Vector3.RIGHT*1.28
+	rival.global_position = casualty.global_position+Vector3.RIGHT*1.28
+	for actor in [casualty,body,rival]:
+		actor.invulnerability = 0.0
+		actor.respawn_shield = 0.0
+		actor.velocity = Vector3.ZERO
+	game._hurt(casualty,100.0,"Casualty")
+	var member: Dictionary = game.squad_world.state.members[casualty.get_instance_id()]
+	_check(_send(BODY,"use")==Referee.SUCCESS and member.reviver==body.get_instance_id() and member.revive_progress==0.0,"reservation is atomic before the first tick")
+	_check(_send(RIVAL,"use")!=Referee.SUCCESS and referee.leases.size()==1,"simultaneous second responder receives no grant")
+	_pulse(0.16)
+	_check(is_equal_approx(member.revive_progress,0.16) and body.aiding,"only one source of work")
+	var lost: int = referee.leases[1].id
+	game._hurt(body,1,"Interrupted")
+	_pulse(0.05,false)
+	_check(not body.aiding and member.revive_progress==0.0 and referee.leases.is_empty(),"a real wound ends the first reservation")
+	_check(_send(RIVAL,"use")==Referee.SUCCESS and member.reviver==rival.get_instance_id(),"new assistance can start after interruption")
+	_check(not referee.heartbeat(BODY,room.seats[1].epoch,2,lost,game.elapsed),"the previous helper cannot refresh a replacement")
+	_advance(0.22)
+	referee.work(game.elapsed,0.22)
+	_check(is_equal_approx(member.revive_progress,0.22),"new helper starts at zero")
+	referee.disconnect_seat(room.leave(RIVAL,game.elapsed))
+	_check(member.reviver==0 and member.revive_progress==0.0 and not casualty.under_care,"leaving releases both the body and the timer")
+
+
 func _run() -> void:
 	_membership()
 	game = MAIN_SCENE.instantiate()
@@ -248,6 +313,7 @@ func _run() -> void:
 	await _authority()
 	_eye_and_privacy()
 	_trials()
+	await _care()
 	game.soundscape.stop_all()
 	game.queue_free()
 	await process_frame

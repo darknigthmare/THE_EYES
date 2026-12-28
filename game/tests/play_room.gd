@@ -227,9 +227,9 @@ func _host() -> void:
 		if lease.is_empty() and not current_hold.is_empty() and not director.seals.relay:
 			if current_hold.kind=="relay" or actor.health<=health:
 				var gear = link.referee.kits[1]
-				fail = "%s interrupted (age %.3f, travelled %.3f, move %s, hp %.1f, shielding %s, aid %s, lock %.2f)"%[
+				fail = "%s interrupted (age %.3f, last stick %.3f, travelled %.3f, move %s, hp %.1f, shielding %s, aid %s, lock %.2f)"%[
 					current_hold.kind,game.elapsed-current_hold.until+link.Referee.LEASE,
-					gear.start.distance_to(actor.global_position),actor.remote_move,
+					game.elapsed-link.referee.actions.get(1,{}).get("last",0.0),gear.start.distance_to(actor.global_position),actor.remote_move,
 					actor.health,actor.guarding,actor.aiding,actor.invulnerability]
 		current_hold = lease
 	if state=="wheel" and stamp-idle>1500:

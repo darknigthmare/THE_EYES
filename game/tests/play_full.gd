@@ -7,6 +7,8 @@ var action_sent := false
 var entered := false
 var watched_down := false
 var helper := 0
+var care_granted := false
+var care_response := false
 var grant := false
 var observed := false
 var report_sent := false
@@ -65,7 +67,7 @@ func _run() -> void:
 	if fail.is_empty() and (not game.ui.result_panel.visible or game.director.winner!="eye" or game.director.outcome_reason!="hunt_timeout" or not game.report.is_empty()):
 		fail = "missing shared Eye win"
 	if fail.is_empty():
-		print("PRIVATE_OK role=%s winner=eye slot=%d samples=%d peak_bytes=%d grant=%d"%[target,slot,seen,biggest,int(grant)])
+		print("PRIVATE_OK role=%s winner=eye slot=%d samples=%d peak_bytes=%d grant=%d care=%d"%[target,slot,seen,biggest,int(grant),int(care_granted)])
 	else:
 		printerr("FAIL: "+target+" "+fail)
 	game._return_to_menu()
@@ -126,19 +128,36 @@ func _host_full() -> void:
 			return
 		if owners.is_empty() or stamp-mark<1250:
 			return
-		var point := Vector3(7,0.08,11)
+		# Both rescuers stand behind the same wall. Moving one into
+		# view would let gaze damage interrupt the six-second race.
+		var point := Vector3(9,0,11)
 		var patient: EyesSurvivor = game.actors[3]
 		patient.global_position = point
 		patient.respawn_shield = 0
 		patient.invulnerability = 0
 		for i in [4,5]:
 			game.actors[i].global_position = point+Vector3(-1.28 if i==4 else 1.28,0,0)
+			if game.eye_sees(game.actors[i].target_point()):
+				fail = "rescue setup leaves a rescuer exposed to the Eye"
+				return
 		game._hurt(patient,100.0,"Test wound")
 		if not patient.downed:
 			fail = "did not enter rescue state"
 		_step("aid")
 	elif state=="aid":
 		var row: Dictionary = game.squad_world.state.member(game.actors[3].get_instance_id())
+		if stamp-mark>10500:
+			var holds := []
+			for seat in [4,5]:
+				var actor: EyesSurvivor = game.actors[seat]
+				var held: Dictionary = ref.leases.get(seat,{})
+				holds.append([seat,held.get("kind",""),game.elapsed-ref.actions[seat].last,
+					game.squad_world.in_rescue_range(actor,game.actors[3]),actor.velocity])
+			fail = "aid %s progress %.3f assisted=%s holds=%s"%[row.state,progress,helper!=0,holds]
+			return
+		if ref.leases.size()>1:
+			fail = "two leases reserved for one casualty"
+			return
 		if row.reviver!=0:
 			if first_care<0.0:
 				first_care = game.elapsed
@@ -154,6 +173,11 @@ func _host_full() -> void:
 
 
 func _reply(action: String, result: String, _id: int) -> void:
+	if action in ["use","stop"] or result!="ok":
+		print("INPUT ",target," ",action," ",result," at ",stamp)
+	if action=="use" and slot in [4,5]:
+		care_granted = result=="ok"
+		care_response = true
 	if action=="use" and slot in [1,2]:
 		grant = result=="ok"
 		report_sent = true
@@ -163,6 +187,8 @@ func _player() -> void:
 	if game.direct.finished:
 		if slot in [1,2] and (not report_sent or (game.player.carrying==0)!=grant):
 			fail = "owner does not match the host response"
+		if slot in [4,5] and not care_response:
+			fail = "missing rescue response"
 		if slot in [3,4,5] and (not watched_down or not observed):
 			fail = "missing rescue on a participant"
 		done = true
