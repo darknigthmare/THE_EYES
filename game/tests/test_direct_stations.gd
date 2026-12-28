@@ -248,13 +248,13 @@ func _seat(peer: int) -> void:
 					var item: Node3D = game.apparatus.office.samples[i]
 					_check(item.visible==(i<2),"paired shutters")
 					if i<2:
-						_check(item.get_child(0).mesh==Props.PropertyOffice.GOODS[order[i]],"the right miniature")
+						_check(item.get_child(0).mesh==game.apparatus.office.models[game.apparatus.office.GOODS[order[i]]],"the right miniature")
 				_check(client._prompt().contains("Pin"),"hint authorized by host")
 			"held":
 				_check(game.gloves.examining and game.trial_world.cargo_source(game.player)==game.apparatus.relic_nodes[order[0]],"hands show correct relic")
 			"bank3":
 				for i in 4:
-					_check(game.apparatus.cradle_objects[i].get_child(0).mesh==Props.PropertyOffice.GOODS[order[i]],"banked mesh")
+					_check(game.apparatus.cradle_objects[i].get_child(0).mesh==game.apparatus.office.models[game.apparatus.office.GOODS[order[i]]],"banked mesh")
 			"ember":
 				_check(game.trial_world.cargo_source(game.player)==game.apparatus.ember,"local slot maps to correct hand")
 			"walk":

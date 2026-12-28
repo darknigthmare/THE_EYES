@@ -31,7 +31,7 @@ static func _vault(game, s: TrialSet, actor: EyesSurvivor) -> PackedInt32Array:
 	var puppet = game.powers.witness
 	var copy := -1
 	if puppet!=null and puppet.forgery!=null:
-		copy = Props.PropertyOffice.GOODS.find(puppet.forgery.mesh)
+		copy = game.apparatus.office.relic_id(puppet.forgery.mesh)
 	for i in 6:
 		if s.relic_available(i) and (actor!=null or (game.socket_warning_left<=0. and game.eye_sees(game.trial_world.shelf(i)+Vector3.UP*1.14))):
 			stock |= 1<<i

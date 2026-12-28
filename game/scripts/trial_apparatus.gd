@@ -37,9 +37,16 @@ const Regulator = preload("res://scripts/regulator.gd")
 var regulator: Regulator
 var third: ThirdApparatus
 
-func configure(p_arena: EyesArena, p_state) -> void:
-	arena = p_arena
-	state = p_state
+const Batch = preload("res://scripts/casting_batch.gd")
+const PARTS := {
+	"vault":PropertyOffice.PARTS,"ritual":Candelabra.PARTS,"clock":Regulator.PARTS,
+	"light":ThirdApparatus.PARTS,"strings":ThirdApparatus.Rigging.PARTS,"chimes":ThirdApparatus.Belfry.PARTS,
+}
+
+
+func retire() -> void:
+	state = null
+	third = null
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -56,18 +63,32 @@ func configure(p_arena: EyesArena, p_state) -> void:
 	office = null
 	candles = null
 	regulator = null
+
+
+func configure(p_arena: EyesArena, p_state) -> void:
+	var supply := Batch.new()
+	for id in p_state.slot_trials.values():
+		if PARTS.has(id):
+			supply.request(PARTS[id])
+	retire()
+	arena = p_arena
+	state = p_state
 	if state.trial_for_slot("silent") == "vault":
 		office = PropertyOffice.new()
+		office.models = supply.collect(PropertyOffice.PARTS)
 		office.build(self)
 	if state.trial_for_slot("echoes") == "ritual":
 		candles = Candelabra.new()
+		candles.models = supply.collect(Candelabra.PARTS)
 		candles.build(self)
 	if state.trial_for_slot("relay") == "clock":
 		regulator = Regulator.new()
+		regulator.models = supply.collect(Regulator.PARTS)
 		regulator.build(self)
 	third = ThirdApparatus.new()
 	add_child(third)
-	third.configure(arena,state)
+	third.configure(arena,state,supply)
+	supply.retire()
 	refresh(0.0)
 
 func _root_at(point: Vector3) -> Node3D:

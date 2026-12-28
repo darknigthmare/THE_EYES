@@ -106,7 +106,7 @@ func _demonstration() -> void:
 		props.refresh(.1)
 		_check(b.preview==i and "REPLAY" in k.score() and "[ %d ]"%(order[i]+1) in k.score(),"visual frame %d"%i)
 		var rack = props.belfry
-		_check(rack.keys[i].mesh==rack.KEYS[order[i]] and rack.keys[i].mesh==rack.keys[4+i].mesh,"double-sided key %d"%i)
+		_check(rack.keys[i].mesh==rack.models[rack.KEYS[order[i]]] and rack.keys[i].mesh==rack.keys[4+i].mesh,"double-sided key %d"%i)
 		_check(rack.keys[i].position.z>.38 and rack.keys[4+i].position.z<-.38,"moving key %d"%i)
 		_check(game.soundscape.captions.key==k.note_key(order[i],true),"audio label %d"%i)
 		_check(w.interact(game.player) and b.preview==i,"repeat cannot interrupt %d"%i)
@@ -335,7 +335,7 @@ func _shift(obstruct: bool) -> void:
 	w.step(1.)
 	props.refresh(.22)
 	_check(s.bells.position(marker)==finish and props.belfry.trucks[marker].position==finish,"real stop")
-	_check(props.belfry.legends[marker*2].text=="OPEN" and props.bell_pivots[marker].mesh==props.belfry.CASTINGS[marker],"identity")
+	_check(props.belfry.legends[marker*2].text=="OPEN" and props.bell_pivots[marker].mesh==props.belfry.models[props.belfry.CASTINGS[marker]],"identity")
 	_check(w.third.event_position({"bell":marker})==finish,"new acoustic anchor")
 	agent.chimes_seen_phrase = 1
 	_check(w.assign_slot(agent,"relay") and agent.target.distance_to(finish)<1.,"informed bot replans")

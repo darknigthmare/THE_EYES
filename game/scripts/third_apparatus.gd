@@ -13,6 +13,8 @@ const BELL_POSITIONS = ThirdTrials.Bells.ORIGINS
 const TAG_NAMES: Array[String] = ["CIRCLE", "CRESCENT", "TRIANGLE", "DIAMOND"]
 const BELL_NAMES = ThirdTrials.Bells.NAMES
 
+const PARTS = ["hurricane","cell_dock","lamp_post","lantern","boundary"]
+var models: Dictionary[String,ArrayMesh] = {}
 var arena: EyesArena
 var state
 var selection
@@ -28,27 +30,32 @@ var light_board: Label3D
 var strings_board: Label3D
 var ropes: Array[MeshInstance3D] = []
 var rope_tags: Array[Node3D] = []
-var rigging = preload("res://scripts/rigging.gd").new()
+const Rigging = preload("res://scripts/rigging.gd")
+var rigging = Rigging.new()
 var last_rope_layout: Array[int] = []
 var catches: Array[MeshInstance3D] = []
 var chimes_board: Label3D
 var bell_pivots: Array[Node3D] = []
 var bell_shutters: Array[Node3D] = []
-var belfry := preload("res://scripts/belfry.gd").new()
+const Belfry = preload("res://scripts/belfry.gd")
+var belfry := Belfry.new()
 var bell_swing: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var carry_nodes: Dictionary = {}
 
 
-func configure(p_arena: EyesArena, p_selection) -> void:
+func configure(p_arena: EyesArena, p_selection, supply) -> void:
 	arena = p_arena
 	selection = p_selection
 	state = p_selection.third
 	name = "ThirdObservanceApparatus"
 	if selection.trial_for_slot("silent") == "light":
+		models = supply.collect(PARTS)
 		_build_light()
 	if selection.trial_for_slot("echoes") == "strings":
+		rigging.models = supply.collect(Rigging.PARTS)
 		rigging.build(self)
 	if selection.trial_for_slot("relay") == "chimes":
+		belfry.models = supply.collect(Belfry.PARTS)
 		belfry.build(self)
 
 
@@ -81,7 +88,7 @@ func _lantern(parent: Node3D, index: int, height: float) -> Node3D:
 	lantern.name = "CellLantern"
 	lantern.position.y = height
 	parent.add_child(lantern)
-	arena.workshop.mount(lantern,preload("res://assets/works/hurricane.res"),"Burner")
+	arena.workshop.mount(lantern,models.hurricane,"Burner")
 	var globe := _chimney(lantern,true)
 	globe.material_override.set_shader_parameter("charge",1.)
 	var identity: Label3D = arena.workshop.legend(lantern,Vector3(0,-.224,.242),str(index+1),.115)
@@ -112,19 +119,19 @@ func _build_light() -> void:
 		var home := index==-1
 		if not home:
 			var shelf := _root(CELL_POSITIONS[index],"PowerCell%d"%(index+1))
-			works.mount(shelf,preload("res://assets/works/cell_dock.res"),"Dock")
+			works.mount(shelf,models.cell_dock,"Dock")
 			for side in 4:
 				works.legend(shelf,Vector3(0,.516,.378),"CELL\n0%d"%(index+1),.115,side*PI/2.)
 			cell_nodes.append(_lantern(shelf,index,1.252))
 		var lamp := _root(BASE_REFUGE if home else LAMP_POSITIONS[index],"PermanentRefuge" if home else "RefugeLamp%d"%(index+1))
 		if not home:
-			works.mount(lamp,preload("res://assets/works/lamp_post.res"),"Post")
-		var case: MeshInstance3D = works.mount(lamp,preload("res://assets/works/lantern.res"),"Refuge",Vector3.UP*1.425)
+			works.mount(lamp,models.lamp_post,"Post")
+		var case: MeshInstance3D = works.mount(lamp,models.lantern,"Refuge",Vector3.UP*1.425)
 		var core := _chimney(case,false)
 		var labels: Array[Label3D] = []
 		for side in 4:
 			labels.append(works.legend(case,Vector3(0,.274,.524),"RECHARGE\nSAFE LIGHT" if home else "",.078 if home else .072,side*PI/2.))
-		works.mount(lamp,preload("res://assets/works/boundary.res"),"Threshold").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		works.mount(lamp,models.boundary,"Threshold").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var pins := MultiMeshInstance3D.new()
 		pins.multimesh = band
 		pins.material_override = arena.mats.cyan

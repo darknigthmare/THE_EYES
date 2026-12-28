@@ -614,6 +614,8 @@ func _return_to_menu() -> void:
 	mode = "menu"
 	session_mode = "menu"
 	_cleanup_match()
+	apparatus.retire()
+	arena.configure_trials({"silent":"silent","echoes":"echoes","relay":"relay"},EyesTrialApparatus.TRIAL_NAMES)
 	arena.eyes[0].show()
 	arena.set_socket(0)
 	ui.show_menu()

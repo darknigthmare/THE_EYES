@@ -4,13 +4,14 @@ extends RefCounted
 
 const V = preload("res://scripts/vigil.gd")
 const Witness = preload("res://scripts/false_witness.gd")
-const TOKENS := [preload("res://assets/works/token0.res"),preload("res://assets/works/token1.res"),
-	preload("res://assets/works/token2.res"),preload("res://assets/works/token3.res"),preload("res://assets/works/token4.res")]
+const TOKENS := ["token0","token1","token2","token3","token4"]
 const LIT := Color("f6ae66")
 const COLD := Color("d4c7b5")
 const BANK := Color("c2d7b4")
 const HUE := Color("eeb168")
 const LANES := [Vector3(-6.14,0,-.16),Vector3(6.14,0,.24)]
+const PARTS = TOKENS+["missal","canopy","shroud","tallow","ember_cup","brazier"]
+var models: Dictionary[String,ArrayMesh] = {}
 var bowls: Array[Node3D] = []
 var status: Array[Label3D] = []
 var engraved: Array[Label3D] = []
@@ -55,8 +56,8 @@ func build(props) -> void:
 	cinder.set_shader_parameter("smoke",true)
 	var stand: Node3D = props._root_at(props.RITUAL_CENTER)
 	stand.name = "Vigil"
-	shop.mount(stand,preload("res://assets/works/missal.res"),"Tablet")
-	shop.mount(stand,preload("res://assets/works/canopy.res"),"OuterTrack")
+	shop.mount(stand,models.missal,"Tablet")
+	shop.mount(stand,models.canopy,"OuterTrack")
 	props.hold_ring = arena.ring(Vector3.UP*.096,2.707,2.749,arena.mats.brass,stand)
 	for side in 2:
 		var a := PI*side
@@ -71,17 +72,17 @@ func build(props) -> void:
 	props.ritual_reference = ledger[0]
 	veil = Node3D.new()
 	stand.add_child(veil)
-	cloth = shop.mount(veil,preload("res://assets/works/shroud.res"),"Veil",Vector3.BACK*V.DISTANCE)
+	cloth = shop.mount(veil,models.shroud,"Veil",Vector3.BACK*V.DISTANCE)
 	warning = arena.box(Vector3(0,.086,V.DISTANCE),Vector3(V.WIDTH,.041,.087),arena.mats.amber,false,veil)
 	for i in 5:
 		var vessel: Node3D = props._root_at(props.VESSEL_POSITIONS[i])
 		vessel.name = "Font%d"%(i+1)
 		bowls.append(vessel)
 		vessel.look_at(props.RITUAL_CENTER,Vector3.UP,true)
-		shop.mount(vessel,preload("res://assets/works/tallow.res"),"Tallow")
+		shop.mount(vessel,models.tallow,"Tallow")
 		for side in 2:
 			var a := PI*side
-			var token: MeshInstance3D = shop.mount(vessel,TOKENS[i],"Token%d"%side,Vector3(0,.97,.266).rotated(Vector3.UP,a))
+			var token: MeshInstance3D = shop.mount(vessel,models[TOKENS[i]],"Token%d"%side,Vector3(0,.97,.266).rotated(Vector3.UP,a))
 			token.rotation.y = a
 			shop.legend(vessel,Vector3(0,.759,.255),s.vigil.label(i),.064,a)
 			castings.append(shop.legend(vessel,Vector3(0,.557,.24),s.vigil.inscription(s.ritual_sequence,i),.052,a))
@@ -90,14 +91,14 @@ func build(props) -> void:
 		wick.append(arena.light(Vector3.UP*1.67,HUE,.87,2.94,vessel))
 	smoke = _volume(stand,cinder,1.42,Vector3.ONE)
 	var cradle: Node3D = props._root_at(props.EMBER_POSITION)
-	shop.mount(cradle,preload("res://assets/works/ember_cup.res"),"Stoup")
+	shop.mount(cradle,models.ember_cup,"Stoup")
 	for side in 4:
 		shop.legend(cradle,Vector3(0,.616,.228),"EMBER",.07,side*PI*.5)
 	props.ember = Node3D.new()
 	props.ember.name = "Ember"
 	props.ember.position.y = .976
 	cradle.add_child(props.ember)
-	shop.mount(props.ember,preload("res://assets/works/brazier.res"),"Brazier")
+	shop.mount(props.ember,models.brazier,"Brazier")
 	_volume(props.ember,lit,.295,Vector3(.336,.263,.336))
 	bounce = arena.light(props.EMBER_POSITION+Vector3.UP*1.436,HUE,.89,2.47,props)
 

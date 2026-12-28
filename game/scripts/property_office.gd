@@ -3,15 +3,13 @@ extends RefCounted
 ## by address. No render step chooses a target or advances the shared clock.
 
 const Index = preload("res://scripts/card_index.gd")
-const GOODS = [preload("res://assets/works/relic0.res"),preload("res://assets/works/relic1.res"),
-	preload("res://assets/works/relic2.res"),preload("res://assets/works/relic3.res"),
-	preload("res://assets/works/relic4.res"),preload("res://assets/works/relic5.res")]
-const SIGNS = [preload("res://assets/works/stamp0.res"),preload("res://assets/works/stamp1.res"),
-	preload("res://assets/works/stamp2.res"),preload("res://assets/works/stamp3.res"),
-	preload("res://assets/works/stamp4.res"),preload("res://assets/works/stamp5.res")]
+const GOODS = ["relic0","relic1","relic2","relic3","relic4","relic5"]
+const SIGNS = ["stamp0","stamp1","stamp2","stamp3","stamp4","stamp5"]
 const PALE := Color("f6dcad")
 const ERROR := Color("f59b72")
 const FIXED := Color("bee7c1")
+const PARTS = GOODS+SIGNS+["bureau","chart_flap","property","name_cover","reliquary","catch"]
+var models: Dictionary[String,ArrayMesh] = {}
 var samples: Array[Node3D] = []
 var screens: Array[Node3D] = []
 var rows: Array[Label3D] = []
@@ -25,6 +23,15 @@ var cradles: Array[Label3D] = []
 var first := true
 
 
+func relic_id(mesh: Mesh) -> int:
+	# Return the immutable catalogue index. Neither the file name nor a
+	# process-local resource handle crosses the network.
+	for i in GOODS.size():
+		if models[GOODS[i]]==mesh:
+			return i
+	return -1
+
+
 func _stand(parent: Node3D, at: Vector3, angle := 0.) -> Node3D:
 	var part := Node3D.new()
 	parent.add_child(part)
@@ -36,12 +43,12 @@ func _stand(parent: Node3D, at: Vector3, angle := 0.) -> Node3D:
 func _goods(shop, parent: Node3D, id: int, y: float) -> Node3D:
 	var model := _stand(parent,Vector3.UP*y)
 	model.name = Index.NAMES[id]
-	shop.mount(model,GOODS[id],"Relic")
+	shop.mount(model,models[GOODS[id]],"Relic")
 	return model
 
 
 func _sample(item: MeshInstance3D, id: int) -> void:
-	item.mesh = GOODS[id]
+	item.mesh = models[GOODS[id]]
 	item.scale = Vector3.ONE*(.222/item.get_aabb().get_longest_axis_size())
 	item.position = Vector3(-.707,0,.104)-item.scale*item.get_aabb().get_center()
 
@@ -49,9 +56,9 @@ func _sample(item: MeshInstance3D, id: int) -> void:
 func _reveal(sample: Node3D, id: int) -> void:
 	# A private guest first learns a row when its shutter opens in sight.
 	var item: MeshInstance3D = sample.get_child(0)
-	if item.mesh!=GOODS[id]:
+	if item.mesh!=models[GOODS[id]]:
 		_sample(item,id)
-		sample.get_child(1).mesh = SIGNS[id]
+		sample.get_child(1).mesh = models[SIGNS[id]]
 		sample.get_child(2).text = Index.NAMES[id]
 		sample.get_child(3).text = Index.MARKS[id]
 
@@ -62,7 +69,7 @@ func build(props) -> void:
 	var s: TrialSet = props.state
 	var desk: Node3D = props._root_at(props.VAULT_DESK)
 	desk.name = "PropertyOffice"
-	shop.mount(desk,preload("res://assets/works/bureau.res"),"Catalogue")
+	shop.mount(desk,models.bureau,"Catalogue")
 	for side in 2:
 		var face := _stand(desk,Vector3.ZERO,PI*side)
 		var heading := "OFFICE    /    LOST EFFECTS"
@@ -75,42 +82,42 @@ func build(props) -> void:
 			var y := 3.018-.349*i
 			shop.legend(face,Vector3(-1.024,y,.224),str(i+1),.124)
 			var sample := _stand(face,Vector3(0,y,.226))
-			var item: MeshInstance3D = shop.mount(sample,GOODS[id],"Miniature")
+			var item: MeshInstance3D = shop.mount(sample,models[GOODS[id]],"Miniature")
 			_sample(item,id)
-			var stamp: MeshInstance3D = shop.mount(sample,SIGNS[id],"Sign",Vector3(.961,0,.014))
+			var stamp: MeshInstance3D = shop.mount(sample,models[SIGNS[id]],"Sign",Vector3(.961,0,.014))
 			stamp.scale = Vector3.ONE*.77
 			shop.legend(sample,Vector3(-.177,0,0),Index.NAMES[id],.108)
 			shop.legend(sample,Vector3(.478,0,0),Index.MARKS[id],.093)
 			samples.append(sample)
 			var lid := _stand(face,Vector3(.149,y+.134,.25))
-			shop.mount(lid,preload("res://assets/works/chart_flap.res"),"Shutter")
+			shop.mount(lid,models.chart_flap,"Shutter")
 			screens.append(lid)
 			rows.append(shop.legend(lid,Vector3(0,-.139,.066),"",.091))
 	for i in 6:
 		var at: Vector3 = props.RELIC_POSITIONS[i]
 		var stall: Node3D = props._root_at(at)
 		stall.name = "Shelf%d"%(i+1)
-		shop.mount(stall,preload("res://assets/works/property.res"),"Shelf")
+		shop.mount(stall,models.property,"Shelf")
 		var item := _goods(shop,props,i,.973)
 		props.relic_nodes.append(item)
 		for side in 2:
 			var face := _stand(stall,Vector3.ZERO,PI*side)
 			names.append(shop.legend(face,Vector3(.113,.639,.415),"",.083))
-			symbols.append(shop.mount(face,SIGNS[i],"Stamp",Vector3(-.265,.634,.407)))
+			symbols.append(shop.mount(face,models[SIGNS[i]],"Stamp",Vector3(-.265,.634,.407)))
 			bin_labels.append(shop.legend(face,Vector3(0,.35,.401),"",.067))
 			var shutter := _stand(face,Vector3(.113,.754,.429))
-			shop.mount(shutter,preload("res://assets/works/name_cover.res"),"NameCover")
+			shop.mount(shutter,models.name_cover,"NameCover")
 			shutters.append(shutter)
 	for i in 4:
 		var base: Node3D = props._root_at(props.CRADLE_POSITIONS[i])
 		base.name = "Cradle%d"%(i+1)
-		shop.mount(base,preload("res://assets/works/reliquary.res"),"Pan")
+		shop.mount(base,models.reliquary,"Pan")
 		props.cradle_objects.append(_goods(shop,base,s.vault_targets[i],.795))
 		for side in 2:
 			var face := _stand(base,Vector3.ZERO,PI*side)
 			shop.legend(face,Vector3(0,.501,.422),"%02d"%(i+1),.151)
 			cradles.append(shop.legend(face,Vector3(0,.338,.44),"",.063))
-			jaws.append(shop.mount(face,preload("res://assets/works/catch.res"),"Clasp",Vector3(.399,.815,0)))
+			jaws.append(shop.mount(face,models.catch,"Clasp",Vector3(.399,.815,0)))
 
 
 func read(props, delta: float) -> void:
@@ -160,8 +167,8 @@ func read(props, delta: float) -> void:
 			if label.text!=bin:
 				label.text = bin
 				label.modulate = ERROR if shifting else PALE
-			if symbols[j].mesh!=SIGNS[id]:
-				symbols[j].mesh = SIGNS[id]
+			if symbols[j].mesh!=models[SIGNS[id]]:
+				symbols[j].mesh = models[SIGNS[id]]
 			if names[j].text!=Index.NAMES[id]:
 				names[j].text = Index.NAMES[id]
 			names[j].visible = not covered
@@ -171,8 +178,8 @@ func read(props, delta: float) -> void:
 		var id := s.vault_cradles[i]
 		var wrong := cards.refused==i
 		props.cradle_objects[i].visible = id>=0
-		if id>=0 and props.cradle_objects[i].get_child(0).mesh!=GOODS[id]:
-			props.cradle_objects[i].get_child(0).mesh = GOODS[id]
+		if id>=0 and props.cradle_objects[i].get_child(0).mesh!=models[GOODS[id]]:
+			props.cradle_objects[i].get_child(0).mesh = models[GOODS[id]]
 		var state: String = Index.NAMES[id] if id>=0 else "REFUSED" if wrong else "OPEN"
 		for side in 2:
 			var j := i*2+side

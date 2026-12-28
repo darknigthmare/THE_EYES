@@ -187,7 +187,7 @@ func _powers() -> void:
 	_check(p.issue("witness",at) and s.cards.requested==ids[0],"real false copy and shift")
 	_near(game.director.energy,before-18.,"same price")
 	var copy: MeshInstance3D = p.witness.forgery
-	_check(copy!=null and copy.mesh==props.office.GOODS[ids[0]] and p.witness.find_children("*","CollisionObject3D",true,false).is_empty(),"same geometry, no physical claim")
+	_check(copy!=null and copy.mesh==props.office.models[props.office.GOODS[ids[0]]] and p.witness.find_children("*","CollisionObject3D",true,false).is_empty(),"same geometry, no physical claim")
 	p.step(.65)
 	_check(copy.visible and s.relic_available(ids[0]),"phantom does not claim")
 	_check(p.preview("blackout",at)=="aisle" and p.issue("blackout",at),"pay for name cover")
@@ -229,6 +229,6 @@ func _practice() -> void:
 	for i in 6:
 		_place(a,Props.RELIC_POSITIONS[i])
 		var sign := props.office.symbols[2*i]
-		_check(sign.visible and sign.mesh==props.office.SIGNS[i] and props.office.names[i*2].text==Index.NAMES[i] and Index.MARKS[i] in w.hint(a),"low detail cues for shelf %d"%i)
-		_check(w.interact(a) and w.cargo_source(a).get_child(0).mesh==props.office.GOODS[i],"carry the actual model")
+		_check(sign.visible and sign.mesh==props.office.models[props.office.SIGNS[i]] and props.office.names[i*2].text==Index.NAMES[i] and Index.MARKS[i] in w.hint(a),"low detail cues for shelf %d"%i)
+		_check(w.interact(a) and w.cargo_source(a).get_child(0).mesh==props.office.models[props.office.GOODS[i]],"carry the actual model")
 		w.release(a)

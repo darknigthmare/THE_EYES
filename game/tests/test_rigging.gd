@@ -86,7 +86,7 @@ func _cut() -> void:
 	var evidence: String = game.trial_world.third.evidence(actor)
 	_check(evidence.contains(" or "),"carried evidence")
 	for i in 4:
-		_check(props.rope_tags[i].mesh==Rigging.BADGES[state.strings_layout[i]],"explainable shape")
+		_check(props.rope_tags[i].mesh==props.rigging.models[props.rigging.BADGES[state.strings_layout[i]]],"explainable shape")
 		for face in rig.lettering[i]:
 			_check(face.text==props.TAG_NAMES[state.strings_layout[i]],"same name front and back")
 	_check(rig.marked.all(func(n: Node3D):return not n.visible),"fresh frame has no nomination")

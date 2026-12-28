@@ -2,10 +2,8 @@ extends RefCounted
 ## Bronze profiles, eccentric suspension, articulated felt pads and the
 ## double-sided demonstration rack. All motion is a read of admitted events.
 
-const CASTINGS := [preload("res://assets/works/bell0.res"),preload("res://assets/works/bell1.res"),
-	preload("res://assets/works/bell2.res"),preload("res://assets/works/bell3.res")]
-const KEYS := [preload("res://assets/works/key0.res"),preload("res://assets/works/key1.res"),
-	preload("res://assets/works/key2.res"),preload("res://assets/works/key3.res")]
+const CASTINGS := ["bell0","bell1","bell2","bell3"]
+const KEYS := ["key0","key1","key2","key3"]
 const AXLE := 3.42
 const DROP := [1.518,1.634,1.274,1.591]
 const RADIUS := [.535,.376,.524,.591]
@@ -13,6 +11,8 @@ const PACE := [6.8,8.6,7.8,5.6]
 const DRY := 2.8
 const WET := .59
 
+const PARTS = CASTINGS+KEYS+["score","runner","truck","tongue","cheek"]
+var models: Dictionary[String,ArrayMesh] = {}
 var trucks: Array[Node3D] = []
 var strikers: Array[Node3D] = []
 var legends: Array[Label3D] = []
@@ -44,7 +44,7 @@ func build(props) -> void:
 	var arena: EyesArena = props.arena
 	var shop = arena.workshop
 	var desk: Node3D = props._root(props.CHIMES_DESK,"Carillon")
-	shop.mount(desk,preload("res://assets/works/score.res"),"Switchboard",Vector3.UP*1.425)
+	shop.mount(desk,models.score,"Switchboard",Vector3.UP*1.425)
 	for side in 2:
 		var angle := PI*side
 		var sign_z := 1-2*side
@@ -57,7 +57,7 @@ func build(props) -> void:
 		# player approached the score. One set of IDs drives both faces.
 		for i in 4:
 			var x := (i-1.5)*.443
-			var key: MeshInstance3D = shop.mount(desk,KEYS[0],"Stop%d"%(side*4+i),Vector3(x*sign_z,2.014,.329*sign_z))
+			var key: MeshInstance3D = shop.mount(desk,models[KEYS[0]],"Stop%d"%(side*4+i),Vector3(x*sign_z,2.014,.329*sign_z))
 			key.rotation.y = angle
 			keys.append(key)
 			pilots.append(_jewel(arena,desk,Vector3(x*sign_z,1.716,.322*sign_z)))
@@ -66,22 +66,22 @@ func build(props) -> void:
 	for i in 4:
 		var at: Vector3 = props.BELL_POSITIONS[i]
 		var rail: Node3D = props._root(at,"Rail%d"%(i+1))
-		var track: Node3D = shop.mount(rail,preload("res://assets/works/runner.res"),"Track")
+		var track: Node3D = shop.mount(rail,models.runner,"Track")
 		if at.x<0.:
 			track.rotation.y = PI
 		var truck: Node3D = props._root(at,"Bell%d"%(i+1))
 		trucks.append(truck)
-		shop.mount(truck,preload("res://assets/works/truck.res"),"Carriage")
-		var pivot: MeshInstance3D = shop.mount(truck,CASTINGS[i],"Casting",Vector3.UP*AXLE)
+		shop.mount(truck,models.truck,"Carriage")
+		var pivot: MeshInstance3D = shop.mount(truck,models[CASTINGS[i]],"Casting",Vector3.UP*AXLE)
 		props.bell_pivots.append(pivot)
-		var pin: MeshInstance3D = shop.mount(pivot,preload("res://assets/works/tongue.res"),"Tongue",Vector3.DOWN*.361)
+		var pin: MeshInstance3D = shop.mount(pivot,models.tongue,"Tongue",Vector3.DOWN*.361)
 		pin.scale.y = (DROP[i]-.447)/.98
 		strikers.append(pin)
 		for side in 2:
 			var angle := PI*side
 			var z := 1-2*side
 			var brace := angle-.76
-			var pad: MeshInstance3D = shop.mount(truck,preload("res://assets/works/cheek.res"),
+			var pad: MeshInstance3D = shop.mount(truck,models.cheek,
 				"Felt%d"%side,Vector3(0,AXLE-DROP[i]-.59,.57).rotated(Vector3.UP,brace))
 			pad.rotation.y = brace
 			pad.rotation.x = _cheek(i,0.)
@@ -146,7 +146,7 @@ func _board(props) -> void:
 			var id: int = state.chimes_sequences[mini(1,state.chimes_phrase)][slot]
 			keys[i].visible = id>=0
 			if id>=0:
-				keys[i].mesh = KEYS[id]
+				keys[i].mesh = models[KEYS[id]]
 		var selected := b.preview==slot
 		var banked := state.chimes_phrase>=2 or slot<state.chimes_index
 		var finish = props.arena.mats

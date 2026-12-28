@@ -2,8 +2,7 @@ extends RefCounted
 ## Physical readback for the three independently lowered transport boxes.
 ## Marking, turning a knife and casting a shadow never resolve a cut.
 
-const BADGES := [preload("res://assets/works/badge0.res"),preload("res://assets/works/badge1.res"),
-	preload("res://assets/works/badge2.res"),preload("res://assets/works/badge3.res")]
+const BADGES := ["badge0","badge1","badge2","badge3"]
 const HIGH := 3.64
 const LOW := 2.49
 const FALL := .71
@@ -11,6 +10,8 @@ const PULLEY := 6.154
 const EDGE := 1.132
 const RECOIL := .76
 
+const PARTS = BADGES+["gantry","evidence","obscurer","transfer","cutter","jaw"]
+var models: Dictionary[String,ArrayMesh] = {}
 var boxes: Array[MeshInstance3D] = []
 var falls: Array[MeshInstance3D] = []
 var lettering := []
@@ -51,8 +52,8 @@ func build(props) -> void:
 	var anchor: Node3D = props._root(props.STRINGS_DESK,"TransportService")
 	var arena: EyesArena = props.arena
 	var works = arena.workshop
-	works.mount(anchor,preload("res://assets/works/gantry.res"),"Gantry")
-	var desk: MeshInstance3D = works.mount(anchor,preload("res://assets/works/evidence.res"),"Evidence",Vector3.UP*1.425)
+	works.mount(anchor,models.gantry,"Gantry")
+	var desk: MeshInstance3D = works.mount(anchor,models.evidence,"Evidence",Vector3.UP*1.425)
 	for i in 2:
 		var angle := PI*i
 		legends.append(works.legend(desk,Vector3(0,.82,.191),"",.092,angle))
@@ -65,12 +66,12 @@ func build(props) -> void:
 		works.legend(desk,Vector3(0,.204,.194),order+"\nCURVED   Circle · Crescent     ANGULAR   Triangle · Diamond",.081,angle)
 		var reading: OmniLight3D = arena.light(Vector3(0,1.09,(1-2*i)*.67),Color("ffdda5"),1.18,2.4,desk)
 		reading.omni_attenuation = .71
-	shutter = works.mount(desk,preload("res://assets/works/obscurer.res"),"Shutter",Vector3(0,.542,.267))
+	shutter = works.mount(desk,models.obscurer,"Shutter",Vector3(0,.542,.267))
 	obscurer = works.legend(shutter,Vector3(0,0,.066),"",.101)
 	shutter.hide()
 	for i in 3:
 		var x := 2.53*(i-1)
-		var cage: MeshInstance3D = works.mount(anchor,preload("res://assets/works/transfer.res"),"Box%d"%(i+1),Vector3(x,HIGH,-1.048))
+		var cage: MeshInstance3D = works.mount(anchor,models.transfer,"Box%d"%(i+1),Vector3(x,HIGH,-1.048))
 		boxes.append(cage)
 		works.legend(cage,Vector3(0,.37,.669),"0%d"%(i+1),.213)
 		var cable := _wire(arena,anchor,true)
@@ -86,11 +87,11 @@ func build(props) -> void:
 		props.catches.append(jewel)
 	for i in 4:
 		var control: Node3D = props._root(props.ROPE_POSITIONS[i],"Knife%d"%(i+1))
-		works.mount(control,preload("res://assets/works/cutter.res"),"Shear")
+		works.mount(control,models.cutter,"Shear")
 		var rope := _wire(arena,control,false)
 		_length(rope,EDGE)
 		props.ropes.append(rope)
-		var tag: MeshInstance3D = works.mount(control,BADGES[0],"Badge",Vector3(0,1.661,0))
+		var tag: MeshInstance3D = works.mount(control,models[BADGES[0]],"Badge",Vector3(0,1.661,0))
 		props.rope_tags.append(tag)
 		var words := []
 		for side in 2:
@@ -99,7 +100,7 @@ func build(props) -> void:
 			words.append(legend)
 			works.legend(control,Vector3(0,.604,.351),"ROPE   0%d"%(i+1),.069,angle)
 			works.legend(control,Vector3(0,.461,.351),"LEFT" if i<2 else "RIGHT",.113,angle)
-			var blade: MeshInstance3D = works.mount(control,preload("res://assets/works/jaw.res"),"Jaw%d"%side,Vector3(0,EDGE,.014*(1-2*side)))
+			var blade: MeshInstance3D = works.mount(control,models.jaw,"Jaw%d"%side,Vector3(0,EDGE,.014*(1-2*side)))
 			blade.rotation.y = angle
 			jaws.append(blade)
 		lettering.append(words)
@@ -117,7 +118,7 @@ func _index(props) -> void:
 	for i in 4:
 		var type: int = layout[i]
 		var plate: MeshInstance3D = props.rope_tags[i]
-		plate.mesh = BADGES[type]
+		plate.mesh = models[BADGES[type]]
 		for face: Label3D in lettering[i]:
 			face.text = props.TAG_NAMES[type]
 	props.last_rope_layout.assign(layout)

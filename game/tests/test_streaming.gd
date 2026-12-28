@@ -42,6 +42,30 @@ func _loads() -> void:
 	print("Casting readback: ",count," meshes, native threaded request ",native)
 
 
+func _residency(active: Array) -> void:
+	for id in EyesTrialApparatus.PARTS:
+		for model in EyesTrialApparatus.PARTS[id]:
+			_check(ResourceLoader.has_cached(Stock.path(model))==(id in active),"residency "+model+" in "+str(active))
+
+
+func _station_sets() -> void:
+	cases += 1
+	_residency([])
+	var count := 0
+	for group in EyesTrialApparatus.PARTS.values():
+		count += group.size()
+	for contract in ["second","third","mix","first"]:
+		game.start_match("survivor","Keeper","standard",271126,contract)
+		game.player.set_physics_process(false)
+		_residency(game.director.trial_set.slot_trials.values())
+		game._return_to_menu()
+		await process_frame
+		await process_frame
+		_residency([])
+		_check(game.apparatus.get_child_count()==0 and game.apparatus.state==null,"retired "+contract)
+	print("Optional station castings: ",count)
+
+
 func _detail(room: Wing) -> void:
 	cases += 1
 	var home := Vector3(0,1.58,0)
@@ -77,6 +101,7 @@ func _run() -> void:
 	game.set_physics_process(false)
 	game.set_process(false)
 	_loads()
+	await _station_sets()
 	await process_frame
 	_check(_count()==0,"all resources released after interrupted requests")
 	for realm in ["archive","dollhouse","carnival","void"]:

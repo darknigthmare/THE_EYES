@@ -49,3 +49,9 @@ Keep the story state, floor, walls, gate physics, hand map, route planner and cl
 The first batch starts before constructing the shell. Later batches load one leg ahead. The scene thread takes the results in registry order before placing any actors. Returning to the menu drains abandoned requests. In headless mode the dummy renderer can race when allocating mesh RIDs, so it creates these resources at the same admission point on the scene thread.
 
 Record rooms start with empty decorative batches. At 16 m from the threshold, or earlier if the projected doorway opens, a worker builds two private surfaces using the immutable floor plan and room seed. Only the scene thread commits, attaches and removes meshes. A camera cut waits for the intended room. Six seconds out of range and out of sight release both batches. Reversing into the room within the grace period reuses them.
+
+### Interchangeable stations
+
+The title retains the original three mechanisms. The workshop, mixed contract and normal games request only the extra hardware for their selected slots. A `PARTS` array on each mechanism names its models. The shared `casting_batch.gd` queues every required file before construction, resolves the resources in deterministic order, and supports a single file shared by multiple mechanisms. `trial_apparatus.retire` returns to an empty apparatus on menu entry. The network sends catalogue indices. It never sends resource handles or accepts a model path from a client.
+
+`test_streaming.gd` checks every listed part against the resource cache across four contracts, entry, retirement and an aborted request. Extend the station registry or the hall registry with each new mechanism. Keep shared structural meshes outside these lists.
