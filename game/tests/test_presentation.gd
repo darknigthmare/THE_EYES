@@ -193,7 +193,7 @@ func _test_lighting(game) -> void:
 	var arena: EyesArena = game.arena
 	var worlds := arena.find_children("*", "WorldEnvironment", false, false)
 	var moons := arena.find_children("*", "DirectionalLight3D", false, false)
-	_check(worlds.size() == 1 and worlds[0].environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "arena uses Filmic tone mapping")
+	_check(worlds.size() == 1 and worlds[0].environment.tonemap_mode == Environment.TONE_MAPPER_ACES, "arena uses ACES tone mapping")
 	_check(moons.size() == 1 and moons[0].shadow_enabled, "directional moon casts shadows")
 	_check(arena.mats.floor.albedo_color.is_equal_approx(Color("28363b")), "floor albedo")
 	_check(arena.mats.dark.albedo_color.is_equal_approx(Color("17232c")), "pillar albedo")

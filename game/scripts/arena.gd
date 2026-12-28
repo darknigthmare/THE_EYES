@@ -167,7 +167,27 @@ func _environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("82928f")
 	env.ambient_light_energy = 0.42
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# The GL and Forward+ lighting passes feed ACES different mid-tones.
+	# Equalise in exposure, then share a print curve that keeps the blacks
+	# cool and the brass whites just below paper. Never grade the HUD.
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 4.1
+	env.tonemap_exposure = 1.18 if RenderingServer.get_current_rendering_method()=="forward_plus" else 1.77
+	var stock := GradientTexture1D.new()
+	stock.width = 256
+	var grade := Gradient.new()
+	grade.offsets = PackedFloat32Array([0.,.03,.095,.33,.68,1.])
+	grade.colors = PackedColorArray([Color("050706"),Color("101415"),Color("232728"),Color("535554"),Color("aba9a4"),Color("fff9ee")])
+	stock.gradient = grade
+	env.adjustment_enabled = true
+	env.adjustment_saturation = .87
+	env.adjustment_contrast = .995
+	env.adjustment_color_correction = stock
+	env.glow_intensity = .38
+	env.glow_strength = .77
+	env.glow_bloom = .02
+	env.glow_hdr_threshold = .93
+	env.glow_hdr_scale = 1.64
 	env.fog_enabled = true
 	env.fog_light_color = Color("253231")
 	env.fog_light_energy = 0.5

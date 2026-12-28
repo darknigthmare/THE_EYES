@@ -226,6 +226,10 @@ compressed night mix. [Listen to the three stereo recordings](docs/qa/beneath/RE
 Set the atmosphere and effects levels independently.
 Pick Low, Balanced, High or Ultra, then fine-tune the 3D resolution, frame
 cap and reactive lighting. The 2D text stays at display resolution.
+All four presets share the same ACES tone curve and a subdued colour grade.
+High and Ultra soften the moon shadows and add a restrained glow to lamps.
+The interface is drawn separately so warnings retain their original colours.
+
 Run **BENCHMARK_1080P.cmd** from an extracted Windows candidate to sample
 the Eye and Workshop views. The report goes to `%APPDATA%\THE_EYES\profile.json`.
 **COMPARE_REALMS_1080P.cmd** compares Low and High in the four realms and

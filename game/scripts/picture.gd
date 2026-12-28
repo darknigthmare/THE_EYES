@@ -32,8 +32,11 @@ func apply(game, settings: Dictionary) -> void:
 	game.arena.moon.shadow_enabled = level > 0
 	game.arena.moon.directional_shadow_max_distance = 36.0 if level == 1 else 58.0
 	var forward := RenderingServer.get_current_rendering_method()=="forward_plus"
+	var sky: Environment = game.arena.environment
+	sky.glow_enabled = level>=2
+	game.arena.moon.light_angular_distance = .6 if forward and level>=2 else 0.
+	game.arena.moon.shadow_blur = 1.29 if level>=2 else 1.
 	if forward:
-		var sky: Environment = game.arena.environment
 		sky.ssao_enabled = level >= 2
 		sky.ssil_enabled = level >= 2
 		sky.ssil_radius = 2.45 if level==3 else 1.72

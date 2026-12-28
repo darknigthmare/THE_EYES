@@ -28,7 +28,7 @@ func _run() -> void:
 	_check(ui.settings.quality == 2 and view.msaa_3d == Viewport.MSAA_2X,"high is default")
 	_check(not beams.is_empty() and lamps.size() == 1 and lamps[0].shadow_enabled,"room has shafts and a shadow caster")
 	_check(game.picture.fixtures.size() > 5 and game.picture.lights.size() == 3,"practicals and bounded spill lights")
-	_check(game.arena.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC,"Filmic enabled")
+	_check(game.arena.environment.tonemap_mode == Environment.TONE_MAPPER_ACES,"ACES enabled")
 	for control in controls.values():
 		var parent: Control = control.get_parent()
 		_check(Rect2(Vector2.ZERO,parent.size).encloses(control.get_rect()),control.name+" fits")
@@ -38,7 +38,7 @@ func _run() -> void:
 	_check(is_equal_approx(view.scaling_3d_scale,0.67) and controls.scale_3d.value == 67.0,"low selects 67 percent")
 	_check(view.msaa_3d == Viewport.MSAA_DISABLED and not game.arena.moon.shadow_enabled,"low cuts two major passes")
 	_check(not beams[0].visible and not lamps[0].shadow_enabled and game.actors[0].detail_bias > 2.0,"low affects beams, local shadows and meshes")
-	_check(game.arena.environment.fog_enabled and game.arena.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC,"low retains mood")
+	_check(game.arena.environment.fog_enabled and game.arena.environment.tonemap_mode == Environment.TONE_MAPPER_ACES,"low retains mood")
 	controls.quality.item_selected.emit(3)
 	_check(is_equal_approx(view.scaling_3d_scale,1.0) and view.msaa_3d == Viewport.MSAA_4X,"ultra selects native and 4x")
 	_check(beams[0].visible and lamps[0].shadow_enabled and game.arena.moon.shadow_enabled,"shadows and beams restored")

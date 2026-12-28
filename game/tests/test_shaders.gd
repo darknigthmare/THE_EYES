@@ -33,7 +33,11 @@ func _run() -> void:
 		picture.apply(game,game.ui.settings)
 		_check(env.ssil_enabled==(forward and level>=2),"SSIL for Forward+ High and Ultra only")
 		_check(picture.bounce.enabled==(not forward and level>=2),"bounded floor return on fallback renderers")
-		_check(env.tonemap_mode==Environment.TONE_MAPPER_FILMIC,"Filmic survives a preset switch")
+		_check(env.tonemap_mode==Environment.TONE_MAPPER_ACES,"ACES survives a preset switch")
+		_check(env.glow_enabled==(level>=2),"bloom tracks the quality budget")
+		_check(env.adjustment_enabled and env.adjustment_color_correction is GradientTexture1D,"shared scene grade")
+		_check((game.arena.moon.shadow_blur>1.)==(level>=2),"soft penumbra survives round-trip")
+		_check((game.arena.moon.light_angular_distance>0.)==(forward and level>=2),"contact-hardening shadows on Forward+")
 	var key := get_first_node_in_group("ShadowLamp") as SpotLight3D
 	_check(key!=null and key.shadow_enabled and -key.global_basis.z.dot(Vector3.DOWN)>0.99,"one downward shadow map")
 	var view: Camera3D = game.player.camera
