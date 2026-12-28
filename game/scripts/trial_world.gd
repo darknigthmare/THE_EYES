@@ -25,12 +25,16 @@ func _within(actor: EyesSurvivor, point: Vector3, radius: float) -> bool:
 	return _valid(actor) and actor.global_position.distance_to(point) <= radius and game.has_sight(actor.target_point(),point+Vector3.UP*1.65)
 
 func has_cargo(actor: EyesSurvivor) -> bool:
+	if game.hall!=null and game.hall.passage!=null and game.hall.passage.cargo(actor)!=null:
+		return true
 	var id = actor.get_instance_id()
 	return state.carried_relic(id) >= 0 or state.ember_owner == id or third.has_cargo(actor)
 
 # Hand display reads the same ownership as deposit and release. A shelf
 # may be hidden while carried, so share geometry without moving its root.
 func cargo_source(actor: EyesSurvivor) -> Node3D:
+	if game.hall!=null and game.hall.passage!=null:
+		return game.hall.passage.cargo(actor)
 	if actor.carrying >= 0:
 		return game.arena.motes[actor.carrying]
 	var id := actor.get_instance_id()
@@ -45,6 +49,8 @@ func cargo_source(actor: EyesSurvivor) -> Node3D:
 	return null
 
 func release(actor: EyesSurvivor) -> void:
+	if game.hall!=null and game.hall.passage!=null:
+		game.hall.passage.drop(actor,true)
 	state.release_actor(actor.get_instance_id())
 	third.release(actor)
 	if actor.carrying >= 0:

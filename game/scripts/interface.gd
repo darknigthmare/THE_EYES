@@ -101,6 +101,7 @@ var map_actor: Vector3 = Vector3.ZERO
 var map_eye: int = 0
 var map_annex := false
 var map_width := 11
+var record_view := {}
 var map_stations: Array = []
 var map_cover: Array = []
 var map_plates: Array = []
@@ -1070,6 +1071,8 @@ func close_field_manual() -> void:
 		manual_menu_button.grab_focus.call_deferred()
 
 func show_menu() -> void:
+	record_view.clear()
+	map_route.clear()
 	register_view.close()
 	overlay_material.set_shader_parameter("blink",0.0)
 	overlay_material.set_shader_parameter("outage",0.0)
@@ -1089,6 +1092,7 @@ func show_game(eye_mode: bool) -> void:
 	register_view.close()
 	overlay_material.set_shader_parameter("blink",0.0)
 	overlay_material.set_shader_parameter("outage",0.0)
+	record_view.clear()
 	map_route = PackedVector2Array()
 	_set_practice_enabled(false)
 	practice_view.hide_all()
@@ -1274,6 +1278,7 @@ func update_hud(info: Dictionary) -> void:
 		blink = smoothstep(0.55,0.82,info.get("socket_warning",0.0))
 	overlay_material.set_shader_parameter("blink",blink)
 	map_annex = info.get("annex",false)
+	record_view = info.get("record_view",{})
 	map_width = info.get("map_width",11)
 	map_stations = info.get("stations",[])
 	map_cover = info.get("cover",[])
@@ -1287,6 +1292,9 @@ func update_hud(info: Dictionary) -> void:
 func _draw_map() -> void:
 	minimap.draw_rect(Rect2(0,0,344,350),Color(0.025,0.06,0.075,0.92))
 	minimap.draw_rect(Rect2(0,0,344,350),Color("526568"),false,1)
+	if map_annex and not is_eye_mode and not record_view.is_empty():
+		_draw_record()
+		return
 	minimap.draw_string(mono_font,Vector2(20,29),"CHAMBER / YOUR TRIAL" if practice_enabled else "CHAMBER / SIGHTLINES",HORIZONTAL_ALIGNMENT_LEFT,-1,12,GOLD)
 	if is_eye_mode:
 		minimap.draw_circle(Vector2(193,25),4,MINT)
@@ -1300,6 +1308,11 @@ func _draw_map() -> void:
 		minimap.draw_rect(Rect2(centre-bounds,bounds*2.0),Color("526568"),false,1.75)
 		for wall: Rect2 in map_cover:
 			minimap.draw_rect(Rect2(centre+wall.position*zoom,wall.size*zoom),Color("647779"))
+		if map_width>30 and not is_eye_mode:
+			for k in [-1,1]:
+				var doorway := centre+Vector2(k*(map_width-18)*zoom,0)
+				minimap.draw_arc(doorway,5,0,TAU,12,MINT,1.5)
+			minimap.draw_string(mono_font,Vector2(18,70),"○   OPTIONAL RECORDS    /    WEST AND EAST",HORIZONTAL_ALIGNMENT_LEFT,-1,11,MINT)
 		for i in map_plates.size():
 			var plate: Vector3 = map_plates[i]
 			var armed: bool = map_hazards[i].state in ["warning","active"]
@@ -1373,3 +1386,60 @@ func show_result(won: bool, text_value: String, stats: String) -> void:
 		result_title.text = "YOUR SQUAD ESCAPED" if won else "THE SQUAD HAS FALLEN"
 	result_body.text = text_value
 	result_stats.text = stats
+
+
+
+func _draw_record() -> void:
+	const SCALE := 8.15
+	var v := record_view
+	var unit := Vector2(v.side,1)*SCALE
+	var base := Vector2(214,176)-unit*Vector2(9,0)
+	var legend := ["SUPPORT", "BRIDGE", "READER", "YOU"]
+	var tints := [GOLD, MINT, ROSE, PAPER]
+	minimap.draw_string(mono_font,Vector2(18,28),v.title.to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,13,GOLD)
+	minimap.draw_string(mono_font,Vector2(272,28),"NORTH ↑",HORIZONTAL_ALIGNMENT_LEFT,-1,11,MUTED)
+	for area: Rect2 in v.walls:
+		minimap.draw_rect(Rect2(base+area.position*unit,area.size*unit).abs(),Color("62787b"))
+	for i in 4:
+		var dot := Vector2(22,76+i*26)
+		_map_symbol(i,dot,tints[i])
+		minimap.draw_string(mono_font,dot+Vector2(13,4),legend[i],HORIZONTAL_ALIGNMENT_LEFT,-1,11,tints[i])
+	for item: Vector2 in v.items:
+		_map_symbol(0,base+item*unit,GOLD)
+	_map_symbol(1,base+v.bridge*unit,MINT)
+	_map_symbol(2,base+v.desk*unit,ROSE)
+	for dir in [-1,1]:
+		var unlocked: bool = v.open.has(dir)
+		var track: Vector2 = base+v.track*Vector2(1,dir)*unit
+		var tint := MINT if unlocked else ROSE
+		var delta := Vector2.UP*SCALE*1.93
+		if unlocked:
+			for side in [-1,1]:
+				minimap.draw_line(track+delta*side,track+delta*side*0.68,tint,4)
+		else:
+			minimap.draw_line(track-delta,track+delta,tint,4)
+		var text := ("N   " if dir<0 else "S   ")+("OPEN" if unlocked else "SHUT")
+		minimap.draw_string(mono_font,Vector2(18,208+dir*11),text,HORIZONTAL_ALIGNMENT_LEFT,-1,11,tint)
+	for actor: Vector3 in map_positions:
+		var pos := Vector2(actor.x*v.side-v.origin,actor.z)
+		if pos.x>0 and pos.x<18:
+			minimap.draw_circle(base+pos*unit,3,MINT)
+	var you: Vector2 = base+v.you*unit
+	minimap.draw_line(you,you+Vector2.UP.rotated(-v.facing)*14.0,PAPER,2.0)
+	_map_symbol(3,you,PAPER)
+	minimap.draw_string(mono_font,base+Vector2(10 if v.side<0 else -25,4),"OUT",HORIZONTAL_ALIGNMENT_LEFT,-1,10,MINT)
+	var message := "STAND CLEAR" if v.phase!="rest" else "SIDE RECORD"
+	minimap.draw_string(mono_font,Vector2(18,333),message+"   /   CLOCK RUNNING    TAB  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,11,MUTED)
+
+
+func _map_symbol(id: int, pos: Vector2, color: Color) -> void:
+	match id:
+		0:
+			minimap.draw_rect(Rect2(pos-Vector2(5,3),Vector2(10,6)),color)
+		1:
+			for side in [-3,3]:
+				minimap.draw_line(pos+Vector2(-5,side),pos+Vector2(5,side),color,2.0)
+		2:
+			minimap.draw_arc(pos,5,0,TAU,16,color,2)
+		3:
+			minimap.draw_circle(pos,4.4,color)

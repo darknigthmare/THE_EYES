@@ -64,7 +64,7 @@ func _shell() -> void:
 		passage.build(self,game.contract)
 		span = 2.0*(passage.width+1)
 		tint = Color(Passage.Plan.TINT[game.contract])
-	var floor_span := span if passage == null else 2.0*(passage.width-Passage.Plan.EXTENSION)
+	var floor_span: float = span if passage == null else 2.0*Passage.Plan.WIDTH[passage.id]
 	var finish: Material = m.floor if passage == null else passage.flooring
 	arena.box(Vector3(0,-0.5,0),Vector3(floor_span,1,32),finish,true,self)
 	arena.box(Vector3(0,7,0),Vector3(span,0.4,32),m.dark,false,self)

@@ -4,6 +4,8 @@ extends Node3D
 const Plan = preload("res://scripts/realm_plan.gd")
 const Gallery = preload("res://scripts/realm_gallery.gd")
 const Barrier = preload("res://scripts/breakaway.gd")
+const Wing = preload("res://scripts/record_wing.gd")
+var rooms: Array[Wing] = []
 const Art = preload("res://scripts/realm_art.gd")
 
 var hall
@@ -32,7 +34,7 @@ func build(room, realm: String) -> void:
 	id = realm
 	name = "RealmPassage"
 	var inside: int = Plan.WIDTH[id]
-	width = inside+Plan.EXTENSION
+	width = inside+Plan.EXTENSION+Wing.Plan.DEPTH
 	obstacles = Plan.walls(id)
 	var m := arena.mats
 	flooring.shader = preload("res://assets/materials/deck.gdshader")
@@ -82,6 +84,10 @@ func build(room, realm: String) -> void:
 		for edge in [12.16,float(inside)-0.25]:
 			arena.box(Vector3(direction*edge,0.025,0),Vector3(0.06,0.04,30),m.brass,false,self)
 		_details(direction)
+		var room_wing := Wing.new()
+		add_child(room_wing)
+		room_wing.build(self,direction)
+		rooms.append(room_wing)
 	Art.build(self,arena,id)
 	station = Node3D.new()
 	add_child(station)
@@ -129,10 +135,34 @@ func _mark_wall(grid: AStarGrid2D, centre: Vector2i, wall: Rect2, solid: bool) -
 # also the reference for an AI cast that has no camera ray to snap to.
 func floor_height(world: Vector3) -> float:
 	var point := to_local(world)
+	if absf(point.x)>=Plan.WIDTH[id]+Plan.EXTENSION:
+		return -signf(point.x)*Plan.HEIGHT
 	if absf(point.x) < Plan.WIDTH[id]:
 		return 0.0
 	var fraction := clampf(inverse_lerp(Plan.RUN,Plan.LANDING,absf(point.z)),0.0,1.0)
 	return -signf(point.x)*Plan.HEIGHT*fraction
+
+
+func room_at(actor: EyesSurvivor, margin := 0.0) -> Wing:
+	if actor!=null and actor.active and not actor.eliminated:
+		for room in rooms:
+			if room.in_area(actor.global_position,margin):
+				return room
+	return null
+
+
+func cargo(actor: EyesSurvivor) -> Node3D:
+	for room in rooms:
+		if room.held>=0:
+			return room.cargo(actor)
+	return null
+
+
+func drop(actor: EyesSurvivor, reclaim := false) -> bool:
+	for room in rooms:
+		if room.release(actor,reclaim):
+			return true
+	return false
 
 
 func can_break(actor: EyesSurvivor) -> bool:

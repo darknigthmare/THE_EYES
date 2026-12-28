@@ -66,6 +66,7 @@ func _begin_leg() -> void:
 	grid.update()
 	game.navigation = grid
 	if hall.passage != null:
+		hall.passage.drop(game.player,true)
 		hall.passage.mark_grid(grid,centre)
 	for x in [-9,9]:
 		if hall.passage != null:
@@ -207,6 +208,9 @@ func step(delta: float) -> void:
 		return
 	if not director.is_live():
 		return
+	if hall.passage!=null:
+		for room in hall.passage.rooms:
+			room.step(delta)
 	if director.phase == "hunt":
 		if hall.rules != director.annex and not travelling:
 			if hall.passage != null:
@@ -291,6 +295,12 @@ func prompt() -> String:
 		return "Use the side bays for cover. Three trials. One clock."
 	if game.squad_world != null and game.squad_world.nearby_downed(game.player) != null:
 		return "[ HOLD E ]   Rescue ally"
+	if hall.passage!=null:
+		var room = hall.passage.room_at(game.player)
+		if room!=null:
+			return room.prompt(game.player)
+		if hall.passage.room_at(game.player,3.8)!=null and director.phase=="hunt":
+			return "Optional record   /   Step through the outer arch"
 	if director.phase == "escape":
 		return "[ HOLD E ]  Escape  /  %d%%" % int(float(holds.get(game.player.get_instance_id(),0))*100/1.5) if _at_door(game.player) else "Go north to the exit"
 	if operator != null and operator.is_bot:

@@ -16,7 +16,9 @@ static func build(parent: Node3D, arena: EyesArena, id: String, side: int, floor
 	var wing := Node3D.new()
 	wing.name = "Loft" if side < 0 else "Cellar"
 	parent.add_child(wing)
-	arena.box(Vector3(side*(outside+0.5),1.75,0),Vector3(1,10.5,32),m.stone,true,wing)
+	# A solid return wall remains above and below the small record arch.
+	for end in [-1,1]:
+		arena.box(Vector3(side*(outside+0.5),1.75,end*9),Vector3(1,10.5,14),m.stone,true,wing)
 	arena.box(Vector3(middle,deck.y-0.18,0),Vector3(span,0.36,Plan.LANDING*2),flooring,true,wing)
 	if side > 0:
 		arena.box(Vector3(middle,0.6,0),Vector3(span,0.4,Plan.LANDING*2),m.dark,true,wing)
@@ -48,7 +50,7 @@ static func build(parent: Node3D, arena: EyesArena, id: String, side: int, floor
 				rail.append(Transform3D(Basis.from_scale(Vector3(0.055,1.04,0.055)),Vector3(x,p.y+0.51,p.z)))
 			for y in [0.25,1.04]:
 				rail.append(Transform3D(basis.scaled_local(Vector3(0.078,0.075,distance+0.06)),Vector3(x,midpoint.y+y,midpoint.z)))
-			if end == 1:
+			if end == 1 and signum!=side:
 				rail.append(Transform3D(Basis.from_scale(Vector3(0.078,0.075,Plan.LANDING*2)),Vector3(x,deck.y+1.04,0)))
 		# A practical light at each turn indicates which way is up.
 		var turn_lamp := Vector3(deck.x,2.88,end*9.18)

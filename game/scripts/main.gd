@@ -658,6 +658,13 @@ func _unhandled_input(event: InputEvent) -> void:
 					_close_echo()
 			return
 		if hall != null:
+			if hall.passage!=null:
+				if event.is_action_pressed("drop") and hall.passage.drop(player):
+					return
+				var wing = hall.passage.room_at(player)
+				if wing!=null and event.is_action_pressed("reverse"):
+					wing.interact(player,true)
+					return
 			if event.is_action_pressed("interact"):
 				_interact_player()
 			elif event.is_action_pressed("ability"):
@@ -884,9 +891,13 @@ func _update_eye_ai(delta: float) -> void:
 					next_socket = i
 		_set_socket(next_socket)
 	ai_decision_left -= delta
-	if ai_decision_left > 0 or not visible_player or not eye_sees(observed.target_point()):
+	if ai_decision_left > 0 or not visible_player:
 		return
 	ai_decision_left = 3.0 if director.difficulty == "story" else 1.45
+	# Reacquisition still costs the scheduled reaction. Do not retry at
+	# physics frequency or target a contact lost during a socket transfer.
+	if not eye_sees(observed.target_point()):
+		return
 	var ahead := tracking.plate(trap_points,traps)
 	if ahead >= 0 and _activate_trap(ahead):
 		return
@@ -1274,6 +1285,11 @@ func _interact_player() -> void:
 			ui.toast("Filament cut.",1.8)
 			return
 	if hall != null:
+		if hall.passage!=null:
+			var room = hall.passage.room_at(player)
+			if room!=null:
+				room.interact(player)
+				return
 		if inspection != null and inspection.travelling:
 			hall.passage.break_boards(player)
 			return
@@ -2001,6 +2017,19 @@ func _update_hud() -> void:
 		else:
 			hint = hall.prompt()
 			objective = director.annex.hint()
+	var aside := ""
+	var record_view := {}
+	if hall!=null and hall.passage!=null and not eye_mode and not punishment and not player.downed and not player.eliminated:
+		var room = hall.passage.room_at(player)
+		if room!=null:
+			if ui.minimap.visible:
+				record_view = room.map_view(player)
+			objective = room.objective()
+			direction = "OPTIONAL RECORD    /    "+room.plan.title.to_upper()
+			if room.reading>0.0:
+				aside = room.plan.text()
+			if room.held>=0:
+				ability = "CARRYING SUPPORT 0%d   /   G   DROP"%(room.held+1)
 	if punishment and recovery_room!=null:
 		direction = ""
 		phase_text = "ONE REPRIEVE    /    MATCH TIME CONTINUES"
@@ -2018,8 +2047,8 @@ func _update_hud() -> void:
 		"recovery":punishment, "stamps":punishment_hits,
 		"anomaly":anomaly,
 		"kit":kit.hud() if kit!=null else "",
-		"training":lesson!=null,"guidance":guidance.text() if guidance != null else "",
-		"map_width":hall.passage.width if hall != null and hall.passage != null else 11,
+		"training":lesson!=null,"guidance":aside if not aside.is_empty() else (guidance.text() if guidance != null else ""),
+		"record_view":record_view,"map_width":hall.passage.width if hall != null and hall.passage != null else 11,
 		"hunter_alert":_hunter_alert(hud_actor),
 		"annex":hall != null, "stations":hall.points if hall != null else [],
 		"cover":hall.cover if hall != null else [], "plates":InspectionMatch.PLATES if inspection != null else [],
