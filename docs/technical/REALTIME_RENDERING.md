@@ -55,3 +55,53 @@ Record rooms start with empty decorative batches. At 16 m from the threshold, or
 The title retains the original three mechanisms. The workshop, mixed contract and normal games request only the extra hardware for their selected slots. A `PARTS` array on each mechanism names its models. The shared `casting_batch.gd` queues every required file before construction, resolves the resources in deterministic order, and supports a single file shared by multiple mechanisms. `trial_apparatus.retire` returns to an empty apparatus on menu entry. The network sends catalogue indices. It never sends resource handles or accepts a model path from a client.
 
 `test_streaming.gd` checks every listed part against the resource cache across four contracts, entry, retirement and an aborted request. Extend the station registry or the hall registry with each new mechanism. Keep shared structural meshes outside these lists.
+
+## Indirect lighting and geometry budgets
+
+Forward+ High uses screen-space indirect lighting, ambient occlusion, reflections and volumetric mist. Its single depth/normal prepass with SMAA avoids the empty normal resolve measured with 2× MSAA on software Vulkan. Ultra uses 4× MSAA. The Compatibility renderer retains 2× on High and 4× on Ultra. Main view mesh error targets are 2.4, 1.66, 1 and 0.75 pixels. Imported meshes with index levels inherit the active target. `tools/pack_works.gd` writes up to two coarse index buffers into each eligible casting. Skinned actors also use distance, FOV and quality bias.
+
+Ultra with reactive lighting adds SDFGI in Forward+. Its three camera-centred cascades start at a 16 cm voxel. The nearest half extent is 10.24 m. Static geometry supplies occlusion, albedo and emissive light, including contributions from outside the screen. The sealed annex rejects indirect sky light. A moving actor, gate or tool receives light and stays out of the distance field. The reflection camera explicitly skips this pass. For a permanent surface use `Radiance.fixed(mesh)`. The arena registers heavy slabs and masonry automatically. Only mark an emitter fixed if both its geometry and emission stay still. Supply a live Light3D for changing energy. Newly attached geometry automatically follows the current room policy. Reset releases the world references and scene-tree listener.
+
+Compatibility uses a different, bounded approximation on High and Ultra. The two diffuse emitters sample real fixture colour, energy, hit normal and surface pigment. They add no shadow map or specular. First verify the cone and the falloff, then trace from the listener to the lit side. An opaque obstruction suppresses the return. High tests floors. Ultra can choose the side surface behind the source and keeps the previous plane near a tie. Four source candidates every 180 ms allow at most eight or sixteen rays, respectively.
+
+Reproduce the indirect-light check with a Vulkan-capable driver and a fresh output directory.
+
+```sh
+godot --path game --rendering-method forward_plus --rendering-driver vulkan \
+  --resolution 320x240 --fixed-fps 60 --audio-driver Dummy \
+  --script res://tests/test_radiance.gd -- /tmp/eyes-radiance
+```
+
+The fixture places an emissive red wall outside the camera and a white receiver in front. Both direct illumination and ambient colour are zero. The test samples the centre with GI disabled, with GI enabled, through a change in antialiasing and after release. These are numerical render checks. Measure frame rate and memory on the target GPU before selecting Ultra for a shipping preset.
+
+## Feature coverage for new rooms
+
+There are 25 distinct entries after merging the repeated planar-reflection request. The final row describes the Godot analogue of the requested indirect-light workflow. The UE5 project remains an editor handoff.
+
+| # | Technique | Existing path and extension point |
+| ---: | --- | --- |
+| 1 | Procedural instancing | `Fittings`, arena batch builders and room seeds populate MultiMesh transforms. Use a single shared source mesh per finish. |
+| 2 | PBR and albedo | `EyesArena.mats`, `workshop.gd` and `casting.gdshader` share concrete, paver and metal finishes. Keep albedo in colour space. |
+| 3 | Planar reflection | Register a plate or film on the shared reflection camera. Keep engraved clues on the direct surface. |
+| 4 | Emissive bloom | Scene glow on High and Ultra. Use the existing emission channels and retain surface contrast on Low. |
+| 5 | Volumetric light | Forward+ local fog and lights, with authored light columns for the roof shafts on lower profiles. |
+| 6 | Colour grading | WorldEnvironment applies the common six-stop grade, contrast and saturation before UI. |
+| 7 | Atmospheric scattering | Physical sky with Rayleigh and front-dependent Mie scattering. |
+| 8 | Volumetric clouds | The shared open-roof slab integrates density from quality 1. |
+| 9 | GPU particles | `particle_spray.gd` selects GPU bursts on High and Ultra. The separate precipitation budget starts on Balanced. |
+| 10 | Motion blur | Opt-in depth-aware camera shutter, with cuts and reduced-motion handling. No per-object velocity requirement. |
+| 11 | Procedural noise | Seeded 3D cloud density, seepage field and detail in the shared surface shaders. |
+| 12 | Normal maps | Use the matching linear relief texture for the albedo set. Keep tangents on new meshes. |
+| 13 | Roughness maps | ORM green plus per-element finish and weather wetness. |
+| 14 | Ambient occlusion | ORM red, vertex bakes, room contact batches and Forward+ screen occlusion. |
+| 15 | HDR sky | Filtered half-float night panorama above the open room. |
+| 16 | Soft directional shadows | Split sun/moon shadow maps, quality-dependent blur and Forward+ angular size. |
+| 17 | Subsurface scattering | Sclera, skin, lids, hands, masks and the relevant creature materials. Compatibility uses cheaper transmission cues. |
+| 18 | Particle spray | `arena.spray` provides floor-aware bursts, a six-effect cap and reduced CPU fallback. |
+| 19 | Fresnel rim light | View-angle terms on glaze, condensate, apparition and costume channels. |
+| 20 | ACES filmic tone mapping | Shared world tonemapper. Mirrors avoid a second grade. |
+| 21 | LOD | Shared index banks, skinned detail switches, label ranges and camera thresholds. |
+| 22 | Weather and daylight | Server seconds and seed drive artificial orbit, fronts, puddles, openings and audio. |
+| 23 | Map streaming | One-leg lookahead, contract-specific hardware and procedural record-room surfaces. Simulation geometry remains resident. |
+| 24 | Deferred loading and culling | Inset occluders, frustum-tested instances, doorway projection, local view cuts and delayed unloading. |
+| 25 | Dynamic indirect lighting | SDFGI, SSIL and screen or planar reflections on supported Forward+ tiers. Compatibility uses verified local diffuse returns. |

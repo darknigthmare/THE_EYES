@@ -5,6 +5,7 @@ extends RefCounted
 const SAMPLES := [Viewport.MSAA_DISABLED,Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X]
 const ATLAS := [512,1024,2048,4096]
 const DETAIL := [2.6,1.55,1.0,0.75]
+const LOD_PIXELS := [2.4,1.66,1.,.75]
 const POOL_SIZE := 3
 
 var lights: Array[OmniLight3D] = []
@@ -20,7 +21,16 @@ var enabled := true
 var launch_limit := Engine.max_fps
 var shutter := preload("res://scripts/camera_shutter.gd").new()
 var silver := preload("res://scripts/plate_view.gd").new()
+var radiance := preload("res://scripts/radiance.gd").new()
 var bounce := preload("res://scripts/diffuse_return.gd").new()
+
+
+# Use a single resolved normal/depth buffer on Forward+ High. Some
+# drivers provide no usable normals when resolving the 2x prepass.
+static func antialias(view: Viewport, level: int, forward: bool) -> void:
+	var single := forward and level==2
+	view.msaa_3d = Viewport.MSAA_DISABLED if single else SAMPLES[level]
+	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if single else Viewport.SCREEN_SPACE_AA_DISABLED
 
 
 func apply(game, settings: Dictionary) -> void:
@@ -29,15 +39,16 @@ func apply(game, settings: Dictionary) -> void:
 	Engine.max_fps = launch_limit if settings.cap == 0 else EyesInterface.CAPS[settings.cap]
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	view.scaling_3d_scale = settings.scale_3d * 0.01
+	view.mesh_lod_threshold = LOD_PIXELS[level]
 	shutter.configure(settings.motion_blur,settings.reduced_motion,level)
 	silver.configure(level,settings.reduced_motion)
 	game.arena.weather.configure(level,settings.reduced_motion)
-	view.msaa_3d = SAMPLES[level]
+	var forward := RenderingServer.get_current_rendering_method()=="forward_plus"
+	antialias(view,level,forward)
 	game.arena.emissions.tier = level
 	view.positional_shadow_atlas_size = ATLAS[level]
 	game.arena.moon.shadow_enabled = level > 0
 	game.arena.moon.directional_shadow_max_distance = 36.0 if level == 1 else 58.0
-	var forward := RenderingServer.get_current_rendering_method()=="forward_plus"
 	var sky: Environment = game.arena.environment
 	sky.glow_enabled = level>=2
 	game.arena.moon.light_angular_distance = .6 if forward and level>=2 else 0.
@@ -64,7 +75,8 @@ func apply(game, settings: Dictionary) -> void:
 	if not local_shadows:
 		_choose(null)
 	enabled = settings.dynamic_lights
-	bounce.configure(game,enabled and not forward and level>=2)
+	radiance.configure(game,level,enabled)
+	bounce.configure(game,enabled and not forward and level>=2,level==3)
 	if not enabled or settings.reduced_motion:
 		_repair()
 	if not enabled:
@@ -73,6 +85,9 @@ func apply(game, settings: Dictionary) -> void:
 
 
 func begin(game) -> void:
+	radiance.begin(game)
+	for actor in game.actors:
+		actor.detail_bias = DETAIL[game.ui.settings.quality]
 	if lights.is_empty():
 		for i in POOL_SIZE:
 			var lamp := OmniLight3D.new()
@@ -107,6 +122,7 @@ func rescan(game) -> void:
 
 
 func reset() -> void:
+	radiance.reset()
 	_repair()
 	bounce.reset()
 	shutter.reset()

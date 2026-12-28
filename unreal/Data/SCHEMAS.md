@@ -653,3 +653,24 @@ Create **ST_WeatherRow** for 4 rows.
 | CloudBaseCm | Float |
 | VolumeSteps | Integer |
 | DropsPerWell | Integer |
+
+## [DT_RenderProfiles](DT_RenderProfiles.csv)
+
+Create **ST_RenderProfileRow** for 4 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| Level | Integer |
+| DefaultScalePercent | Integer |
+| ShadowAtlas | Integer |
+| MeshErrorPx | Float |
+| ActorBias | Float |
+| PlanarPixels | Integer |
+| PlanarRate | Float |
+| PlanarDistanceCm | Float |
+| MotionTaps | Integer |
+| Glow | Boolean |
+| ScreenGI | Boolean |
+| DistanceGI | Boolean |
+| FieldCellCm | Float |
+| Cascades | Integer |

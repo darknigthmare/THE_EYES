@@ -2,6 +2,7 @@ class_name EyesArena
 extends Node3D
 ## Physical observatory and its shared inspection-hall materials.
 
+const Radiance = preload("res://scripts/radiance.gd")
 const Forecast = preload("res://scripts/weather.gd")
 const Ocular = preload("res://scripts/eye_anatomy.gd")
 const Ward = preload("res://scripts/ward.gd")
@@ -275,6 +276,11 @@ func box(pos: Vector3, size: Vector3, mat: Material, solid: bool = false, parent
 	mesh.mesh = shape
 	mesh.material_override = mat
 	mesh.position = pos
+	# Permanent masonry and broad continuous decks contribute to Ultra GI.
+	# Moving hardware, including the sliding iron gates, only receives it.
+	var slab := maxf(size.x,size.z)>5. and minf(size.x,size.z)>2. and size.y>=.21 and size.y<=1.4
+	if slab or (solid and size.y>=1.45 and mat in [mats.stone,mats.dark]):
+		Radiance.fixed(mesh)
 	owner_node.add_child(mesh)
 	if solid:
 		var body = StaticBody3D.new()

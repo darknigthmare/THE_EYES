@@ -1,0 +1,5 @@
+Name,Level,DefaultScalePercent,ShadowAtlas,MeshErrorPx,ActorBias,PlanarPixels,PlanarRate,PlanarDistanceCm,MotionTaps,Glow,ScreenGI,DistanceGI,FieldCellCm,Cascades
+quality_0,0,67,512,2.4,2.6,0,0,0,3,False,False,False,0,0
+quality_1,1,83,1024,1.66,1.55,192,12,580,5,False,False,False,0,0
+quality_2,2,100,2048,1,1,352,24,950,7,True,True,False,0,0
+quality_3,3,100,4096,0.75,0.75,544,30,1250,9,True,True,True,16,3

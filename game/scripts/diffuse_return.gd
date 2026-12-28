@@ -1,6 +1,7 @@
 extends RefCounted
 ## Low-rate, single-bounce approximation for the Compatibility renderer.
-## Each return samples a visible surface under a real fixture. No light
+## Sample real floors and nearby walls. Keep reflection energy on the
+## same side of each opaque surface as the source. No light
 ## participates in sight, threat, concealment or the noise simulation.
 
 const SLOTS := 2
@@ -16,11 +17,13 @@ var sources: Array[Light3D] = []
 var weights: Array[float] = []
 var next := -1.0
 var enabled := false
+var sides := false
 var queries := 0
 
 
-func configure(parent: Node3D, active: bool) -> void:
+func configure(parent: Node3D, active: bool, walls := false) -> void:
 	enabled = active
+	sides = walls
 	if not active:
 		reset()
 		return
@@ -53,16 +56,22 @@ func reset() -> void:
 	queries = 0
 
 
-func _sample(space: PhysicsDirectSpaceState3D, eye: Vector3, lamp: Light3D, realm: String) -> Dictionary:
+func _sample(space: PhysicsDirectSpaceState3D, eye: Vector3, lamp: Light3D, realm: String, direction: Vector3) -> Dictionary:
 	var origin := lamp.global_position
 	var radius: float = lamp.spot_range if lamp is SpotLight3D else lamp.omni_range
+	var beam := 1.
+	if lamp is SpotLight3D:
+		var outer := cos(deg_to_rad(lamp.spot_angle))
+		beam = smoothstep(outer,lerpf(outer,1.,.32),-lamp.global_basis.z.dot(direction))
+		if beam<=0.:
+			return {}
 	queries += 1
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin,origin+Vector3.DOWN*radius,1))
-	if hit.is_empty() or hit.normal.y<0.7:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin,origin+direction*radius,1))
+	if hit.is_empty() or -hit.normal.dot(direction)<.65:
 		return {}
 	var contact: Vector3 = hit.position+hit.normal*0.095
 	var distance := contact.distance_to(origin)
-	if distance<0.57 or distance>=radius:
+	if distance<.38 or distance>=radius or hit.normal.dot(eye-contact)<=0.:
 		return {}
 	queries += 1
 	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(eye,contact,1)).is_empty():
@@ -76,7 +85,7 @@ func _sample(space: PhysicsDirectSpaceState3D, eye: Vector3, lamp: Light3D, real
 			albedo = FLOOR.get(realm,albedo)
 	# Diffuse reflection, no fake specular highlight at floor level.
 	var falloff := 1.0-pow(distance/radius,2.0)
-	var weight: float = 0.18*hit.normal.y*falloff*falloff
+	var weight: float = 0.18*beam*(-hit.normal.dot(direction))*falloff*falloff
 	var reflected := lamp.light_color*albedo
 	return {"origin":contact,"tint":reflected,"normal":hit.normal,"weight":weight}
 
@@ -100,7 +109,21 @@ func _choose(camera: Camera3D, fixtures: Array[Light3D], realm: String) -> void:
 	order.sort_custom(func(a,b): return ranking[a]<ranking[b])
 	var chosen := {}
 	for i in mini(TESTS,order.size()):
-		var sample := _sample(space,eye,order[i],realm)
+		var lamp: Light3D = order[i]
+		var sample := _sample(space,eye,lamp,realm,Vector3.DOWN)
+		if sides:
+			# A second probe targets the backdrop visible past the lamp.
+			# Favour the existing contact near the wall/floor crossover.
+			var axis := (lamp.global_position-eye).slide(Vector3.UP)
+			if axis.length_squared()>.04:
+				var ray := (axis.normalized()+Vector3.DOWN*.225).normalized()
+				var lateral := _sample(space,eye,lamp,realm,ray)
+				var slot := sources.find(lamp)
+				var limit := 1.16
+				if slot>=0 and absf(lights[slot].global_basis.z.y)<.64:
+					limit = .86
+				if not lateral.is_empty() and (sample.is_empty() or lateral.weight>limit*sample.weight):
+					sample = lateral
 		if not sample.is_empty():
 			chosen[order[i]] = sample
 		if chosen.size()>=SLOTS:
@@ -122,7 +145,7 @@ func _choose(camera: Camera3D, fixtures: Array[Light3D], realm: String) -> void:
 		weights[slot] = sample.weight
 		var light := lights[slot]
 		light.global_position = sample.origin
-		light.look_at(sample.origin+sample.normal,Vector3.FORWARD)
+		light.look_at(sample.origin+sample.normal,Vector3.FORWARD if absf(sample.normal.y)>.9 else Vector3.UP)
 		light.light_color = sample.tint
 		light.show()
 

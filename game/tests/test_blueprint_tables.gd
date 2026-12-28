@@ -62,6 +62,7 @@ func _initialize() -> void:
 	_controls()
 	_sounds()
 	_weather()
+	_rendering()
 	if failures>0:
 		quit(1)
 		return
@@ -324,6 +325,18 @@ func _controls() -> void:
 			pad = "Gamepad_LeftY" if id in ["move_forward","move_back"] else "Gamepad_LeftX"
 		var policy := "Continuous" if Inputs.AXES.has(id) else ("PressRelease" if id in Inputs.TOGGLES or id in ["jump","tool"] else "Press")
 		_add("Controls",[id,row[0],row[1],key,pad,"Eyes_"+id,policy])
+
+
+func _rendering() -> void:
+	const Picture = preload("res://scripts/picture.gd")
+	const Plate = preload("res://scripts/plate_view.gd")
+	const Shutter = preload("res://scripts/camera_shutter.gd")
+	const Radiance = preload("res://scripts/radiance.gd")
+	_table("RenderProfiles","RenderProfile","Level:i DefaultScalePercent:i ShadowAtlas:i MeshErrorPx:f ActorBias:f PlanarPixels:i PlanarRate:f PlanarDistanceCm:f MotionTaps:i Glow:b ScreenGI:b DistanceGI:b FieldCellCm:f Cascades:i")
+	for i in 4:
+		_add("RenderProfiles",["quality_%d"%i,i,int(EyesInterface.SCALE_DEFAULTS[i]),Picture.ATLAS[i],Picture.LOD_PIXELS[i],
+			Picture.DETAIL[i],Plate.RESOLUTION[i],Plate.FPS[i],Plate.FAR[i]*100.,2*Shutter.PAIRS[i]+1,
+			i>=2,i>=2,i==3,Radiance.CELL*100. if i==3 else 0.,Radiance.CASCADES if i==3 else 0])
 
 
 func _weather() -> void:

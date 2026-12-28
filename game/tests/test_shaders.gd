@@ -31,6 +31,11 @@ func _run() -> void:
 	for level in [2,0,1,3]:
 		game.ui.settings.quality = level
 		picture.apply(game,game.ui.settings)
+		_check(is_equal_approx(game.get_viewport().mesh_lod_threshold,picture.LOD_PIXELS[level]),"global mesh LOD")
+		_check(env.sdfgi_enabled==picture.radiance.available(level,game.ui.settings.dynamic_lights),"distance-field GI reserved for the top Forward+ preset")
+		if env.sdfgi_enabled:
+			_check(env.sdfgi_use_occlusion and not env.sdfgi_read_sky_light,"sealed gallery rejects sky bleed")
+			_check(get_nodes_in_group("FixedRadiance").size()>15,"volume contains the real walls")
 		_check(env.ssil_enabled==(forward and level>=2),"SSIL for Forward+ High and Ultra only")
 		_check(picture.bounce.enabled==(not forward and level>=2),"bounded floor return on fallback renderers")
 		_check(env.tonemap_mode==Environment.TONE_MAPPER_ACES,"ACES survives a preset switch")
@@ -70,6 +75,7 @@ func _run() -> void:
 		picture.apply(game,game.ui.settings)
 		_check(picture.bounce.lights.all(func(light): return not light.visible),"disabling reactive lighting removes the approximation")
 	await _isolated(view,on_deck)
+	await _returns()
 	game.player.global_position = game.hall.to_global(Vector3(0,0,9))
 	picture.update_view(view)
 	_check(picture.shadow==null and not picture.keys.any(func(light): return light.shadow_enabled),"no local shadow pass in the main aisle")
@@ -113,3 +119,46 @@ func _isolated(eye: Camera3D, at: Vector3) -> void:
 	_check(bounce.queries==4 and bounce.lights[1].visible,"both slots reused after the occluder goes away")
 	bounce.reset()
 	_check(bounce.lights[0]==light and not light.visible and bounce.sources[0]==null,"reset clears light and binding")
+
+
+func _returns() -> void:
+	var probe := ReturnLight.new()
+	probe.configure(game,true,true)
+	var origin := Vector3(205,2,9)
+	var ear := Camera3D.new()
+	game.add_child(ear)
+	ear.global_position = origin+Vector3.BACK*3.1
+	var brick := EyesArena.material(Color("ae4b29"))
+	var wall: MeshInstance3D = game.arena.box(origin+Vector3.FORWARD*1.65,Vector3(5,4,.65),brick,true,game)
+	var lamp: OmniLight3D = game.arena.light(origin,Color.WHITE,4.,5.,game)
+	var emitters: Array[Light3D] = [lamp]
+	await physics_frame
+	await physics_frame
+	probe.step(2.,.5,ear,emitters,"")
+	var patch := probe.lights[0]
+	_check(patch.visible and patch.light_color.r>patch.light_color.b*2.,"side probe returns the wall pigment")
+	_check(probe.queries==3 and -patch.global_basis.z.dot(Vector3.BACK)>.999,"floor miss and two verified wall rays")
+	_check(patch.global_position.z>wall.global_position.z and patch.global_position.z<origin.z,"lit side of the wall")
+	var screen: MeshInstance3D = game.arena.box(origin+Vector3.BACK*1.5,Vector3(2,3,.23),brick,true,game)
+	await physics_frame
+	await physics_frame
+	probe.step(3.,.5,ear,emitters,"")
+	_check(not patch.visible,"no return past an obstruction")
+	screen.queue_free()
+	await physics_frame
+	await physics_frame
+	var down := SpotLight3D.new()
+	down.spot_angle = 33.
+	down.spot_range = 6.
+	game.add_child(down)
+	down.global_position = origin
+	down.look_at(origin+Vector3.DOWN,Vector3.FORWARD)
+	emitters.assign([down])
+	probe.step(4.,.5,ear,emitters,"")
+	_check(not patch.visible and probe.queries==1,"wall outside beam")
+	for i in 12:
+		emitters.append(game.arena.light(origin+Vector3.RIGHT*i*.015,Color.WHITE,4.,5.,game))
+	probe.step(5.,.5,ear,emitters,"")
+	_check(probe.queries<=4*ReturnLight.TESTS and probe.lights.size()==2,"bounded Ultra probes and emitters")
+	probe.reset()
+	ear.queue_free()

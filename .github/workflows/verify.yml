@@ -98,9 +98,9 @@ jobs:
           MESA_GLTHREAD: 'false'
         run: |
           set -euo pipefail
-          if ! command -v xvfb-run >/dev/null; then
+          if ! command -v xvfb-run >/dev/null || ! compgen -G "/usr/share/vulkan/icd.d/lvp_icd*.json" >/dev/null; then
             sudo apt-get update
-            sudo apt-get install --yes xvfb xauth libgl1-mesa-dri
+            sudo apt-get install --yes xvfb xauth libgl1-mesa-dri mesa-vulkan-drivers
           fi
           python3 - <<'PY'
           import hashlib, json, os, runpy
@@ -112,9 +112,10 @@ jobs:
           output.mkdir(exist_ok=True)
           images = []
 
-          def native(name, script, *args, resolution="1280x800"):
+          def native(name, script, *args, resolution="1280x800", forward=False):
+              driver = ['--rendering-method', 'forward_plus', '--rendering-driver', 'vulkan'] if forward else ['--rendering-method', 'gl_compatibility']
               command = ['xvfb-run', '-a', '-s', '-screen 0 1440x900x24', godot,
-                         '--path', 'game', '--resolution', resolution, '--rendering-method', 'gl_compatibility',
+                         '--path', 'game', '--resolution', resolution, *driver,
                          '--audio-driver', 'Dummy', '--fixed-fps', '60',
                          '--script', f'res://tests/{script}', '--', *args]
               logs = []
@@ -124,7 +125,7 @@ jobs:
                   return result
               except Exception as error:
                   message = str(error).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-                  print(f'::error title=OpenGL {name}::{message[:3500]}', flush=True)
+                  print(f'::error title={driver[1]} {name}::{message[:3500]}', flush=True)
                   raise
               finally:
                   (output / f'{name}.log').write_text('\n'.join(logs), encoding='utf-8')
@@ -135,6 +136,9 @@ jobs:
               images.append({'view': view, 'path': target.relative_to(output).as_posix(),
                   'sha256': hashlib.sha256(data).hexdigest()})
 
+          # Verify an indirect pixel with the light source completely out of frame.
+          result = native('radiance', 'test_radiance.gd', resolution='320x240', forward=True)
+          assert 'Forward+' in result and 'Indirect samples ' in result and 'checks, 0 failures' in result
           result = native('streaming', 'test_streaming.gd', resolution='640x400')
           assert 'meshes, native threaded request true' in result and 'assertions, 0 failures' in result
           result = native('weather', 'test_weather.gd', resolution='640x400')
