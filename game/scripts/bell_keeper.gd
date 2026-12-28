@@ -11,6 +11,7 @@ var game
 var state: ThirdTrials
 var works: Service
 var seen := -1
+var readers := {}
 var lesson: Hunter
 
 
@@ -30,9 +31,10 @@ func _preview() -> void:
 	if works.muted<=0.:
 		var bell: int = state.chimes_sequences[state.chimes_phrase][works.preview]
 		game.soundscape.play_at(note_key(bell,true),Props.CHIMES_DESK+Vector3.UP*1.93,1.,-14.)
+		state.event_raised.emit("chime_preview",{"bell":bell})
 
 
-func read(local: bool, assist: bool) -> bool:
+func read(local: bool, assist: bool, guest := 0) -> bool:
 	if works.locked():
 		return false
 	if assist:
@@ -43,8 +45,11 @@ func read(local: bool, assist: bool) -> bool:
 		game.soundscape.play_at("buckle",Props.CHIMES_DESK+Vector3.UP,1.,-15.)
 		return true
 	works.start()
-	if local:
-		seen = state.chimes_phrase
+	if local or guest>0:
+		if local:
+			seen = state.chimes_phrase
+		else:
+			readers[guest] = state.chimes_phrase
 		if works.request_preview():
 			_preview()
 	return true
@@ -60,7 +65,8 @@ func hold_text() -> String:
 	return ""
 
 
-func score() -> String:
+func score(guest := 0) -> String:
+	var copy: int = readers.get(guest,-1) if guest>0 else seen
 	if state.chimes_phrase>=2:
 		return ""
 	var header := "PHRASE %d    /    %d OF 4"%[state.chimes_phrase+1,state.chimes_index]
@@ -72,12 +78,12 @@ func score() -> String:
 		return header+"\n"+hold_text()
 	if works.mark>=0 and state.chimes_phrase==0:
 		header += "    RAIL %d"%[works.mark+1]
-	if seen!=state.chimes_phrase:
+	if copy!=state.chimes_phrase:
 		return header+"\nRead the score at the south desk."
 	var order: Array[String] = []
 	var focus := works.preview if works.preview>=0 else state.chimes_index
 	for i in 4:
-		var number := str(int(state.chimes_sequences[seen][i])+1)
+		var number := str(int(state.chimes_sequences[copy][i])+1)
 		order.append("[ %s ]"%number if focus==i else number)
 	var prefix := ("SILENT" if works.muted>0. else "REPLAY") if works.preview>=0 else "SCORE"
 	return header+"\n"+prefix+"    "+"   →   ".join(order)
@@ -113,6 +119,7 @@ func step(delta: float) -> void:
 	var at := works.position(works.mark)+Vector3.UP*.26
 	if result=="runner":
 		game.soundscape.play_at("runner",at,1.,-11)
+		state.event_raised.emit("chime_runner",{"bell":works.mark})
 	else:
 		game.soundscape.play_at("clamp",at,.71,-12.)
 		state.event_raised.emit("chime_stop",{"bell":works.mark,"braked":result=="brake"})
@@ -187,8 +194,8 @@ func feedback(kind: String, payload: Dictionary) -> void:
 	var felt: bool = not error and payload.damped
 	game.apparatus.third.strike(bell,felt)
 	game.soundscape.play_at(note_key(bell,felt),origin,1.,-15. if felt else (-7. if error else -11.))
-	var arrived := error and call_listener(works.position(bell))
-	if not felt:
+	var arrived: bool = error and game.direct.replica==null and call_listener(works.position(bell))
+	if not felt and game.direct.replica==null:
 		game._report_noise(origin,1. if error else .65)
 	if error:
 		var warning := "Phrase restarts. Earlier banks hold."

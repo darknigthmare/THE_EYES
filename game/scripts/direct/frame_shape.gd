@@ -155,7 +155,7 @@ static func _survivor(team, own, count: int) -> bool:
 			return false
 	if not own.get("seen") is bool or not own.get("cargo") is int or own.cargo not in [-1,0,1,2] or not own.get("lease") is int:
 		return false
-	if not own.get("alarm") is Dictionary or not own.get("hunter") is Dictionary or own.get("work") not in ["","exit","rescue","relay","dress"]:
+	if not own.get("alarm") is Dictionary or not own.get("hunter") is Dictionary or own.get("work") not in ["","exit","rescue","relay","dress","light_align","strings_cut"]:
 		return false
 	var cue = own.get("echo")
 	if _row(cue,0):
@@ -197,5 +197,23 @@ static func valid(data: Dictionary, slot: int, count: int) -> bool:
 	if not _world(data):
 		return false
 	if eye:
-		return not data.has("own") and not data.has("team") and _eye(data.get("eye"))
-	return not data.has("eye") and _survivor(data.get("team"),data.get("own"),count)
+		if data.has("own") or data.has("team") or not _eye(data.get("eye")):
+			return false
+		return not data.has("devices") or data.devices.bays[0]==0 or data.eye.motes.is_empty()
+	if data.has("eye") or not _survivor(data.get("team"),data.get("own"),count):
+		return false
+	if data.has("devices"):
+		var active: PackedByteArray = data.devices.bays
+		if active[0]!=0 and (data.own.cargo>=0 or not data.team.motes.is_empty() or not data.own.meter.is_empty()):
+			return false
+		if active[1]!=0 and not data.own.echo.is_empty():
+			return false
+		if active[2]!=0 and (data.own.work=="relay" or data.team.brace>0. or data.levers!=Vector2.ZERO):
+			return false
+	if (data.own.work=="")!=(data.own.lease==0):
+		return false
+	if data.own.work in Views.Referee.TOOLS_HELD:
+		var action: String = "light" if data.own.work=="light_align" else "strings"
+		if not data.has("devices") or not data.devices.has(action) or data.own.lease<=0 or data.own.seconds<0. or data.own.seconds>2.:
+			return false
+	return true

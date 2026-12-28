@@ -5,6 +5,7 @@ const Room = preload("res://scripts/direct/room.gd")
 const Hunter = preload("res://scripts/hunter.gd")
 const Hazards = preload("res://scripts/hazard_array.gd")
 const Kit = preload("res://scripts/field_kit.gd")
+const TOOLS_HELD := ["light_align","strings_cut"]
 const LEASE := 0.6
 const FRESH := 0.29
 const PRESS := 1
@@ -31,6 +32,7 @@ var kits := {}
 func configure(host, seats: Room) -> void:
 	game = host
 	room = seats
+	game.trial_world.third.remote_hold = _station_work
 	for slot in room.seats:
 		if room.online(slot):
 			connect_seat(slot)
@@ -47,6 +49,7 @@ func connect_seat(slot: int) -> void:
 		actions[slot].aim = Vector2(game.eye_yaw,game.eye_pitch)
 		return
 	var actor: EyesSurvivor = game.actors[slot]
+	game.trial_world.cancel_actor(actor)
 	actor.remote = true
 	if not kits.has(slot):
 		var gear := Kit.new()
@@ -86,6 +89,8 @@ func disconnect_seat(slot: int) -> void:
 	if game.director.is_live():
 		game.trial_world.release(actor)
 		game.director.trial_set.cards.held.erase(actor.get_instance_id())
+		game.trial_world.third.examined.erase(actor.get_instance_id())
+		game.trial_world.third.keeper.readers.erase(actor.get_instance_id())
 	actor.remote = false
 	kits[slot].cancel()
 	kits[slot].beam.hide()
@@ -333,7 +338,16 @@ func _interact(slot: int, actor: EyesSurvivor, now: float) -> String:
 		return _hold(slot,"exit",now)
 	# No world position or relic index comes from the network. The host
 	# resolves the same nearest visible handle as a local survivor.
-	if game.trial_world.interact(actor):
+	var option: Dictionary = game.trial_world.nearest(actor)
+	if option.get("kind") in TOOLS_HELD:
+		var t: ThirdTrials = game.director.trial_set.third
+		var id := actor.get_instance_id()
+		if option.kind=="strings_cut" and (t.strings_cooldown>ThirdTrials.EPSILON or t.must_release(id)):
+			return LOCKED
+		if option.kind=="light_align" and (t.charge_for(id)<=ThirdTrials.EPSILON or t.carried_cell(id)!=option.index):
+			return option.title
+		return _hold(slot,option.kind,now,option.index)
+	if not option.is_empty() and game.trial_world.interact(actor):
 		return SUCCESS
 	if actor.carrying>=0 and _near(actor,EyesArena.STATIONS.silent,3.0):
 		return SUCCESS if game._deliver(actor) else DENY
@@ -432,11 +446,41 @@ func _renew(slot: int, id: int, now: float) -> bool:
 func _cancel(slot: int) -> void:
 	if not leases.has(slot):
 		return
+	if leases[slot].kind in TOOLS_HELD:
+		game.trial_world.cancel_actor(game.actors[slot])
 	if leases[slot].kind=="dress":
 		kits[slot].dressing = 0.0
 	if leases[slot].kind=="rescue":
 		game.squad_world.state.cancel_revive(game.actors[slot].get_instance_id())
 	leases.erase(slot)
+
+
+# The world calls this after warming and charge drain. Count only the
+# overlap of the server lease with this step. Moving to a different handle,
+# an expired heartbeat, a jolt or lost sight all require a new key press.
+func _station_work(actor: EyesSurvivor, delta: float) -> void:
+	var slot: int = game.actors.find(actor)
+	var entry: Dictionary = leases.get(slot,{})
+	if entry.get("kind") not in TOOLS_HELD:
+		return
+	var option: Dictionary = game.trial_world.nearest(actor)
+	if option.get("kind")!=entry.kind or option.index!=entry.subject or actor.remote_move.length()>.05 or actor.bot_jump:
+		_cancel(slot)
+		return
+	var now: float = game.elapsed
+	var elapsed := clampf(minf(now,entry.until)-float(entry.last),0.,delta)
+	entry.last = now
+	if elapsed>0.:
+		game.trial_world.third.hold(actor,option,elapsed)
+		var t: ThirdTrials = game.director.trial_set.third
+		var holds := t.light_holds if entry.kind=="light_align" else t.strings_holds
+		var work: Dictionary = holds.get(actor.get_instance_id(),{})
+		if work.is_empty():
+			_cancel(slot)
+			return
+		entry.work = work.progress
+	if now>=entry.until:
+		_cancel(slot)
 
 
 # Return the additional *rate* for the one shared relay integrator. Work
@@ -448,6 +492,8 @@ func work(now: float, delta: float) -> float:
 		var actor: EyesSurvivor = game.actors[slot]
 		if not room.online(slot) or actor.downed or actor.eliminated or actor.guarding or actor.health<entry.health or not game.director.is_live():
 			_cancel(slot)
+			continue
+		if entry.kind in TOOLS_HELD:
 			continue
 		var elapsed := clampf(minf(now,entry.until)-float(entry.last),0.0,delta)
 		entry.last = now

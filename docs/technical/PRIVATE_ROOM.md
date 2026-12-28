@@ -11,7 +11,8 @@ internet. Use offline play on an untrusted network.
 1. Choose a survivor on the title screen. Open **Private Room / LAN Playtest**.
 2. On the host, select one private IPv4 interface. **127.0.0.1** reaches only
    other instances on that computer. Choose five to seven survivor seats,
-   **First Observance** or **Second Observance**, then **Create Room**. Share the displayed address and sixteen-character invite
+   then choose **First Observance**, **Second Observance**, **Third Observance**
+   or **Seeded Mix** and select **Create Room**. Share the address and invite
    privately. UDP port 34971 must be reachable on that interface.
 3. On each guest, enter the host address and invite. Choose Survivor or The
    Eye, then **Join Room** and **Ready Up**. There is one Eye seat. A
@@ -26,7 +27,7 @@ internet. Use offline play on an untrusted network.
    **Return to my seat** within 60 seconds of the server noticing departure.
    Life, injuries and cooldowns keep changing. A disconnect releases carried
    glass at the survivor's feet before AI control begins. Any teammate can
-   pick it up, including the bot. Relics and the ember return to their stands.
+   pick it up, including the bot. Relics, cells and the ember return to their stands.
    A departing reader's pin and any unfinished clutch are released. Rejoining restores the actual body and
    whatever the team has left on the floor. Closing the host ends the room. A finished private
    match leaves the local ledger, account and campaign untouched.
@@ -47,7 +48,7 @@ or cross-build support. The UE5 implementation remains a Blueprint handoff.
 | `referee.gd` | Host-owned movement inputs, socket aim, power checks, proximity, continuous work, Echo operator and pings |
 | `projection.gd` | Per-seat visibility, private cues and live threats. The server seed, AI evidence, hidden sequence and unrevealed survivor positions stay on the host |
 | `frame_shape.gd` | Role, array, index and finite-value checks before applying state |
-| `stations.gd`, `station_view.gd`, `station_sounds.gd` | Per-recipient machinery, inscriptions, localized displays and a bounded history of mechanical sounds |
+| `stations.gd`, `third_devices.gd`, `station_view.gd`, `station_sounds.gd` | Per-recipient machinery, inscriptions, localized displays and a bounded history of mechanical sounds |
 | `session.gd`, `room_sheet.gd` | Title entry, launch, local overlays, rejoin and unranked results |
 | `replica.gd`, `stage_view.gd` | Local mouse and pad aim, accepted transforms, HUD, gestures, hazards, effects and directional audio |
 
@@ -120,6 +121,19 @@ An unseen ember bearer supplies no seat to the Eye. The central tablet and
 turning shroud block inspection light as well as sight. An ally's lamp
 can protect the wick and expose the procession or the False Witness.
 
+In **Third Observance**, the host resolves charge and warmth before the
+two-second alignment. The actor must stay on the same lamp or rope. Movement,
+wounds, a jolt, a different handle or an expired lease cancel the operation.
+Only the host changes a catch or awards the two-person chalk bonus. A guest
+may inspect the back of a shuttered desk. Readers keep separate copies until
+the next stage. The belfry only sends the current visible or copied phrase.
+The host owns the brake and travel distance. A guest hearing a bad strike
+does not spawn a second Listener.
+
+**Seeded Mix** resolves each bay once. The initial snapshot, the selected
+hardware, contextual E or R action, return and result use the same triple.
+Guests receive the three bay indices. No additional puzzle seed is needed.
+
 The sound history holds up to six public actions for 650 ms. A receiver
 advances a serial cursor. Initial snapshots and returns start in silence.
 A repeated packet cannot strike the lever again.
@@ -142,10 +156,14 @@ godot --headless --path game --script res://tests/test_direct_authority.gd
 godot --headless --path game --script res://tests/test_direct_replica.gd
 godot --headless --path game --script res://tests/test_direct_tools.gd
 godot --headless --path game --script res://tests/test_direct_stations.gd
+godot --headless --path game --script res://tests/test_direct_third.gd
+godot --headless --path game --script res://tests/test_direct_mix.gd
 python3 tools/check_direct.py
 python3 tools/check_direct.py --scene
 python3 tools/check_direct.py --full
 python3 tools/check_direct.py --scene --contract second
+python3 tools/check_direct.py --scene --contract third
+python3 tools/check_direct.py --scene --contract mix
 ```
 
 The Python commands choose a temporary loopback UDP port and use separate
@@ -166,17 +184,23 @@ and five lights, occupies the ring, dresses a wound, turns the selected
 levers and holds the door. The host fixture places the actor in front of
 each part. Commands, permissions and the resulting win use the live path.
 
+The Third Observance exercise returns a borrowed cell on disconnect,
+realigns three lamps, inspects the cages, cuts supports, uses dressings and
+dampers, and confirms the escape. The mix command plays one random triple
+and logs its indices. The headless mixed fixture loads all 27 triples and
+decodes each side, without an ENet listener.
+
 For an asymmetric cold start, add `--cold` to `--scene`. The Eye stalls
 inside its scene build for 18 seconds, longer than the ordinary live
 timeout. The test still requires the remote socket purchase, the other
 guest’s return and restoration of the ordinary timeout on the host.
 
-The third test fills the room with eight live scenes. Two guests compete for
+The full-room test fills the room with eight live scenes. Two guests compete for
 a single whisper while two others try to revive the same downed survivor.
 It checks unique seats and ownership, exclusive rescue timing, a shared
 Eye victory on timeout, and the absence of transport errors during shutdown.
 
-The two escape fixtures stage characters at trial entrances. The clients must still
+The escape fixtures stage characters at trial entrances. In First Observance, clients must still
 pick up and deliver the three whispers, observe and submit each glyph, hold
 the Relay and escape. These are repeatable integration checks. They do not
 measure human play balance, LAN performance on separate machines or loss on

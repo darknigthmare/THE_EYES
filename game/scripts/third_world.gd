@@ -19,7 +19,10 @@ var selection
 var state
 var apparatus: Props
 var strings_operator: int = 0
-var evidence_stage := -1
+var examined := {}
+# Live input adapter for seated guests. Called once after charge and
+# temperature, in the same step that admits local and AI work.
+var remote_hold: Callable
 var keeper := preload("res://scripts/bell_keeper.gd").new()
 var chimes_operator: int = 0
 var bot_holds: Dictionary = {}
@@ -149,7 +152,7 @@ func evidence(actor: EyesSurvivor) -> String:
 		return header+"\nCage jolts in %.1f s. Release and wait."%state.shake_warning
 	if state.strings_cooldown>0.:
 		return header+"\nCatch locked for %.1f s. Release E."%state.strings_cooldown
-	if evidence_stage==state.strings_stage:
+	if examined.get(actor.get_instance_id(),-1)==state.strings_stage:
 		var pair := "1 or 2" if state.strings_half==0 else "3 or 4"
 		return header+"\n%s    /    %s"%[pair,"Circle or Crescent" if state.strings_curved else "Triangle or Diamond"]
 	if state.clue_cover>0.:
@@ -175,9 +178,10 @@ func perform(actor: EyesSurvivor, kind: String, index: int = 0) -> bool:
 			if not readable(actor):
 				return false
 			state.start_descent()
-			if actor == game.player:
-				evidence_stage = state.strings_stage
-				game.ui.toast(state.strings_clue(), 6.0)
+			if actor==game.player or actor.remote:
+				examined[id] = state.strings_stage
+			if actor==game.player:
+				game.ui.toast(state.strings_clue(),6.)
 			return true
 		"strings_mark":
 			return _active("echoes","strings") and index>=0 and index<4 and _within(actor,Props.ROPE_POSITIONS[index]) and state.mark_rope(id,index)
@@ -186,7 +190,7 @@ func perform(actor: EyesSurvivor, kind: String, index: int = 0) -> bool:
 		"chimes_read","chimes_auto":
 			if not _active("relay","chimes") or not _within(actor,Props.CHIMES_DESK,2.7):
 				return false
-			return keeper.read(actor==game.player,kind=="chimes_auto")
+			return keeper.read(actor==game.player,kind=="chimes_auto",id if actor.remote else 0)
 		"chimes_damp", "chimes_strike":
 			if not _active("relay", "chimes") or index < 0 or index >= 4 or not _within(actor, state.bells.position(index)):
 				return false
@@ -237,7 +241,8 @@ func heat_source(actor: EyesSurvivor) -> String:
 
 func meter(actor: EyesSurvivor) -> Dictionary:
 	if not _active("silent","light") or not _valid(actor):
-		return {}
+		if game.direct.replica==null or actor!=game.player or actor.eliminated or actor.downed or game.director.seals.silent:
+			return {}
 	var id := actor.get_instance_id()
 	var cell: int = state.carried_cell(id)
 	if cell<0:
@@ -282,6 +287,10 @@ func step(delta: float) -> void:
 			else:
 				state.warmth.erase(id)
 		apparatus.show_carry(actor, state.carried_cell(id))
+		if actor.remote:
+			if remote_hold.is_valid():
+				remote_hold.call(actor,delta)
+			continue
 		var command: Dictionary = {}
 		if actor == game.player and game.mode == "survivor":
 			var rescue_priority: bool = game.squad_world != null and (game.squad_world.player_rescuing or game.squad_world.nearby_downed(actor) != null)
@@ -289,13 +298,9 @@ func step(delta: float) -> void:
 				command = host.nearest(actor)
 		else:
 			command = _bot_hold(actor)
-		var kind: String = str(command.get("kind", ""))
-		var index: int = int(command.get("index", -1))
-		var light_valid: bool = kind == "light_align" and index >= 0 and index < 3 and _active("silent", "light") and _still(actor) and _within(actor, Props.LAMP_POSITIONS[index])
-		var strings_valid: bool = kind == "strings_cut" and index >= 0 and index < 4 and _active("echoes", "strings") and _still(actor) and _within(actor, Props.ROPE_POSITIONS[index])
-		var lit: bool = state.update_light_hold(id, index, delta, light_valid)
-		var cut: bool = state.update_strings_hold(id, index, delta, strings_valid)
-		if lit or cut:
+		var result := hold(actor,command,delta)
+		var cut := result=="strings_cut"
+		if not result.is_empty():
 			for data: Dictionary in game.bots:
 				if data.actor == actor:
 					data.think = 0.0
@@ -308,6 +313,19 @@ func step(delta: float) -> void:
 						data.target = Props.STRINGS_DESK + Vector3(0, 0, 2.2)
 						data.repath = 0.0
 						state.interrupt_actor(id)
+
+
+# Only an uninterrupted two-second hold can lower a cage or light a
+# refuge. This integrator has no knowledge of packet rates or controllers.
+func hold(actor: EyesSurvivor, command: Dictionary, delta: float) -> String:
+	var id := actor.get_instance_id()
+	var kind: String = str(command.get("kind", ""))
+	var index: int = int(command.get("index", -1))
+	var light_valid: bool = kind == "light_align" and index >= 0 and index < 3 and _active("silent", "light") and _still(actor) and _within(actor, Props.LAMP_POSITIONS[index])
+	var strings_valid: bool = kind == "strings_cut" and index >= 0 and index < 4 and _active("echoes", "strings") and _still(actor) and _within(actor, Props.ROPE_POSITIONS[index])
+	var lit: bool = state.update_light_hold(id, index, delta, light_valid)
+	var cut: bool = state.update_strings_hold(id, index, delta, strings_valid)
+	return kind if lit or cut else ""
 
 
 func hint(actor: EyesSurvivor) -> String:

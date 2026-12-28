@@ -11,8 +11,9 @@ peuvent être retentées sans perdre les étapes déjà validées.
 ## Partie privée sur réseau local
 
 Dans **Private Room / LAN Playtest**, choisis l’adresse IPv4 privée de ton
-ordinateur, de cinq à sept survivants et **First Observance** ou
-**Second Observance**. Clique sur **Create Room**. Envoie
+ordinateur et de cinq à sept survivants. Sélectionne **First Observance**,
+**Second Observance**, **Third Observance** ou **Seeded Mix**. Clique sur
+**Create Room**. Envoie
 l’adresse et le code d’invitation en privé. **127.0.0.1** ne fonctionne
 que sur le même ordinateur. Les données circulent sans chiffrement.
 Utilise uniquement un réseau de confiance et ne redirige aucun port.
@@ -26,6 +27,12 @@ Dans **Second Observance**, appuie sur **R** au pupitre pour épingler une
 ligne visible. Les autres survivants voient la note. Rapproche ta lampe
 de la mèche menacée pour la protéger. À l’horloge, **R** inverse le geste
 et **X** bloque une aiguille alignée. L’hôte contrôle la portée et la vue.
+
+Dans **Third Observance**, reste immobile deux secondes en maintenant **E**
+pour aligner la lampe ou couper une corde. **R** marque la corde pour tes
+alliés ou règle la sourdine d’une cloche. Pour lire un pupitre masqué,
+passe derrière. Dans **Seeded Mix**, l’hôte tire une épreuve pour chacun
+des trois emplacements. Les invités retrouvent les mêmes salles au retour.
 
 En cas de coupure, rouvre **Private Room** dans le même processus et utilise
 **Return to my seat** dans les 60 secondes. L’IA contrôle ton personnage

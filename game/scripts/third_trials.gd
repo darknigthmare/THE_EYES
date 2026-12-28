@@ -251,7 +251,7 @@ func update_light_hold(actor_id: int, lamp: int, delta: float, valid: bool) -> b
 
 
 func strings_answer() -> int:
-	if strings_stage >= 3:
+	if strings_stage >= 3 or strings_half<0:
 		return -1
 	for rope: int in range(strings_half * 2, strings_half * 2 + 2):
 		if (strings_layout[rope] < 2) == strings_curved:
@@ -262,6 +262,8 @@ func strings_answer() -> int:
 func strings_clue() -> String:
 	if strings_stage >= 3:
 		return "All three safety catches are locked open."
+	if strings_half<0:
+		return ""
 	return "In the %s pair, cut the %s shape." % ["LEFT" if strings_half == 0 else "RIGHT", "CURVED" if strings_curved else "ANGULAR"]
 
 

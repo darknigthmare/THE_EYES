@@ -4,6 +4,7 @@ extends RefCounted
 const Stations = preload("res://scripts/direct/stations.gd")
 var sounds := Stations.Sounds.new()
 var carrier: EyesSurvivor
+var lamps := {}
 
 
 func _vault(peer, s: TrialSet, row: PackedInt32Array) -> void:
@@ -102,6 +103,12 @@ func read(peer, info: Dictionary, first: bool) -> void:
 		_ritual(peer,s,info.ritual,first)
 	if info.has("clock"):
 		_clock(peer,s,info.clock,first)
+	if info.has("light"):
+		_light(peer,s.third,info.light,first)
+	if info.has("strings"):
+		_strings(peer,s.third,info.strings,first)
+	if info.has("chimes"):
+		_chimes(peer,s.third,info.chimes,first)
 	# A held item and a shelf can change in one message. Apply both
 	# before showing the associated cue, including a mid-match resume.
 	peer.game.apparatus.refresh(0.)
@@ -110,6 +117,8 @@ func read(peer, info: Dictionary, first: bool) -> void:
 
 func step(peer, delta: float) -> void:
 	var props: EyesTrialApparatus = peer.game.apparatus
+	for i in lamps:
+		props.third.show_carry(peer.bodies[i],lamps[i])
 	if props.candles!=null:
 		var v: TrialSet.Vigil = props.state.vigil
 		# Interpolate only the visible transforms. Recover from a missed
@@ -119,3 +128,86 @@ func step(peer, delta: float) -> void:
 		v.turning = maxf(0.,row[14]*.001-age)
 		v.approach = maxf(0.,row[16]*.001-age)
 		props.candles.procession(peer.game,carrier,delta)
+
+
+func _light(peer, t: ThirdTrials, row: PackedInt32Array, first: bool) -> void:
+	var local_id: int = peer.game.player.get_instance_id()
+	var previous := t.charge_for(local_id)
+	t.light_cells.clear()
+	t.light_holds.clear()
+	t.light_charge.clear()
+	t.shivered.clear()
+	t.exposure.clear()
+	t.warmth.clear()
+	for i in lamps:
+		peer.game.apparatus.third.show_carry(peer.bodies[i],-1)
+	lamps.clear()
+	if not peer.eye:
+		t.light_charge[local_id] = row[4]*.001
+		t.exposure[local_id] = row[0]*.001
+		t.warmth[local_id] = Stations.Third.SOURCES[row[2]]
+		if row[1]:
+			t.shivered[local_id] = true
+		if not first and previous>0. and row[4]==0:
+			peer.game._third_trial_feedback("light_depleted",{"actor_id":local_id})
+	for cell in 3:
+		t.light_lit[cell] = bool(row[3]&(1<<cell))
+		var seat := row[5+cell*3]
+		if seat==-2 and not t.light_lit[cell]:
+			t.light_cells[-cell-1] = cell
+		elif seat>=0:
+			var id: int = peer.bodies[seat].get_instance_id()
+			t.light_cells[id] = cell
+			t.light_charge[id] = row[6+cell*3]*.001
+			lamps[seat] = cell
+			var work := row[7+cell*3]
+			if work>0:
+				t.light_holds[id] = {"index":cell,"progress":work*.001}
+
+
+func _strings(peer, t: ThirdTrials, row: PackedInt32Array, first: bool) -> void:
+	for i in 4:
+		t.strings_layout[i] = row[i]
+	t.strings_stage = row[4]
+	t.descent_left = row[5]*.001
+	t.bonus_used = bool(row[6])
+	t.chalk = row[7]
+	t.clue_cover = row[8]*.001
+	t.shake_warning = row[9]*.001
+	t.swing = row[10]*.001
+	t.strings_cooldown = row[11]*.001
+	t.strings_half = (row[12]&1) if row[12]>=0 else -1
+	t.strings_curved = row[12]>=2
+	t.strings_holds.clear()
+	for i in 4:
+		if row[14+i]>0:
+			t.strings_holds[-1-i] = {"index":i,"progress":row[14+i]*.001}
+	if first:
+		for i in t.strings_stage:
+			peer.game.apparatus.third.rigging.release[i] = 1.
+	elif row[13] and not peer.last.devices.strings[13]:
+		peer.game.ui.toast(t.strings_clue(),6.)
+
+
+func _chimes(peer, t: ThirdTrials, row: PackedInt32Array, first: bool) -> void:
+	t.chimes_phrase = row[0]
+	t.chimes_index = row[1]
+	t.damper = row[2]
+	t.chimes_cooldown = row[3]*.001
+	t.damper_cooldown = row[4]*.001
+	var b := t.bells
+	b.remaining = row[5]*.001
+	b.rest = row[6]*.001
+	b.mark = row[7]
+	b.warning = row[8]*.001
+	b.moving = row[9]*.001
+	b.travel = row[10]*.001
+	b.muted = row[11]*.001
+	b.preview = row[12]
+	b.preview_left = row[13]*.001
+	peer.game.trial_world.third.keeper.seen = t.chimes_phrase if row[14] else -1
+	var index := mini(1,t.chimes_phrase)
+	var order := Array(row.slice(15))
+	if first or t.chimes_sequences[index]!=order:
+		t.chimes_sequences[index].assign(order)
+		peer.game.apparatus.third.belfry.last_phrase = -1

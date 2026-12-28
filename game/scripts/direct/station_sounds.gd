@@ -13,6 +13,11 @@ const SOUNDS := {
 	"ritual_guard":"ritual","ritual_warn":"ritual","ritual_veil":"ritual","ritual_mourning":"ritual",
 	"clock_turn":"clock","clock_example":"clock","clock_latch":"clock","clock_release":"clock",
 	"clock_warn":"clock","clock_shift":"clock","clock_reset":"clock","clock_timeout":"clock","clock_error":"clock",
+	"light_pickup":"light","light_deposit":"light","light_shiver":"light",
+	"strings_mark":"strings","strings_warn":"strings","strings_timeout":"strings","strings_shake":"strings",
+	"strings_cut":"strings","strings_error":"strings",
+	"chime_strike":"chimes","chime_error":"chimes","chime_warn":"chimes","chime_stop":"chimes",
+	"chime_timeout":"chimes","damper":"chimes","chime_preview":"chimes","chime_runner":"chimes",
 }
 var serial := 0
 var rows: Array[PackedInt32Array] = []
@@ -39,6 +44,17 @@ func record(kind: String, data: Dictionary, now: float) -> void:
 			i = data.get("lever",0)
 			a = data.get("direction",int(data.get("active",data.get("held",false))))
 			b = int(data.get("assist",data.get("bank",false)))
+		"light":
+			i = data.get("cell",data.get("x",0))
+			a = data.get("z",0)
+		"strings":
+			i = data.get("rope",0)
+			a = data.get("stage",0)
+			b = int(data.get("marked",data.get("extension",false)))
+		"chimes":
+			i = data.get("bell",0)
+			a = int(data.get("damped",false))
+			b = int(data.get("banked",data.get("braked",false)))
 	serial += 1
 	rows.append(PackedInt32Array([serial,SOUNDS.keys().find(kind),i,a,b]))
 	times.append(now)
@@ -52,7 +68,7 @@ func pack(now: float, eye: bool) -> PackedInt32Array:
 	for i in rows.size():
 		if now-times[i]>KEEP:
 			continue
-		if eye and SOUNDS.keys()[rows[i][1]] in ["vault_note","ritual_mark"]:
+		if eye and SOUNDS.keys()[rows[i][1]] in ["vault_note","ritual_mark","strings_mark"]:
 			continue
 		heard.append_array(rows[i])
 	return heard
@@ -69,7 +85,7 @@ static func valid(rows_in, devices: Dictionary, eye: bool) -> bool:
 		last = rows_in[k]
 		var kind: String = SOUNDS.keys()[id]
 		var family: String = SOUNDS[kind]
-		if not devices.has(family) or (eye and kind in ["vault_note","ritual_mark"]):
+		if not devices.has(family) or (eye and kind in ["vault_note","ritual_mark","strings_mark"]):
 			return false
 		var i: int = rows_in[k+2]
 		var a: int = rows_in[k+3]
@@ -89,6 +105,18 @@ static func valid(rows_in, devices: Dictionary, eye: bool) -> bool:
 					return false
 			"clock":
 				if i<0 or i>2 or b<0 or b>1 or a not in ([-1,1] if kind=="clock_turn" else [0,1]):
+					return false
+			"light":
+				if kind=="light_shiver":
+					if i< -5 or i>5 or a< -4 or a>4:
+						return false
+				elif i<0 or i>2:
+					return false
+			"strings":
+				if i<0 or i>3 or a<0 or a>3 or b not in [0,1] or (kind=="strings_cut" and a==0):
+					return false
+			"chimes":
+				if i<0 or i>3 or a not in [0,1] or b not in [0,1]:
 					return false
 	return true
 
@@ -114,3 +142,23 @@ func receive(game, data: PackedInt32Array, first: bool) -> void:
 					game.soundscape.play("fail",1.,-11.)
 				else:
 					game._clock_feedback(kind,{"lever":i,"direction":a,"active":a!=0,"held":a!=0,"assist":b!=0,"bank":b!=0})
+			"light":
+				if kind=="light_shiver":
+					game.soundscape.play_at("shiver",Vector3(i*6.,1.2,a*6.),1.,-14)
+				else:
+					game._third_trial_feedback(kind,{"cell":i,"lamp":i})
+			"strings":
+				game._third_trial_feedback(kind,{"rope":i,"stage":a,"extension":bool(b),"marked":bool(b)})
+			"chimes":
+				if kind=="chime_preview":
+					var note: String = game.trial_world.third.keeper.note_key(i,true)
+					game.soundscape.play_at(note,EyesThirdApparatus.CHIMES_DESK+Vector3.UP*1.93,1.,-14.)
+				elif kind=="chime_runner" or kind=="chime_stop":
+					var pos: Vector3 = game.director.trial_set.third.bells.position(i)+Vector3.UP*.26
+					if kind=="chime_runner":
+						game.soundscape.play_at("runner",pos,1.,-11.)
+					else:
+						game.soundscape.play_at("clamp",pos,.71,-12.)
+						game._third_trial_feedback(kind,{"bell":i,"braked":bool(b)})
+				else:
+					game._third_trial_feedback(kind,{"bell":i,"damped":bool(a),"banked":bool(b)})

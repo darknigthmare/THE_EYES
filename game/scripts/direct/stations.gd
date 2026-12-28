@@ -1,6 +1,7 @@
 extends RefCounted
 ## Presentation of the three active bays. Values are signed integers in
 ## fixed layouts. All countdowns are in milliseconds. -1 denotes no part.
+const Third = preload("res://scripts/direct/third_devices.gd")
 const Room = preload("res://scripts/direct/room.gd")
 const Sounds = preload("res://scripts/direct/station_sounds.gd")
 const Props = preload("res://scripts/trial_apparatus.gd")
@@ -95,6 +96,7 @@ static func pack(game, slot: int, bodies: Array, sounds: Sounds) -> Dictionary:
 		info.ritual = _ritual(game,s,eye,bodies)
 	if bays[2]==1:
 		info.clock = _clock(s)
+	Third.pack(info,game,actor,bodies)
 	return info
 
 
@@ -150,7 +152,7 @@ static func valid(info, slot: int, count: int, visible: Dictionary) -> bool:
 	if not Sounds.valid(info.get("sounds"),info,eye):
 		return false
 	for key in info:
-		if key not in PARTS and key not in ["bays","sounds"] and (eye or key not in ["hint","board","score"]):
+		if key not in PARTS and key not in Third.NAMES and key not in ["bays","sounds"] and (eye or key not in ["hint","board","score"]):
 			return false
 	for key in ["hint","board"]:
 		if info.has(key) and (not info[key] is String or info[key].length()>256):
@@ -159,9 +161,12 @@ static func valid(info, slot: int, count: int, visible: Dictionary) -> bool:
 		return false
 	for i in 3:
 		var key: String = PARTS[i]
-		if info.bays[i]>1 or (info.bays[i]==1)!=info.has(key):
+		var third_key: String = Third.NAMES[i]
+		if info.bays[i]>2 or (info.bays[i]==1)!=info.has(key) or (info.bays[i]==2)!=info.has(third_key):
 			return false
 		if info.has(key) and not _ranges(info[key],MASKS[key]):
+			return false
+		if info.has(third_key) and not _ranges(info[third_key],Third.MASKS[third_key]):
 			return false
 	if info.has("vault") and not _legal_vault(info.vault,eye):
 		return false
@@ -177,4 +182,4 @@ static func valid(info, slot: int, count: int, visible: Dictionary) -> bool:
 		var c: PackedInt32Array = info.clock
 		if (c[19]<0)!=(c[20]<0) or (c[19]<0)!=(c[21]<0):
 			return false
-	return true
+	return Third.valid(info,slot,count,visible)

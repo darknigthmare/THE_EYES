@@ -26,6 +26,15 @@ func configure(authority: Referee) -> void:
 
 
 func _audible(kind: String, data: Dictionary) -> void:
+	if kind=="light_shiver":
+		# Match the imprecise six-metre sound sector on the server. No
+		# position, owner, direction or health is copied for this cue.
+		for actor: EyesSurvivor in game.actors:
+			if actor.get_instance_id()==data.actor_id and not actor.eliminated and not actor.downed:
+				var p := actor.target_point()/6.
+				sounds.record(kind,{"x":clampi(roundi(p.x),-5,5),"z":clampi(roundi(p.z),-4,4)},game.elapsed)
+				return
+		return
 	sounds.record(kind,data,game.elapsed)
 
 

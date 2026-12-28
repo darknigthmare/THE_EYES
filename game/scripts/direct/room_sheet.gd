@@ -111,7 +111,8 @@ func _build_form() -> void:
 
 
 func _preview(index: int) -> void:
-	preview.text = ["WHISPERS     /     ECHOES     /     RELAY","VAULT      /      VIGIL      /      CLOCK"][index]
+	preview.text = ["WHISPERS     /     ECHOES     /     RELAY","VAULT      /      VIGIL      /      CLOCK",
+		"LAMPS      /      CAGES      /      BELLS","THREE DRAWN FROM NINE    /    27 LAYOUTS"][index]
 
 
 func _join() -> void:

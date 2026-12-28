@@ -286,7 +286,7 @@ func readout(actor: EyesSurvivor) -> Dictionary:
 			text = tablet
 	if not has_cargo(actor):
 		if state.trial_for_slot("relay")=="chimes" and not seals.relay and third.keeper.nearby(actor):
-			text = third.keeper.score()
+			text = third.keeper.score(id if actor.remote else 0)
 		if state.trial_for_slot("echoes")=="strings" and not seals.echoes:
 			var evidence: String = third.evidence(actor)
 			if not evidence.is_empty():

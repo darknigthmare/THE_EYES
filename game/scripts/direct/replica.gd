@@ -80,6 +80,14 @@ func configure(controller, transport: Link, ids: PackedByteArray) -> bool:
 		game.player.can_crawl = true
 	game.director.echo_sequence.clear()
 	game.director.trial_set.vault_targets.fill(-1)
+	var third: ThirdTrials = game.director.trial_set.third
+	third.strings_half = -1
+	third._strings_rounds.clear()
+	for score: Array in third.chimes_sequences:
+		score.fill(-1)
+	if bays[2]==2:
+		game.apparatus.third.belfry.last_phrase = -1
+	game.apparatus.refresh(0.)
 	game.strategy = null
 	game.director.trial_set.set_live(false)
 	game.ui.hud.hide()

@@ -51,7 +51,7 @@ def check(godot, work, logs, scene, full, cold=False, contract="first"):
     port = local_port()
     invite = work / "invite"
     peers = {}
-    deadline = time.monotonic() + (180 if full else 130 if scene else 80)
+    deadline = time.monotonic() + (180 if full or contract != "first" else 130 if scene else 80)
     script = "play_full" if full else "play_room" if scene else "play_direct"
     guests = [("decline", 0), ("eye", 100), ("survivor", 200)]
     if scene:
@@ -133,7 +133,7 @@ def main():
     mode.add_argument("--full", action="store_true", help="Run eight scenes with competing pickups and rescue.")
     mode.add_argument("--scene", action="store_true", help="Exercise menu, live input and results on every peer.")
     parser.add_argument("--cold", action="store_true", help="Block one scene build for 18 seconds to test a cold join.")
-    parser.add_argument("--contract", choices=["first", "second"], default="first", help="Private room to play from the scene menu.")
+    parser.add_argument("--contract", choices=["first", "second", "third", "mix"], default="first", help="Private room to play from the scene menu.")
     args = parser.parse_args()
     if args.contract != "first" and not args.scene:
         parser.error("--contract requires --scene")

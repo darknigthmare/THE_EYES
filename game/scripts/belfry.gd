@@ -144,7 +144,9 @@ func _board(props) -> void:
 		var angle := 1 if i<4 else -1
 		if last_phrase!=state.chimes_phrase:
 			var id: int = state.chimes_sequences[mini(1,state.chimes_phrase)][slot]
-			keys[i].mesh = KEYS[id]
+			keys[i].visible = id>=0
+			if id>=0:
+				keys[i].mesh = KEYS[id]
 		var selected := b.preview==slot
 		var banked := state.chimes_phrase>=2 or slot<state.chimes_index
 		var finish = props.arena.mats

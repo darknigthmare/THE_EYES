@@ -88,6 +88,7 @@ jobs:
           python3 tools/check_direct.py --logs "$RUNNER_TEMP/eyes-verification-logs/transport"
           python3 tools/check_direct.py --scene --logs "$RUNNER_TEMP/eyes-verification-logs/private-room"
           python3 tools/check_direct.py --scene --contract second --logs "$RUNNER_TEMP/eyes-verification-logs/second-room"
+          python3 tools/check_direct.py --scene --contract third --logs "$RUNNER_TEMP/eyes-verification-logs/third-room"
           python3 tools/check_direct.py --full --logs "$RUNNER_TEMP/eyes-verification-logs/full-room"
       - name: Verify native presentation and render the Workshop and observatory
         shell: bash

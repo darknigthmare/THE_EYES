@@ -1,9 +1,12 @@
 extends SceneTree
 ## Interactive scene test. Only the host fixture moves the remote player
 ## between stations. Every action thereafter comes from the live input path.
+const Bay = preload("res://scripts/third_apparatus.gd")
 const Props = preload("res://scripts/trial_apparatus.gd")
 const Room = preload("res://scripts/direct/room.gd")
 var contract := "first"
+var held_part := false
+var began_work := false
 const MAIN = preload("res://scenes/main.tscn")
 var game
 var panel
@@ -68,6 +71,7 @@ func _run() -> void:
 	if target=="host":
 		panel.count.select(2)
 		panel.selection.select(Room.CONTRACTS.find(contract))
+		panel.selection.item_selected.emit(panel.selection.selected)
 		panel.create.pressed.emit()
 		if link.host:
 			var file := FileAccess.open(args[2],FileAccess.WRITE)
@@ -88,7 +92,7 @@ func _run() -> void:
 	while not done and fail.is_empty():
 		await process_frame
 		stamp = Time.get_ticks_msec()
-		if stamp-since>94000:
+		if stamp-since>(137000 if contract!="first" else 94000):
 			fail = "timeout in "+state
 			break
 		if target=="decline":
@@ -164,6 +168,7 @@ func _host() -> void:
 		if not game.direct.active or not link.host:
 			fail = "host could not begin from lobby"
 			return
+		print("SCENE layout ",Room.layout(game.director.trial_set))
 		launched = true
 		game.squad_world.set_order("hold")
 		origin = game.actors[1].global_position
@@ -349,17 +354,7 @@ func _guest() -> void:
 			_act("dress")
 			_step("dress")
 			return
-		var cue: Array = frame.own.echo
-		if cue.is_empty():
-			return
-		if cue[1]>=0 and cue[2] in range(4):
-			symbols[cue[2]] = cue[1]
-		if cue[2]>=4 and answer<4 and cue[3]==answer:
-			if symbols.has(-1):
-				fail = "missed glyph"
-				return
-			_act("choice_%d"%(symbols[answer]+1))
-			answer += 1
+		_answer(frame)
 	elif state=="dress" and frame.own.hp>58.0 and frame.own.gear.supply==1:
 		Input.action_release("dress")
 		_act("dress",false)
@@ -371,99 +366,161 @@ func _guest() -> void:
 		_step("door")
 
 
-# As in the original loopback scenario, only the host moves the body.
-# The scene never raises a seal, changes the clock or gives a player cargo.
+func _answer(frame: Dictionary) -> void:
+	var cue: Array = frame.own.echo
+	if cue.is_empty():
+		return
+	if cue[1]>=0 and cue[2] in range(4):
+		symbols[cue[2]] = cue[1]
+	if cue[2]>=4 and answer<4 and cue[3]==answer:
+		if symbols.has(-1):
+			fail = "missed glyph"
+			return
+		_act("choice_%d"%(symbols[answer]+1))
+		answer += 1
+
+
+# Starting from the opt-in menu also covers a genuine random mix. The
+# fixture moves to a station on the server. It never gives the guest cargo,
+# raises a seal, changes the offer or supplies a clock turn to the client.
+func _place(actor: EyesSurvivor, point: Vector3, offset := .91) -> void:
+	var position := point+Vector3.BACK*offset
+	if actor.global_position.distance_squared_to(position)>.12:
+		actor.global_position = position
+		actor.velocity = Vector3.ZERO
+
+
 func _alternate_host(actor: EyesSurvivor, director: TrialDirector) -> void:
 	var s := director.trial_set
 	var id := actor.get_instance_id()
-	var held := s.carried_relic(id)
+	var t := s.third
+	var west: String = s.slot_trials.silent
 	if state=="wait":
-		actor.global_position = game.trial_world.shelf(0)+Vector3(0,.06,1)
-		if held==0:
+		match west:
+			"silent":
+				_place(actor,game._mote_position(0))
+			"vault":
+				_place(actor,game.trial_world.shelf(0))
+			"light":
+				_place(actor,Bay.CELL_POSITIONS[0])
+		if game.trial_world.has_cargo(actor) or actor.carrying>=0:
 			_step("depart")
 	if state=="depart" and not actor.remote:
-		if game.trial_world.has_cargo(actor) or not s.relic_available(0):
-			fail = "the shelf did not recover its relic"
+		if game.trial_world.has_cargo(actor) or actor.carrying>=0 or not t.cell_available(0) or not s.relic_available(0):
+			fail = "objective stayed on a departing seat"
 		reserved = true
 		_step("reserve")
 	if state=="reserve" and actor.remote:
-		if actor.health!=health or game.trial_world.has_cargo(actor):
+		if actor.health!=health or game.trial_world.has_cargo(actor) or actor.carrying>=0:
 			fail = "seat replacement duplicated cargo or healed wounds"
 		rejoined = true
-		actor.global_position = Props.VAULT_DESK+Vector3(0,.06,2)
-		_step("read")
-	if state=="aid" and actor.health>health and link.referee.kits[1].bandages==1:
-		healed = true
-		_step("clock")
-	if state=="read" and s.cards.held.has(id):
-		_step("vault")
-	if state=="vault":
+		_step("west")
+	if state=="west":
 		if director.seals.silent:
-			_step("vigil")
-		elif held>=0:
-			actor.global_position = Props.CRADLE_POSITIONS[s.vault_targets.find(held)]+Vector3(0,.06,1)
+			_step("east")
+		elif west=="vault":
+			var held := s.carried_relic(id)
+			if not s.cards.held.has(id) and s.vault_cradles.count(-1)==4 and held<0:
+				_place(actor,Props.VAULT_DESK,2.)
+			elif held>=0:
+				_place(actor,Props.CRADLE_POSITIONS[s.vault_targets.find(held)])
+			else:
+				_place(actor,game.trial_world.shelf(s.vault_targets[s.vault_cradles.find(-1)]))
+		elif west=="light":
+			var cell := t.carried_cell(id)
+			_place(actor,Bay.LAMP_POSITIONS[cell] if cell>=0 else Bay.CELL_POSITIONS[t.light_lit.find(false)])
+		elif actor.carrying>=0:
+			_place(actor,EyesArena.STATIONS.silent,2.)
 		else:
-			var target_id := s.vault_targets[s.vault_cradles.find(-1)]
-			actor.global_position = game.trial_world.shelf(target_id)+Vector3(0,.06,1)
-	if state=="vigil":
+			_place(actor,game._mote_position(director.motes_delivered))
+	if state=="east":
 		if director.seals.echoes:
 			_step("aid")
-		elif s.ritual_index==5:
-			actor.global_position = Props.RITUAL_CENTER+Vector3(0,.06,2.1)
-		elif s.ember_owner==id:
-			actor.global_position = Props.VESSEL_POSITIONS[s.ritual_sequence[s.ritual_index]]+Vector3(0,.06,.85)
+		elif s.slot_trials.echoes=="ritual":
+			if s.ritual_index==5:
+				_place(actor,Props.RITUAL_CENTER,2.1)
+			elif s.ember_owner==id:
+				_place(actor,Props.VESSEL_POSITIONS[s.ritual_sequence[s.ritual_index]])
+			else:
+				_place(actor,Props.EMBER_POSITION)
+		elif s.slot_trials.echoes=="strings":
+			if game.trial_world.third.examined.get(id,-1)==t.strings_stage:
+				_place(actor,Bay.ROPE_POSITIONS[t.strings_answer()])
+			else:
+				_place(actor,Bay.STRINGS_DESK,1.9)
 		else:
-			actor.global_position = Props.EMBER_POSITION+Vector3(0,.06,1)
-	if state=="clock":
+			_place(actor,EyesArena.STATIONS.echoes,2.)
+	if state=="aid" and actor.health>health and link.referee.kits[1].bandages==1:
+		healed = true
+		_step("south")
+	if state=="south":
 		if director.phase=="escape":
-			actor.global_position = EyesArena.EXIT_POSITION+Vector3(0,.08,1)
+			_place(actor,EyesArena.EXIT_POSITION)
 			_step("door")
+		elif s.slot_trials.relay=="chimes":
+			if game.trial_world.third.keeper.readers.get(id,-1)!=t.chimes_phrase:
+				_place(actor,Bay.CHIMES_DESK,1.61)
+			else:
+				_place(actor,t.bells.position(t.chimes_sequences[t.chimes_phrase][t.chimes_index]))
+		elif s.slot_trials.relay=="relay":
+			_place(actor,EyesArena.STATIONS.relay,2.)
 		elif s.clock_hands==s.clock_target:
-			actor.global_position = Props.CLOCK_CENTER+Vector3(0,.06,1.56)
+			_place(actor,Props.CLOCK_CENTER,1.56)
 		else:
 			var route := s.clock_solution()
 			if route.is_empty():
 				fail = "stalled clock"
 				return
-			actor.global_position = Props.CLOCK_LEVERS[route[0].x]+Vector3(0,.06,.88)
+			_place(actor,Props.CLOCK_LEVERS[route[0].x])
 
 
 func _alternate_guest(frame: Dictionary, point: Vector3) -> void:
 	var info: Dictionary = frame.devices
-	if state=="walk" and stopped and frame.phase=="hunt" and "Carry" in info.get("hint",""):
+	var western: int = info.bays[0]
+	var held: bool = frame.own.cargo>=0 or (western==1 and info.vault[9]>=0) or (western==2 and info.light[5]==1)
+	var hint: String = game.direct.replica._prompt()
+	if state=="walk" and stopped and frame.phase=="hunt" and ("Carry" in hint or "Pick up whisper" in hint):
 		_use()
 		_step("take")
-	elif state=="take" and info.vault[9]==0:
+	elif state=="take" and held:
 		earlier = link.seat.epoch
 		_act("pause")
 		game.ui.pause_exit.pressed.emit()
 		_step("reserve")
 	elif state=="contact":
-		if link.seat.epoch==earlier or link.seat.slot!=1 or frame.own.hp!=58.0 or info.vault[9]!=-1 or not info.vault[11]&1:
+		if link.seat.epoch==earlier or link.seat.slot!=1 or frame.own.hp!=58.0 or held:
 			fail = "wrong survivor or object after return"
 		rejoined = true
 		_step("devices")
-	elif state=="devices" and not healed and frame.seals&3==3 and frame.own.gear.supply==2:
-		Input.action_press("dress")
-		_act("dress")
-		_step("aid")
-	elif state=="aid" and frame.own.hp>58.0 and frame.own.gear.supply==1:
-		healed = true
-		Input.action_release("dress")
-		_act("dress",false)
-		_step("devices")
-	elif state=="devices" and stamp-idle>550:
+	elif state=="devices":
+		if held_part:
+			began_work = began_work or frame.own.lease>0
+			if frame.own.lease==0 and (began_work or stamp-idle>1200):
+				_release()
+				began_work = false
+				held_part = false
+				idle = stamp
+			return
+		if not healed and frame.seals&3==3 and frame.own.gear.supply==2:
+			Input.action_press("dress")
+			_act("dress")
+			_step("aid")
+			return
+		if not frame.own.echo.is_empty():
+			_answer(frame)
+			return
+		if stamp-idle<550:
+			return
 		if frame.phase=="escape" and point.distance_to(EyesArena.EXIT_POSITION)<1.9:
 			_use(true)
 			_step("door")
-			return
-		var hint: String = info.get("hint","")
-		if not "[ E ]" in hint and not "[ R ]" in hint:
-			return
-		if "Pin a visible" in hint:
+		elif "Pin a visible" in hint:
 			_act("reverse")
 			idle = stamp
-		elif frame.seals&3==3 and info.clock.slice(0,3)!=info.clock.slice(3,6):
+		elif "[ HOLD E ]" in hint or (frame.seals==3 and info.bays[2]==0 and point.distance_to(EyesArena.STATIONS.relay)<2.7):
+			_use(true)
+			held_part = true
+		elif frame.seals==3 and info.bays[2]==1 and info.clock.slice(0,3)!=info.clock.slice(3,6):
 			var s: TrialSet = game.director.trial_set
 			var way := s.clock_solution()
 			if not way.is_empty() and point.distance_to(Props.CLOCK_LEVERS[way[0].x])<1.8:
@@ -472,5 +529,13 @@ func _alternate_guest(frame: Dictionary, point: Vector3) -> void:
 				else:
 					_act("reverse")
 					idle = stamp
+		elif "Damper" in hint and "LOUD" in hint:
+			_act("reverse")
+			idle = stamp
 		elif "[ E ]" in hint:
 			_use()
+	elif state=="aid" and frame.own.hp>58.0 and frame.own.gear.supply==1:
+		healed = true
+		Input.action_release("dress")
+		_act("dress",false)
+		_step("devices")
