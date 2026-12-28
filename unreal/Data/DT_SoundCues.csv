@@ -127,4 +127,11 @@ knuckle,knuckle.wav,1,0,2800,False,Knocking behind glass
 double,double.wav,1,0,1700,False,A second breath
 squall,squall.wav,1,0,2400,False,Rain on the canopy
 gutter,gutter.wav,1,0,1900,False,Water in the drain
+plumb,plumb.wav,1,214,2200,False,Solid support
+void_knock,void_knock.wav,1,214,2700,False,Hollow underplate
+buckling,buckling.wav,1,580,3000,True,Support buckling
+span_fall,span_fall.wav,1,0,3600,True,Support sheared
+detent,detent.wav,1,105,1900,False,Winch detent
+reel,reel.wav,1,0,2700,False,Chain drive
+span_call,span_call.wav,1,0,4200,True,Span warning
 ambience,ambience.wav,1,0,0,False,

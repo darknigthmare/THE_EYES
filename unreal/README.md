@@ -11,7 +11,7 @@ The project contains no custom C++ gameplay modules.
 The [current Blueprint construction guide](../docs/technical/UE5_CURRENT_HANDOFF.md)
 and [generated schemas](Data/SCHEMAS.md) cover the 25-trial registry,
 asymmetric role controls, authoritative verbs and presentation data.
-Rebuild the 45 scalar source tables with the [local source check](Data/README.md).
+Rebuild the 46 scalar source tables with the [local source check](Data/README.md).
 The version in DefaultGame.ini identifies this handoff. EngineAssociation
 stays unset until a UE5 build is selected and verified.
 

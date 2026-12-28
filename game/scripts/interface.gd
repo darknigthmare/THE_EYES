@@ -623,8 +623,8 @@ func _update_commands(aim: Dictionary, energy: float) -> void:
 		targets.trap = "LIVE"
 	for key: String in ["witness","blackout"]:
 		var state: String = aim.get(key,"floor")
-		valid[key] = state in ["ready","register","shake","shutter","rail","mute","invert","diagram","snuff","veil","aisle","forgery","early","crack","sweep","double"]
-		targets[key] = {"ready":"AIM OK","register":"FALSE ECHO","shake":"CAGE JOLT","shutter":"SHUT CLUE","rail":"ARM RAIL","mute":"MUTE SCORE","invert":"SHIFT LEVER","diagram":"SHUT RATIO","aisle":"HIDE NAME","forgery":"COPY ITEM","early":"EARLY SHIFT","crack":"CRACK MASK","double":"CAST DOUBLE","sweep":"SWEEP LOOM","snuff":"SNUFF FLAME","veil":"TURN VEIL","opening":"REOPENING","protected":"PROTECTED","blocked":"BLOCKED","range":"OUT OF RANGE","busy":"IN EFFECT"}.get(state,"AIM AT FLOOR")
+		valid[key] = state in ["ready","register","shake","shutter","rail","mute","invert","diagram","snuff","veil","aisle","forgery","early","crack","sweep","double","switch"]
+		targets[key] = {"ready":"AIM OK","register":"FALSE ECHO","shake":"CAGE JOLT","shutter":"SHUT CLUE","rail":"ARM RAIL","mute":"MUTE SCORE","invert":"SHIFT LEVER","diagram":"SHUT RATIO","aisle":"HIDE NAME","forgery":"COPY ITEM","early":"EARLY SHIFT","crack":"CRACK MASK","double":"CAST DOUBLE","switch":"SWITCH SPAN","sweep":"SWEEP LOOM","snuff":"SNUFF FLAME","veil":"TURN VEIL","opening":"REOPENING","protected":"PROTECTED","blocked":"BLOCKED","range":"OUT OF RANGE","busy":"IN EFFECT"}.get(state,"AIM AT FLOOR")
 	for power: String in command_rows:
 		var row: Dictionary = command_rows[power]
 		var spec: Dictionary = TrialDirector.POWER_SPECS[power]
@@ -1552,6 +1552,8 @@ func _draw_map() -> void:
 			var station: Vector3 = point.position
 			var at := centre + Vector2(station.x,station.z)*zoom
 			minimap.draw_rect(Rect2(at-Vector2(4,4),Vector2(8,8)),ROSE if point.danger else GOLD,point.lit,-1 if point.lit else 2)
+			if point.get("marked",false):
+				minimap.draw_arc(at,9,0,TAU,16,PAPER,1.75,true)
 		for actor: Vector3 in map_positions:
 			minimap.draw_circle(centre+Vector2(actor.x,actor.z)*zoom,4,MINT)
 		study.draw_map(minimap,centre,zoom,EyesSoundscape.HALL_CENTER)

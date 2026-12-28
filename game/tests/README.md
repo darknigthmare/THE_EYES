@@ -36,6 +36,7 @@ single 18-second stall during cold import and live timeout recovery.
 | `test_silver.gd` | Mirror and water camera. Plane clip, asymmetric projection, culling, budget and native red/green pixel readback from four observer poses. `capture_silver.gd` checks the live pool, vessel and shutdown. |
 | `test_spray.gd` | Spray emitter limits, local inclined floor, wood and spark response and distance bounds. Native GL and Vulkan runs compare the image before and after emission and check that all emitters retire. |
 | `test_glass_gallery.gd` | T12 covers 216 arrangements, false choices and timed doubles, operator change, 3D sight and navigation, chalk, a moving squad reader and one paid Eye imitation. |
+| `test_span.gd` | 150 seeded bridge routes with occupied and free switches, protected banks, a real fall, moving winch, scout, map and a paid camera intervention. `capture_span.gd` covers the normal and minimum quality engravings. |
 | `test_tow.gd` | T03 load and injury across six rates, hitching, reel, partner loss and rescue, sag against a partition, six opening collision surfaces, two-way tray recovery and the paid shuttle. |
 | `test_tow_route.gd` | Ordinary squad inputs call a volunteer and walk all three spans while the partner navigates independently. |
 | `test_world.gd` | Arena physics, unopposed bot completion and rematches after crouching or a partial stride |

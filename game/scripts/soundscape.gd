@@ -19,9 +19,11 @@ const CUES = [
 	"strap","craquelure","throat",
 	"towpin","twist","haulback","shuttle",
 	"groove","sash","knuckle","double",
-	"squall","gutter"
+	"squall","gutter",
+	"plumb","void_knock","buckling","span_fall","detent","reel","span_call"
 ]
-const DECAY_RANGE = {"squall":24.,"gutter":19.,
+const DECAY_RANGE = {"plumb":22.,"void_knock":27.,"buckling":30.,"span_fall":36.,"detent":19.,"reel":27.,"span_call":42.,
+	"squall":24.,"gutter":19.,
 	"groove":15.,"sash":27.,"knuckle":28.,"double":17.,
 	"towpin":17.,"twist":24.,"haulback":18.,"shuttle":28.,
 	"strap":12.,"craquelure":24.,"throat":32.,
@@ -30,9 +32,9 @@ const DECAY_RANGE = {"squall":24.,"gutter":19.,
 const STEP_FINISH := {"carnival":"board","archive":"tile","dollhouse":"parquet","void":"flagstone"}
 const PLATE_FINISH := {"carnival":"ratchet","archive":"escapement","dollhouse":"porcelain","void":"slate"}
 const VOICES = {"exchange":2,"shuffle":2,"echo":4, "pickup":2, "warning":2, "seal":3, "deposit":2, "splash":3, "lunge":2, "inhale":2, "rattle":2}
-const COOLDOWN_MS = {"potsherd":150,"meshing":115,"treadle":70,"iris":5500,"shutter":115,"typewheel":90,"paper":320,"gauze":420,"capacitor":2000,"pickup":80, "hurt":120, "fail":120, "warning":100}
-const FOREGROUND = ["counterfeit","crazing","clapper","arm","press","chain","cinder","resonance","reversal","siphon","thread","switchgear","inhale","rattle","lunge","warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
-const INTERACTIONS = [
+const COOLDOWN_MS = {"buckling":580,"plumb":214,"void_knock":214,"detent":105,"potsherd":150,"meshing":115,"treadle":70,"iris":5500,"shutter":115,"typewheel":90,"paper":320,"gauze":420,"capacitor":2000,"pickup":80, "hurt":120, "fail":120, "warning":100}
+const FOREGROUND = ["span_call","buckling","span_fall","counterfeit","crazing","clapper","arm","press","chain","cinder","resonance","reversal","siphon","thread","switchgear","inhale","rattle","lunge","warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
+const INTERACTIONS = ["plumb","void_knock","buckling","span_fall","detent","reel","span_call",
 	"groove","sash","knuckle","double",
 	"towpin","twist","haulback","shuttle",
 	"strap","craquelure","throat",

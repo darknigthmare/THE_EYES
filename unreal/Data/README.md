@@ -1,6 +1,6 @@
 # UE5 data table handoff
 
-The current handoff contains **45 UTF-8 CSV files and 604 rows**. The first
+The current handoff contains **46 UTF-8 CSV files and 620 rows**. The first
 column is the row name. Use [the exact generated schemas](SCHEMAS.md) and
 [the current editor instructions](../../docs/technical/UE5_CURRENT_HANDOFF.md).
 This directory contains import sources. The target UE5 project still needs
@@ -8,7 +8,7 @@ the row assets, maps, Blueprints and editor-side tests.
 
 The registry covers all 25 drills, 85 ordered steps, nine contracts, eight
 witnesses, four acts, eight rooms, six Eye powers, ten hazards, five summons,
-twelve items, seven signals, 43 inputs, 82 world anchors and 129 sound sources.
+twelve items, seven signals, 43 inputs, 82 world anchors and 136 sound sources.
 The older milestone sections below describe the evolution of these tables.
 Use the generated fields if an older subset has fewer rows or columns.
 

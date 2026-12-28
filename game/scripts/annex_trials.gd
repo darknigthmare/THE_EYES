@@ -5,6 +5,7 @@ extends RefCounted
 # Emit once at each transition. The HUD and admission still use simulation time.
 signal cue(kind: String, origin: Vector3)
 
+const Span = preload("res://scripts/span_record.gd")
 const Glass = preload("res://scripts/glass_record.gd")
 const Line = preload("res://scripts/tow_line.gd")
 const Cycle = preload("res://scripts/index_cycle.gd")
@@ -29,6 +30,7 @@ var faces: Faces
 var cycle: Cycle
 var _pattern: Array[int] = []
 var _feet := SPAWN
+var span: Span
 var tow: Line
 var burned := false
 var _elapsed := 0.0
@@ -64,6 +66,7 @@ func configure(id: String, seed_value: int) -> bool:
 	rng.seed = seed_value
 	for i in range(12):
 		_pattern.append(rng.randi_range(0, 99999))
+	span = Span.new(_pattern) if id=="illusions" else null
 	gallery = Glass.new(_pattern) if id=="mirrors" else null
 	_reset_section()
 	return true
@@ -93,6 +96,9 @@ func hand_over() -> void:
 	# A replacement cannot inherit a carried object or another actor's stance.
 	if not completed:
 		_reset_section()
+		if span!=null:
+			span.warning = -1
+			span.rejoin()
 		if gallery!=null:
 			gallery.at_lip = false
 		_return_to_plate = trial_id == "gauntlet" and stage == 1
@@ -104,6 +110,8 @@ func _count() -> int:
 
 
 func _bank() -> void:
+	if span!=null:
+		span.advance(_selected)
 	if faces!=null:
 		faces = Faces.new()
 	stage += 1
@@ -269,10 +277,14 @@ func stations() -> Array[Dictionary]:
 			result.append(_station(_anchor(), "TOW", "anchor", _active))
 			result.append(_station(_anchor(1), "SECURE", "anchor", _active and tow.ready()))
 		"illusions":
-			for i in range(3):
-				var tested := _selected == i
-				var code: String = RUNES[i] if not tested else ("SOLID" if i == _pick() else "HOLLOW")
-				result.append(_station(_lane(i, z), code, "plate", tested and i == _pick(), tested and i != _pick()))
+			if span.fallen>=0:
+				var lower := Span.centre(span.fallen)-Vector3.UP*Span.DROP
+				return [_station(lower,"WINCH","plate",span.wheel==span.target[stage])]
+			for i in 3:
+				var key := stage*3+i
+				var tested := span.known(key)
+				var code: String = RUNES[span.marks[key]] if not tested else ("SOLID" if span.correct(key) else "HOLLOW")
+				result.append(_station(Span.centre(key),code,"plate",tested and span.correct(key),span.warning==key or (tested and not span.correct(key))))
 		"glass":
 			if stage == 3:
 				return [_station(Vector3(0, 0, -13), "EMITTER", "lever", true)]
@@ -393,8 +405,53 @@ func segments() -> Array[Dictionary]:
 	return result
 
 
+func shift_span(key: int) -> bool:
+	if completed or span==null or not span.order(key):
+		return false
+	cue.emit("span_call",Span.centre(key))
+	feedback = "Three seconds to stop the switch. Stand on either marked tile."
+	return true
+
+
+func turn_winch() -> bool:
+	if span==null or span.fallen<0 or span.rising>0. or not span.at_shelf:
+		return false
+	span.wheel = (span.wheel+1)%3
+	feedback = "Dial  /  %s    Match %s"%[RUNES[span.wheel],RUNES[span.target[stage]]]
+	cue.emit("detent",Span.centre(span.fallen)-Vector3.UP*Span.DROP)
+	return true
+
+
+func age_span(delta: float) -> void:
+	if span==null or completed or not is_finite(delta) or delta<=0.:
+		return
+	var before := span.swapping
+	match span.age(delta):
+		"caught":
+			feedback = "Switch blocked. Plates remain in place."
+		"sliding":
+			cue.emit("reel",Span.centre(before))
+		"latched":
+			feedback = "The supports changed. Trust the engraving."
+			cue.emit("plumb",Span.centre(before))
+	if span.rising>0.:
+		span.rising = maxf(0.,span.rising-delta)
+		if span.rising<=0.:
+			span.rejoin()
+			feedback = "Back on the span. Find a solid plate."
+			_return_to_plate = true
+	span.left -= delta
+	if span.left<=0.:
+		span.left = Span.WINDOW
+		_hold = .0
+		_selected = -1
+		span.warning = -1
+		_error("Crossing bell. Resume at the last bank.")
+		cue.emit("span_call",_lane(1,_z()))
+
+
 func probe(impact: Vector3) -> bool:
-	if completed or trial_id!="illusions" or not impact.is_finite() or absf(impact.y)>0.45:
+	if completed or span==null or span.fallen>=0 or not impact.is_finite() or absf(impact.y)>0.45:
 		return false
 	for i in 3:
 		if impact.distance_to(_lane(i,_z()))<1.6:
@@ -433,9 +490,27 @@ func interact(index: int) -> void:
 			else:
 				_error("Both ends must reach this anchor.")
 		"illusions":
+			if span.fallen>=0:
+				if not span.at_shelf or span.rising>0.:
+					return
+				if span.wheel!=span.target[stage]:
+					feedback = "No purchase. R to align the winch."
+					cue.emit("detent",Span.centre(span.fallen)-Vector3.UP*Span.DROP)
+					return
+				span.rising = Span.RISE
+				feedback = "The cage is rising."
+				cue.emit("reel",Span.centre(span.fallen)-Vector3.UP*Span.DROP)
+				return
+			var key := stage*3+index
+			_return_to_plate = false
+			span.sound(key)
 			_selected = index
-			_hold = 0.0
-			feedback = "Solid support. Stand still on the tile." if index == _pick() else "Hollow return! Step away."
+			if span.correct(key):
+				feedback = "Solid support. Stand still on the tile."
+				cue.emit("plumb",Span.centre(key))
+			else:
+				feedback = "Hollow return! Step away."
+				cue.emit("void_knock",Span.centre(key))
 		"glass":
 			if stage == 3:
 				_bank()
@@ -641,18 +716,35 @@ func step(delta: float, feet: Vector3, crouching: bool, speed: float, holding: b
 				elif tow.reach<Line.TAUT-.45:
 					tow.was_taut = false
 		"illusions":
-			if _selected >= 0:
-				if grounded and _feet.distance_to(_lane(_selected, _z())) <= 1.6 and speed < 0.3:
-					_hold += delta
-					if _hold >= 1.0:
-						if _selected == _pick():
-							_bank()
-						else:
-							_selected = -1
-							_hold = 0.0
-							_error("Tile cracked. Try another support.")
-				else:
-					_hold = 0.0
+			age_span(delta)
+			if _return_to_plate:
+				if absf(feet.z-_z())>1.6 or absf(feet.x-roundf(feet.x/6.)*6.)>1.95:
+					_return_to_plate = false
+				return
+			if span.fallen>=0:
+				span.at_shelf = absf(feet.y+Span.DROP)<.19 and Span.contains(span.fallen,feet)
+				return
+			var lane := clampi(roundi(feet.x/6.)+1,0,2)
+			var key := stage*3+lane
+			if grounded and _feet.distance_to(Span.centre(key))<=1.6 and speed<.3 and (span.known(key) or not span.correct(key)):
+				if not span.correct(key) and span.warning!=key:
+					span.warning = key
+					cue.emit("buckling",Span.centre(key))
+					_hold = .0
+				_selected = lane
+				_hold += delta
+				if _hold+.00001>=Span.HOLD:
+					if span.correct(key):
+						_bank()
+					else:
+						span.fall(key)
+						cue.emit("span_fall",Span.centre(key))
+						_selected = -1
+						_hold = 0.
+						_error("Support sheared. Match the mark on the winch.")
+			else:
+				span.warning = -1
+				_hold = 0.
 		"glass":
 			if _active and before > 1.0 and _remaining <= 1.0:
 				cue.emit("wave", Vector3(0, 0, _z()))
@@ -776,9 +868,18 @@ func hint() -> String:
 			var label := "Pair" if tow.paired else "Sled"
 			return "%s   %.1f m   /   Strain %d%%\n%s"%[label,tow.reach,floori(100.*tow.meter),tow.status()]
 		"illusions":
-			if _selected == _pick():
+			var goal: String = RUNES[span.target[stage]]
+			if span.fallen>=0:
+				if span.rising>0.:
+					return "Winch rising   /   %.1f s"%span.rising
+				return "Match %s   /   Dial %s\nR turn   ·   E raise the cage"%[goal,RUNES[span.wheel]]
+			if span.warning>=0:
+				return "MOVE OFF   /   Cracking in %.1f s\nLook for %s"%[Span.HOLD-_hold,goal]
+			if span.swapping>=0:
+				return "Support mark: %s   /   E probe\nBank %d shifts in %.1f s"%[goal,1+floori(span.swapping/3.),maxf(0.,span.wait-Span.SWAP)]
+			if _selected>=0 and span.correct(stage*3+_selected) and span.known(stage*3+_selected):
 				return "Stand still on SOLID · %d%%" % int(_hold * 100)
-			return "Support mark: %s · E to probe\nStand on a solid tile for one second." % RUNES[_pick()]
+			return "Support mark: %s   /   Bell %d s\nE probe   ·   Stand on SOLID for 1 s"%[goal,ceili(span.left)]
 		"glass":
 			if stage == 3:
 				return "Use E at the emitter to stop the waves."
@@ -870,9 +971,9 @@ static func catalogue() -> Array[Dictionary]:
 		], "E tow / secure · R call / reel", "Both ends lock at each anchor."),
 		_entry("illusions", "Bridge of Illusions", "Probe three banks of uncertain tiles and cross on stable supports.", [
 			"Match the bank engraving to a tile's symbol and test its support with E.",
-			"A hollow response warns of a fracture. Step away or probe another tile.",
-			"Stand still on a certified tile for one second to lock the span.",
-		], "E probe · Stand on tile", "Locked spans stay solid."),
+			"A late reflection suggests a hollow tile. Trust the probe. Step away if it cracks.",
+			"Hold still on SOLID for one second. A fall leads to a winch. R to match the symbol and E to rise.",
+		], "E probe / raise · R mark / turn", "Locked spans stay solid."),
 		_entry("glass", "Glass Symphony", "Shelter from three sound waves and silence the emitter.", [
 			"Inspect a panel with E to start a wave. Only a solid shield stops sound.",
 			"Stay close to the solid panel until the wave arrives. Crouch at a low shield.",

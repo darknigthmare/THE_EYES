@@ -96,6 +96,26 @@ class Casting:
             bmesh.ops.create_cube(m, size=1, matrix=Matrix.Diagonal((*size, 1)))
         self._add(cube, tone, pos, axes, tier, bevel, segments)
 
+    def strip(self, tone, inner, outer, depth, bevel=0, tier=0):
+        """Solid between two paired edge loops. The depth vector runs from
+        the back of each facet to its front, in the current casting frame."""
+        if len(inner)!=len(outer) or len(inner)<2:
+            raise ValueError("two corresponding polylines required")
+        d = V(depth)*.5
+        def sweep(m):
+            previous = []
+            for a,b in zip(inner,outer):
+                ring = [m.verts.new(p) for p in (V(a)-d, V(b)-d, V(b)+d, V(a)+d)]
+                if previous:
+                    for i in range(4):
+                        m.faces.new((previous[i-1],previous[i],ring[i],ring[i-1]))
+                else:
+                    m.faces.new(ring[::-1])
+                previous = ring
+            m.faces.new(previous)
+            bmesh.ops.recalc_face_normals(m,faces=m.faces[:])
+        self._add(sweep,tone,V(),ID,tier,bevel)
+
     def lathe(self, tone, pos, profile, axis=Z, steps=32, tier=0, closed=False):
         """Profile (radius, offset along axis), back to front. Return on
         the inside for hollow sections, e.g. a flanged pipe or basin."""

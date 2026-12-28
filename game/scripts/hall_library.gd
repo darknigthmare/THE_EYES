@@ -2,6 +2,7 @@ extends "res://scripts/casting_batch.gd"
 ## Keep code resident. Stream only the mesh resources for the active room
 ## and its immediate successor. No network or save value is a path.
 const ASSEMBLIES := {
+	"illusions":preload("res://scripts/weighbridge.gd"),
 	"labyrinth":preload("res://scripts/index_gates.gd"),
 	"mirrors":preload("res://scripts/glass_gallery.gd"),
 	"masks":preload("res://scripts/mask_house.gd"),

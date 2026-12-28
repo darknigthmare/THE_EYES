@@ -221,7 +221,18 @@ func _check_room(id: String) -> void:
 			panels += 1
 	# Each tray leaves three strips above the sump. Four full-width
 	# sections join those strips and the galleries contribute ten panels.
-	var centre := 13 if hall.rules.trial_id=="threads" else 1
+	# A weighbridge has four cross aisles and four strips on each of
+	# three banks. All nine lifts replace an equal cut-out in the stone.
+	var centre: int = {"threads":13,"illusions":16}.get(hall.rules.trial_id,1)
+	if hall.rules.span!=null:
+		var area := .0
+		for panel in hall.layout.get_children():
+			if panel is MeshInstance3D and panel.material_override==route.flooring:
+				var footprint: Vector3 = panel.mesh.size
+				area += footprint.x*footprint.z
+				_check(is_zero_approx(panel.position.y+footprint.y*.5),"slab level with bridge")
+		var lift_area := Rules.Span.HALF.x*Rules.Span.HALF.y*4.
+		_check(is_equal_approx(area+9.*lift_area,hall.floor_span*32.),"nine pits exactly fill the gaps in the deck")
 	_check(panels==10+centre,id+" shares one aligned finish across the main floor and both galleries")
 	_check(game.ui.contract_ids.has(id) and route.id == id,id+" is available from the menu")
 	_check(game.ui.observance_label.text == str(Plan.NAMES[id]).to_upper(),"room title")

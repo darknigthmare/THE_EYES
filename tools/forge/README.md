@@ -312,3 +312,7 @@ two-faced sign make the current pass distinguishable from the next. Run
 ## Silver gallery
 
 `looking.py` produces five castings including the split moulding, vertical mirror sash, velvet divider, direction mark and scratch. The mirror face is a separately registered plane. The master plate and the proof on each moving sash use the same engraving meshes. `capture_glass.gd` renders the origin, the visitor and its return, the two types of proof, the apparition, the half and fully lifted leaf and a low-profile plate.
+
+## Bridge of Illusions
+
+`plummet.py` bakes eight castings. The hoists share a batch. Bed tops meet a 3.88 × 3.16 m cut-out. The lead and its delayed image use separate camera layers. The three reliefs and the vertical detent survive the lowest quality preset. Inspect a strike, the recovery dial and the untinted marks with `capture_span.gd`.

@@ -196,6 +196,10 @@ Use `DT_FuneralMasks` for the three shapes, scope, limitations and constants. Ke
 
 Use `DT_MirrorGallery` for the apertures in `BP_Trial_MirrorsOfDeceit`. Replicate each row's two public pieces of evidence per lane. Hold the correct lane on the server. On a validated second interaction raise only the signed sash. Keep collision and the navigation link closed until ClearCm, and require a grounded approach from the south and an exit beyond the sill at the same opening. Do not copy an approach flag across owners. Keep the chalk tag separate from a committed lock. Mark a free assistant busy until they trace the nick or a rescue interrupts. Use `groove`, `knuckle`, `double` and `sash` at the actual aperture. Render the nearest scene capture with a global clip plane and hide it in its own reflection. A low preset retains the engraved proof, tactile read and all warnings.
 
+### T06 — Bridge of Illusions
+
+Import `DT_Weighbridge` as `SpanBed`. Assign each bank a target and a permutation of the three inserts. Replicate marks, tested bits, locked route, occupied beds, pending pair, switch deadline, winch state and server interval. Occupancy includes downed survivors. Refuse an exchange under any survivor or in the active bank. Keep the two collision beds stationary while the inserts trade places. The echo weight is reflection-only and trails the probe on hollow lifts. Never infer an answer from a render target. Use independent clocks for the three-second call, the mechanical slide and the 120-second bell. Sweep real occupants up with the cage before restoring the pit on handover. Cue `plumb`, `void_knock`, `buckling`, `span_fall`, `detent`, `reel` and `span_call` at the emitting mechanism.
+
 ## Enhanced Input
 
 Create `IMC_Common`, `IMC_Survivor`, `IMC_Eye`, `IMC_Watch` and `IMC_Echo`. The binding table uses context bits 1 for a survivor, 2 for the Eye, 4 for spectating and 8 for Echo answers. `QuickMenu` is a route through the command list. Leave that device mapping empty.

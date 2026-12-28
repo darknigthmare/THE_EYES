@@ -3,6 +3,7 @@ extends RefCounted
 ## Only an acoustic event can supply the point. No name, range, hidden trial
 ## answer or entity handle can be learned by toggling captions.
 const LABELS := {
+	"plumb":"Solid support","void_knock":"Hollow underplate","buckling":"Support buckling","span_fall":"Support sheared","detent":"Winch detent","reel":"Chain drive","span_call":"Span warning",
 	"squall":"Rain on the canopy","gutter":"Water in the drain",
 	"groove":"Nail on glass","sash":"Mirror lifting","knuckle":"Knocking behind glass","double":"A second breath",
 	"towpin":"Tow catch clicking","twist":"Cord under strain","haulback":"Return winch","shuttle":"Shuttle sweeping",
@@ -35,7 +36,7 @@ const LABELS := {
 	"winder":"A lever turns", "meshing":"Clock teeth mesh", "dog":"Clock clutch clicks", "backset":"Gears reverse"
 }
 const DIRECTIONS := ["AHEAD","FRONT RIGHT","RIGHT","BEHIND RIGHT","BEHIND","BEHIND LEFT","LEFT","FRONT LEFT"]
-const URGENT := ["tension","shadow","rattle","inhale","switchgear","hoist"]
+const URGENT := ["span_call","buckling","span_fall","tension","shadow","rattle","inhale","switchgear","hoist"]
 const CLOSE := ["slip","vice","potsherd","winder","dog","buckle","crown_felt","spire_felt","halo_felt","vessel_felt","chalk","shears","shiver","uncouple","pane","float","pawl","treadle","paper","clamp","stamp","cut","witness","locate","lunge"]
 var enabled := true
 var remaining := 0.0

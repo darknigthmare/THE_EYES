@@ -291,6 +291,10 @@ func step(delta: float) -> void:
 	elif not travelling and director.annex==hall.rules and hall.rules.gallery!=null:
 		hall.rules.age_glass(delta)
 		hall._refresh(delta)
+	elif not travelling and director.annex==hall.rules and hall.rules.span!=null:
+		hall.works.sample(operator,delta)
+		hall.rules.age_span(delta)
+		hall._refresh(delta)
 	elif not travelling and director.annex==hall.rules and hall.rules.tow!=null:
 		hall.rules.age_sweep(delta)
 		hall._refresh(delta)

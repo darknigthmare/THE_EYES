@@ -234,6 +234,15 @@ func _recover(id: String) -> void:
 			var wrong := 1 if rules.hint().contains(points[0].label) else 0
 			rules.interact(wrong)
 			rules.step(1.1, points[wrong].position, false, 0, false)
+			_check(rules.span.fallen>=0, "hollow tile drops to the winch")
+			var shelf: Vector3 = rules.stations()[0].position
+			rules.step(.74,shelf,false,0,false)
+			for i in 2:
+				if rules.span.wheel!=rules.span.target[rules.stage]:
+					_check(rules.turn_winch(), "dial takes one detent")
+			rules.interact(0)
+			rules.step(1.5,shelf,false,0,false)
+			_check(rules.span.fallen==-1, "winch brings the operator back")
 		"glass":
 			rules.interact(0)
 			rules.step(4.1, points[0].position, false, 0, false)

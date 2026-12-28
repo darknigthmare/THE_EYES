@@ -2555,7 +2555,7 @@ func _update_hud() -> void:
 		"record_view":record_view,"map_width":hall.passage.width if hall != null and hall.passage != null else 11,
 		"hunter_alert":attack,
 		"worn":hud_actor.worn_face if not eye_mode and not punishment and hud_actor!=null else -1,
-		"annex":hall != null, "stations":hall.points if hall != null else [],
+		"annex":hall != null, "stations":hall.map_points() if hall!=null and ui.minimap.visible else (hall.points if hall!=null else []),
 		"cover":hall.cover if hall != null else [], "plates":InspectionMatch.PLATES if inspection != null else [],
 		"hazards":traps if inspection != null else [],
 		"time":display_time, "phase":phase_text, "eye_commands":eye_commands, "trap_alert":direct.replica.trap_alert() if direct.replica!=null else _trap_alert(hud_actor),

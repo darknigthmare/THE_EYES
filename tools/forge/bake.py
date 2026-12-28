@@ -19,9 +19,10 @@ import indices
 import masques
 import tow
 import looking
+import plummet
 
 items = {}
-for module in (instruments, masonry, ward, whispers, oculus, relay, lamps, rigging, belfry, clock_room, vigil, mementos, indices, masques, tow, looking):
+for module in (instruments, masonry, ward, whispers, oculus, relay, lamps, rigging, belfry, clock_room, vigil, mementos, indices, masques, tow, looking, plummet):
     overlap = set(items).intersection(module.PARTS)
     if overlap:
         raise ValueError(f"{module.__name__} would overwrite {sorted(overlap)}")

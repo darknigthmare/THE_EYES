@@ -69,6 +69,8 @@ func preview(power: String, at: Vector3) -> String:
 	var state := status(power,at)
 	if state!="ready":
 		return state
+	if power=="blackout" and tile_at(at)>=0:
+		return "switch"
 	if power=="blackout" and frame_at(at)>=0:
 		return "double"
 	if power=="blackout" and near_shuttle(at):
@@ -157,6 +159,21 @@ func frame_at(at: Vector3) -> int:
 		var feet: Vector3 = rules._lane(i,rules._z())
 		if local.distance_to(feet)<=rules.Glass.AIM and game.has_sight(at+Vector3.UP,game.hall.to_global(feet+Vector3.UP)):
 			return i
+	return -1
+
+
+func tile_at(at: Vector3) -> int:
+	if game.hall==null or game.inspection==null or game.inspection.travelling or game.director.phase!="hunt":
+		return -1
+	var rules = game.hall.rules
+	if rules!=game.director.annex or rules.span==null or rules.completed or rules.stage>=2:
+		return -1
+	var local: Vector3 = game.hall.to_local(at)
+	for key in range((rules.stage+1)*3,9):
+		if local.distance_to(rules.Span.centre(key))<=rules.Span.AIM and rules.Span.contains(key,local):
+			game.hall.works.occupancy()
+			if rules.span.destination(key)>=0:
+				return key
 	return -1
 
 
@@ -290,6 +307,9 @@ func near_register(at: Vector3) -> bool:
 
 func warn(at: Vector3) -> void:
 	zone = at
+	var tile := tile_at(at)
+	if tile>=0:
+		game.hall.rules.shift_span(tile)
 	var frame := frame_at(at)
 	if frame>=0:
 		game.hall.rules.false_witness(frame)
@@ -356,6 +376,8 @@ func input(power: String) -> void:
 	if not hit.is_empty() and issue(power,hit.position):
 		if reason in ["rail","invert","snuff","veil"]:
 			return # The station identifies the affected mechanism for both roles.
+		elif reason=="switch":
+			game.ui.toast("Blackout    /    The supports move in 3s if both stay clear.",2.2)
 		elif reason=="double":
 			game.ui.toast("Blackout    /    The figure arrives in 2.4s. Etchings stay true.",2.2)
 		elif reason=="sweep":

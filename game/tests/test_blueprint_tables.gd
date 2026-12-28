@@ -56,6 +56,7 @@ func _initialize() -> void:
 	_intake()
 	_masks()
 	_tow()
+	_span()
 	_reflections()
 	_powers()
 	_equipment()
@@ -219,6 +220,14 @@ func _reflections() -> void:
 			var at := G.frame(row,lane)
 			_add("MirrorGallery",["frame_%d%d"%[row+1,lane+1],row,lane,-at.z*100.,at.x*100.,G.RECESS*100.,
 				G.HALF*200.,G.LIFT*100.,G.CLEARANCE*100.,G.PASS*100.,G.TRAVEL,G.WINDOW,G.CALL,G.DECOY,G.WARNING,G.RELEASE,G.LINGER])
+
+
+func _span() -> void:
+	const S = preload("res://scripts/span_record.gd")
+	_table("Weighbridge","SpanBed","Bank:i Lane:i ForwardCm:f RightCm:f WidthCm:f LengthCm:f DropCm:f RiseSeconds:f HoldSeconds:f WindowSeconds:f WarningSeconds:f SwitchSeconds:f AimCm:f LagSeconds:f")
+	for key in 9:
+		var at := S.centre(key)
+		_add("Weighbridge",["bed_%d"%(key+1),floori(key/3.),key%3,-at.z*100.,at.x*100.,S.HALF.x*200.,S.HALF.y*200.,S.DROP*100.,S.RISE,S.HOLD,S.WINDOW,S.CALL,S.SWAP,S.AIM*100.,S.LAG])
 
 
 func _tow() -> void:

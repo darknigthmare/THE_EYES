@@ -55,6 +55,15 @@ func step(game, actor: EyesSurvivor, delta: float) -> void:
 				_approach(hall,actor,end,operate)
 				return
 		"illusions":
+			if rules.span.fallen>=0:
+				if not rules.span.at_shelf or rules.span.rising>0.:
+					return
+				var aligned := rules.span.wheel==rules.span.target[rules.stage]
+				_approach(hall,actor,points[0].position,aligned)
+				if not aligned and _delay<=0. and hall._nearest(actor)==0:
+					_delay = REACTION
+					hall.alternate(actor)
+				return
 			var mark := rules.hint()
 			for i in range(3):
 				if points[i].lit or mark.contains(points[i].label):

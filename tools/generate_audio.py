@@ -1028,6 +1028,58 @@ def generate_precipitation():
         return .39*pipe(x*burst)+.21*knee(x*burst)+.17*spray(x*pressure)
     write("gutter",1.723,release)
 
+def generate_weighbridge():
+    '''Lead on timber or a cracked resonator. A chain drive below.'''
+    def sounding(hollow):
+        floor, skirt = band(157. if hollow else 376.,39.), band(1335.,142.)
+        air, iron = band(331.,9.), band(854.,23.)
+        def impact(t,d,rng):
+            weight = rng.uniform(-1.,1.)
+            hit = weight*(pulse(t,.0,.057)+.42*pulse(t,.111,.032))
+            late = weight*(pulse(t,.245,.097)+.45*pulse(t,.38,.06)) if hollow else 0.
+            return .81*floor(hit+late)+.29*skirt(hit)+.72*air(late)+.21*iron(hit)
+        return impact
+    write("plumb",.39,sounding(False))
+    write("void_knock",.785,sounding(True))
+
+    stress, skin, grit = band(119.,42.), band(761.,46.), band(3121.,356.)
+    def bending(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        splits = x*(pulse(t,.004,.046)+.44*pulse(t,.23,.055)+.8*pulse(t,.48,.068)+pulse(t,.68,.054))
+        strain = x*pulse(t,.09,.63)*(.76+.21*math.cos(257.*t-39.*t*t))
+        return .95*stress(splits+strain)+.32*skin(splits+.41*strain)+.33*grit(splits)
+    write("buckling",.798,bending)
+
+    boot, hit, shower = band(82.,21.), band(337.,55.), band(2195.,598.)
+    def shear(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        plates = x*(pulse(t,.0,.123)+.63*pulse(t,.242,.11)+pulse(t,.578,.163))
+        scatter = x*(pulse(t,.014,.243)+.53*pulse(t,.405,.664))
+        return .92*boot(plates)+.43*hit(plates+.41*scatter)+.16*shower(scatter)
+    write("span_fall",1.17,shear)
+
+    pin, catch = band(296.,41.), band(1929.,129.)
+    def tooth(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        click = x*(pulse(t,.0,.036)+.81*pulse(t,.08,.048))
+        return .68*pin(click)+.29*catch(click)
+    write("detent",.27,tooth)
+
+    wheel, rope, teeth = band(88.,25.), band(251.,63.), band(1543.,321.)
+    def chain(t,d,rng):
+        x = rng.uniform(-1.,1.)
+        pull = x*pulse(t,.005,d-.16)
+        beat = (t*8.+1.31*math.sin(3.21*t))%1.
+        cogs = pulse(beat,.0,.36)*pulse(t,.0,d-.1)*x
+        return wheel(.8*pull+.56*cogs)+.57*rope(cogs)+.18*teeth(pull+cogs)
+    write("reel",1.49,chain)
+
+    rim, bar, blow = band(1090.,6.), band(783.,14.), band(472.,55.)
+    def gong(t,d,rng):
+        tap = rng.uniform(-1.,1.)*(pulse(t,.0,.089)+.8*pulse(t,.3,.091)+pulse(t,.61,.087))
+        return .81*rim(tap)+.77*bar(tap)+.54*blow(tap)
+    write("span_call",1.15,gong)
+
 def main():
     WRITTEN.clear()
     DEST.mkdir(parents=True, exist_ok=True)
@@ -1062,6 +1114,7 @@ def main():
     generate_towing()
     generate_silvering()
     generate_precipitation()
+    generate_weighbridge()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

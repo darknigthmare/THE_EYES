@@ -131,6 +131,10 @@ An unstable tile bends and cracks before collapsing. A survivor can retreat duri
 
 Teams assign scouts, probe carriers, and route recorders. Solo practice offers the same information with fewer simultaneous platforms. The Eye can obscure a duplicate clue or create a false reflection; at least one reliable clue remains. Probes cannot be lost permanently outside the play space.
 
+**Playable controls.** All three banks sit on working lifts. Compare the raised sun, star or crescent with the requested mark. E drops the plumb. A solid return certifies a support, a hollow return identifies a weak bed. A thrown weight also tests it. R marks a route and can call an available scout. Tab shows the recorded crossings. Stay still on a certified support for one second. A hollow support creaks and bends under a stationary traveller for the same interval. Move off to cancel. A fall lands on a winch 2.52 m below. Turn the dial with R until the symbol matches and press E to rise. The 120-second bell restarts the interval and records a mistake. There is no elimination on this route.
+
+**Counterplay.** A Blackout over an untouched later bank can exchange two engraved supports after three seconds of warning. Occupy either one to block it. Reaching the bank cancels the order. The Eye gets one attempt per future bank. After a successful switch one hollow weight loses its telltale reflection lag. The engraving and the actual strike remain trustworthy even without reflections.
+
 **Unreal hookup:** tile state is a finite enum with `Untested`, `Certified`, `Warning`, `Collapsed`, and `Locked` transitions. The trial owns a reachable-route proof for each bank.
 
 **Acceptance:** every generated bank has a demonstrably safe route; certification cannot be revoked mid-step; players using reduced reflections still receive the support-symbol clue. The final bridge is a team reward rather than a punishment for those who arrived later.

@@ -282,6 +282,10 @@ func _cue(kind: String, origin: Vector3) -> void:
 		"intake": game.soundscape.play_at("intake",source,1.,-11)
 		"shift": game.soundscape.play_at("portcullis",source,1.,-11)
 		"chalk","groove","knuckle","sash","double","throat","strap","craquelure","towpin","twist","shuttle","haulback": game.soundscape.play_at(kind,source,1.,-11)
+		"plumb","void_knock","buckling","span_fall","detent","reel","span_call":
+			game.soundscape.play_at(kind,source,1.,-11)
+			if kind=="span_fall":
+				arena.spray(to_global(origin+Vector3.UP*.45),Color("b8a489"),1.15,true)
 		"cut": game.soundscape.play_at("cut",source,0.91,-8)
 
 
@@ -356,12 +360,31 @@ func _refresh(elapsed := 0.) -> void:
 			rail.material_override = arena.mats.red if line.danger else arena.mats.cyan
 
 
+func map_points() -> Array[Dictionary]:
+	if rules.span==null or rules.completed or game.director.annex!=rules:
+		return points
+	var locations := points.duplicate()
+	for row in rules.span.row:
+		var id := 3*row+rules.span.recorded[row]
+		locations.append(rules._station(Rules.Span.centre(id),"LOCKED","plate",true))
+	if rules.span.swapping>=0:
+		for key in [rules.span.swapping,rules.span.offset]:
+			locations.append(rules._station(Rules.Span.centre(key),"SWITCH","plate",false,true))
+	if rules.span.chalk>=0 and rules.span.fallen<0:
+		var i := rules.span.chalk
+		locations[i] = points[i].duplicate()
+		locations[i].marked = true
+	return locations
+
+
 func _nearest(actor: EyesSurvivor) -> int:
 	var feet := to_local(actor.global_position)
 	var distance := REACH
 	var index := -1
 	for i in range(points.size()):
 		var at: Vector3 = points[i].position
+		if rules.span!=null and rules.span.fallen>=0 and absf(feet.y-at.y)>.19:
+			continue
 		if feet.distance_to(at) <= distance and game.has_sight(actor.target_point(),to_global(at+Vector3.UP*0.75)):
 			index = i
 			distance = feet.distance_to(at)
@@ -446,7 +469,7 @@ func _present(used: bool, delta := 0.) -> void:
 		game.soundscape.play("fail")
 	elif rules.stage > previous_stage:
 		game.soundscape.play("checkpoint")
-	elif used and rules.faces==null and rules.tow==null and rules.gallery==null:
+	elif used and rules.faces==null and rules.tow==null and rules.gallery==null and rules.span==null:
 		game.soundscape.play("pickup",0.76,-15)
 	if not rules.feedback.is_empty() and (rules.feedback != previous_feedback or rules.errors != previous_errors):
 		game.ui.toast(rules.feedback,2.0)
