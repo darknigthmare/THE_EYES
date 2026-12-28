@@ -261,3 +261,14 @@ rails point along local +X. Rotate the left pair half a turn. The lower
 switchboard origin is 1.425 m above the floor. Every key has one numeral,
 a small relief of its turned profile and a stamped name. Check the same
 reading order from both sides with `capture_belfry.gd`.
+
+## Six-stop regulator
+
+`clock_room.py` supplies `regulator clock_dial ratio_shutter idler pillar
+winder hand0 hand1 hand2 chapter cursor0 cursor1 cursor2`. Use the same
+chapter order on each face. Zero points north on the floor and up on the
+vertical housing. The axle is 3.686 m high and the lever bearings sit at
+1.601 m. The floor plate begins beyond the standard observatory footing
+and ends before the two pressure plates. The test aperture belongs below
+the ratio row, clear of the deep outer dial. Check overlap of hands and
+alignment of the three moving floor pointers in `capture_regulator.gd`.

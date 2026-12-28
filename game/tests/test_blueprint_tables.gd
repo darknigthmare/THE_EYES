@@ -352,6 +352,18 @@ func _legacy() -> void:
 	for i in TrialSet.CLOCK_TRANSFORMS.size():
 		var turns := TrialSet.CLOCK_TRANSFORMS[i]
 		_add("ClockLevers",["lever_"+"abc"[i],i,turns.x,turns.y,turns.z])
+	var shaft := TrialSet.GearTrain.new()
+	var dial = preload("res://scripts/regulator.gd")
+	_table("ClockDefaults","ClockDefaults","RegisterSeconds:f PreviewSeconds:f ClutchSeconds:f AssistSeconds:f OffsetRadiusCm:f WarningSeconds:f OffsetSeconds:f LeftPlate:i RightPlate:i AxleCm:f PivotCm:f ThrowSeconds:f")
+	_add("ClockDefaults",["observatory",shaft.CYCLE,shaft.DISPLAY,shaft.GRIP,shaft.COOPERATE,100*shaft.RADIUS,
+		shaft.NOTICE,shaft.REVERSE,shaft.SECTORS[0],shaft.SECTORS[1],100*dial.H,100*dial.BEARING,dial.MOTION])
+	_table("ClutchRatios","ClutchRatio","HeldHand:i LeverIndex:i HandADelta:i HandBDelta:i HandCDelta:i")
+	for held in 3:
+		shaft.pin = held
+		for i in 3:
+			var change := shaft.teeth(i)
+			_verify(change[held]==0 and change.x+change.y+change.z==2,"two teeth and a fixed hand")
+			_add("ClutchRatios",["hold_"+"abc"[held]+"_turn_"+"abc"[i],held,i,change.x,change.y,change.z])
 	_table("ThirdTrialDefaults","ThirdTrialDefaults","CellCount:i RefugeCount:i LampChargeMaximum:f LampDrainPerSecond:f LampRechargePerSecond:f RefugeRadiusCm:f ActionRangeCm:f AlignmentSeconds:f StringStageCount:i RopesPerStage:i StringCutSeconds:f SafetyCatchSeconds:f BellCount:i PhraseCount:i NotesPerPhrase:i BellCooldownSeconds:f DamperCooldownSeconds:f NormalNoise:f DampedNoise:f WrongNoise:f BotObservationSeconds:f")
 	_add("ThirdTrialDefaults",["prototype_0_4",EyesThirdApparatus.CELL_POSITIONS.size(),EyesThirdApparatus.LAMP_POSITIONS.size(),
 		ThirdTrials.LIGHT_CAPACITY,ThirdTrials.LIGHT_DRAIN_PER_SECOND,ThirdTrials.LIGHT_RECHARGE_PER_SECOND,100*EyesThirdWorld.REFUGE_RADIUS,

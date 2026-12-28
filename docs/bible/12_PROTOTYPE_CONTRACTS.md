@@ -56,7 +56,7 @@ The player can reverse a mistaken operation or reset to the seeded start. Existi
 
 A breadth-first solver supplies legal next actions to bots, which still travel to the actual controls and submit the shared spatially validated interactions. When Tinker's eight-second **Overclock** is active and the Clock Room is unfinished, the HUD advises the next solver-recommended lever and direction, or the central press when aligned. The player still travels and uses E or R; guidance never turns a hand or confirms the seal automatically. There is no passive Clock work-rate bonus.
 
-Temporary hand clutches, a persistent midpoint latch, Eye-controlled gear offsets, and a complete Clock Room realm chamber remain future work. The implemented subset uses existing gaze, traps, and shadows for pressure.
+The original v0.2 boundary ended here. See [the current T16 rules](06_TRIAL_CATALOGUE.md#t16--the-clock-room) for the clutch, bank, offset, live test and plate isolation. A complete realm chamber remains future work. The implemented subset uses existing gaze, traps, and shadows for pressure.
 
 ## Shared implementation boundaries
 

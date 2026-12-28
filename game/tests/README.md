@@ -385,3 +385,12 @@ the alarm cap. `capture_belfry.gd` shows the stage with and without the
 HUD, both scores, all identities, the suspended tongue and the rail.
 The live third and practice routes also use the current carriage and
 the shutter policy of the selected mode.
+
+### Southern regulator
+
+`test_gear_train.gd` checks all 648 reachable configurations of the normal
+drives, held hands and lever reversals using an independent tooth count.
+It checks response to human and bot commands, both Eye purchases, release
+and expiry, the two pressure plates and all three rendered indicators per
+hand. `capture_regulator.gd` provides staged views of both faces, the test,
+a moving lever, clutch and offset, inlaid dial and isolated crossing.

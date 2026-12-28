@@ -48,7 +48,7 @@ static func snapshot(game, records: Dictionary) -> Dictionary:
 				text_value = "Read the northeast station, pick up the shared ember with E and visit the vessels in the engraved order. Correct pairs become permanent banks; G returns the ember.\nVessels: %d / 5; banked: %d." % [state.ritual_index,state.ritual_bank]
 		"clock":
 			heading = "ALIGN THE HANDS"
-			text_value = "Inspect the target at the south clock. Walk to its three levers: E turns forward, R reverses. X at the centre resets. When the hands match, return to the central press and use E.\nLever moves: %d." % state.clock_moves
+			text_value = "R at centre previews. At a lever E turns, R reverses, X pins a matching hand. Both teeth then move its partner. X at centre restores the bank or start. Match all three and press E at centre.\nLever moves: %d." % state.clock_moves
 		"light":
 			var cell: int = state.third.carried_cell(actor_id)
 			heading = "ALIGN THE REFUGE" if cell >= 0 else "FIND A NUMBERED CELL"

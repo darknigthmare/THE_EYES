@@ -17,6 +17,7 @@ func configure(p_game, p_state, p_apparatus: EyesTrialApparatus) -> void:
 	state = p_state
 	apparatus = p_apparatus
 	clock_operator = 0
+	state.gears.timed = game.director.extended
 	third = ThirdWorld.new()
 	third.configure(self,apparatus.third)
 
@@ -94,9 +95,14 @@ func apparatus_options(actor: EyesSurvivor) -> Array[Dictionary]:
 				if not state.ritual_vessel_lit(i):
 					options.append(_command("ritual_light",i,Props.VESSEL_POSITIONS[i],1.8,"[ E ]  Light vessel %d / read the engraved order" % [i+1]))
 	if state.trial_for_slot("relay") == "clock" and not game.director.seals.relay:
-		for i in range(3):
-			options.append(_command("clock_turn",i,Props.CLOCK_LEVERS[i],1.9,"[ E ]  Turn %s +1    [ R ]  Reverse -1" % ["A","B","C"][i]))
-		options.append(_command("clock_confirm",0,Props.CLOCK_CENTER,2.7,"[ E ]  Press the clock seal    [ X ]  Reset hands"))
+		for i in 3:
+			var lever: String = state.gears.LETTER[i]
+			var label := "[ E ]  %s   /   %s       [ R ]  Inverse"%[lever,state.gears.label(i)]
+			if state.clock_target[i]==state.clock_hands[i]:
+				label += "       [ X ]  %s %s"%["Release" if state.gears.pin==i else "Pin",lever]
+			options.append(_command("clock_turn",i,Props.CLOCK_LEVERS[i],1.9,label))
+		var restore := "Restore bank" if not state.gears.saved.is_empty() else "Reset"
+		options.append(_command("clock_confirm",0,Props.CLOCK_CENTER,2.7,"[ E ]  Seal    [ R ]  Test next turn    [ X ]  "+restore))
 	return options
 
 
@@ -115,10 +121,14 @@ func interact(actor: EyesSurvivor, direction: int = 1, reset: bool = false) -> b
 	if option.is_empty():
 		return false
 	if reset:
+		if option.kind=="clock_turn":
+			return perform(actor,"clock_latch",option.index)
 		if option.kind == "clock_confirm":
 			perform(actor,"clock_reset",0)
 			return true
 		return false
+	if direction<0 and option.kind=="clock_confirm":
+		return perform(actor,"clock_preview")
 	if direction < 0 and option.kind == "strings_cut":
 		perform(actor,"strings_mark",option.index)
 		return true
@@ -165,7 +175,11 @@ func perform(actor: EyesSurvivor, kind: String, index: int = 0, direction: int =
 		"clock_turn":
 			if index < 0 or index >= 3 or not _within(actor,Props.CLOCK_LEVERS[index],1.9):
 				return false
-			return state.turn_clock(index,direction)
+			return state.turn_clock(index,direction,id)
+		"clock_latch":
+			return index>=0 and index<3 and _within(actor,Props.CLOCK_LEVERS[index],1.9) and state.latch_clock(id,index)
+		"clock_preview":
+			return _within(actor,Props.CLOCK_CENTER,2.7) and state.preview_clock()
 		"clock_reset":
 			if not _within(actor,Props.CLOCK_CENTER,2.7):
 				return false
@@ -267,6 +281,7 @@ func assign_slot(data: Dictionary, slot: String) -> bool:
 				if alive:
 					return false
 			clock_operator = id
+			data.clock_version = state.gears.version
 			if state.clock_hands == state.clock_target:
 				return _assign(data,"clock_confirm",Props.CLOCK_CENTER+Vector3(0,0,2.1))
 			var solution: Array[Vector2i] = state.clock_solution()
@@ -281,6 +296,11 @@ func bot_arrived(data: Dictionary, delta: float) -> void:
 	var task: String = data.task
 	if task.begins_with("light_") or task.begins_with("strings_") or task.begins_with("chimes_"):
 		third.bot_arrived(data,delta)
+		return
+	if task in ["clock_turn","clock_confirm"] and int(data.get("clock_version",-1))!=state.gears.version:
+		# A human, clutch release or offset changed the result en route.
+		data.think = 0.
+		data.action_time = 0.
 		return
 	if task == "vault_observe":
 		if not bool(data.get("vault_observing",false)):
@@ -299,8 +319,21 @@ func bot_arrived(data: Dictionary, delta: float) -> void:
 var _advice_state: String = ""
 var _advice_text: String = ""
 
+func clock_display(actor: EyesSurvivor) -> String:
+	if actor.global_position.distance_squared_to(Props.CLOCK_CENTER)>6.8*6.8 or not _valid(actor):
+		return ""
+	var note := "NOW  %d %d %d"%state.clock_hands+"    SET  %d %d %d"%state.clock_target
+	if state.gears.left>0.:
+		note += "   %ds"%ceili(state.gears.left)
+	if state.gears.example>=0:
+		return note+"\n"+state.clock_example()
+	if state.clock_target==state.clock_hands:
+		return note+"\nAligned   /   E at the centre to seal."
+	return note+"\n"+state.gears.status()
+
+
 func clock_hint() -> String:
-	var key = str(state.clock_hands)+str(state.clock_target)
+	var key = str(state.clock_hands)+str(state.clock_target)+str(state.gears.version)
 	if key != _advice_state:
 		_advice_state = key
 		if state.clock_hands == state.clock_target:

@@ -54,7 +54,7 @@ const ACTIONS := {
 	"field_manual":["Field manual",ALL,KEY_F1,0],
 	"practice_guide":["Trial card / Workshop hints",BODY,KEY_H,0],
 	"study":["Practice ranges / Eye trace",BODY|EYE,KEY_O,0],
-	"reset_trial":["Reset apparatus",BODY,KEY_X,0],
+	"reset_trial":["Reset or pin",BODY,KEY_X,0],
 	"shortcuts":["Quick actions",BODY|EYE|WATCH,KEY_M,JOY_BUTTON_RIGHT_STICK+1],
 	"pause":["Pause / return",ALL,KEY_ESCAPE,JOY_BUTTON_START+1]
 }

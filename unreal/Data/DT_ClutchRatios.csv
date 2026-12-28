@@ -1,0 +1,10 @@
+Name,HeldHand,LeverIndex,HandADelta,HandBDelta,HandCDelta
+hold_a_turn_a,0,0,0,2,0
+hold_a_turn_b,0,1,0,1,1
+hold_a_turn_c,0,2,0,0,2
+hold_b_turn_a,1,0,2,0,0
+hold_b_turn_b,1,1,0,0,2
+hold_b_turn_c,1,2,1,0,1
+hold_c_turn_a,2,0,1,1,0
+hold_c_turn_b,2,1,0,2,0
+hold_c_turn_c,2,2,2,0,0

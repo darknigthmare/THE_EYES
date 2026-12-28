@@ -80,6 +80,10 @@ func preview(power: String, at: Vector3) -> String:
 		return "rail"
 	if power=="blackout" and near_score(at):
 		return "mute"
+	if power=="witness" and clock_lever(at)>=0:
+		return "invert"
+	if power=="blackout" and near_clock(at):
+		return "diagram"
 	return state
 
 
@@ -103,10 +107,39 @@ func issue(power: String, at: Vector3) -> bool:
 		var rail := bell_rail(at)
 		if rail>=0:
 			game.director.trial_set.third.mark_rail(rail)
+		var lever := clock_lever(at)
+		if lever>=0:
+			game.director.trial_set.warn_clock(lever)
 		game.soundscape.play_at("witness",at,0.92,-13)
 	else:
 		warn(at)
 	return true
+
+
+func _clock() -> bool:
+	return game.hall==null and not game.director.seals.relay and game.director.trial_for_slot("relay")=="clock"
+
+
+func clock_lever(at: Vector3) -> int:
+	if not _clock():
+		return -1
+	var gear: TrialSet.GearTrain = game.director.trial_set.gears
+	if gear.warned>=0 or gear.reversed_lever>=0:
+		return -1
+	var nearest := TrialSet.GearTrain.RADIUS*TrialSet.GearTrain.RADIUS
+	var result := -1
+	for i in 3:
+		var point := EyesTrialApparatus.CLOCK_LEVERS[i]
+		var distance := point.distance_squared_to(at)
+		if distance<nearest and game.has_sight(at+Vector3.UP,point+Vector3.UP*1.204):
+			result = i
+			nearest = distance
+	return result
+
+
+func near_clock(at: Vector3) -> bool:
+	var anchor := EyesTrialApparatus.CLOCK_CENTER
+	return _clock() and at.distance_to(anchor)<=RIGGING_REACH and game.has_sight(at+Vector3.UP,anchor+Vector3.UP*2.03)
 
 
 func _chimes() -> bool:
@@ -192,8 +225,10 @@ func input(power: String) -> void:
 	var hit: Dictionary = game._aimed_floor()
 	var reason := "floor" if hit.is_empty() else preview(power,hit.position)
 	if not hit.is_empty() and issue(power,hit.position):
-		if reason=="rail":
-			return # The strike handler posts the marked rail to both roles.
+		if reason in ["rail","invert"]:
+			return # The station identifies the affected mechanism for both roles.
+		elif reason=="diagram":
+			game.ui.toast("Blackout    /    The front ratio diagram will close.",2.2)
 		elif reason=="mute":
 			game.ui.toast("Blackout    /    The score will fall silent. Numbers stay visible.",2.2)
 		elif power=="witness" and near_rigging(hit.position) and game.director.trial_set.third.shake_warning>0.:
@@ -238,6 +273,8 @@ func _lower() -> void:
 			fixtures[candidate] = candidate.light_energy
 	if near_rigging(zone):
 		game.director.trial_set.third.clue_cover = ThirdTrials.SHUTTER_TIME
+	if near_clock(zone):
+		game.director.trial_set.gears.covered = true
 	if near_score(zone):
 		game.director.trial_set.third.bells.muted = OUTAGE
 	dark_left = OUTAGE
@@ -250,6 +287,8 @@ func _restore() -> void:
 		if is_instance_valid(light):
 			light.light_energy = fixtures[light]
 	fixtures.clear()
+	if game.director!=null and _clock():
+		game.director.trial_set.gears.covered = false
 	if game.director!=null and _chimes():
 		game.director.trial_set.third.bells.muted = 0.
 	dark_left = 0.0

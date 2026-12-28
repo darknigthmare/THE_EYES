@@ -31,7 +31,8 @@ var reveal_left: float = 0.0
 var age: float = 0.0
 var _last_vault: String = ""
 var _last_ritual: String = ""
-var _last_clock: String = ""
+const Regulator = preload("res://scripts/regulator.gd")
+var regulator: Regulator
 var third: ThirdApparatus
 
 func configure(p_arena: EyesArena, p_state) -> void:
@@ -52,13 +53,14 @@ func configure(p_arena: EyesArena, p_state) -> void:
 	reveal_left = 0.0
 	_last_vault = ""
 	_last_ritual = ""
-	_last_clock = ""
+	regulator = null
 	if state.trial_for_slot("silent") == "vault":
 		_build_vault()
 	if state.trial_for_slot("echoes") == "ritual":
 		_build_ritual()
 	if state.trial_for_slot("relay") == "clock":
-		_build_clock()
+		regulator = Regulator.new()
+		regulator.build(self)
 	third = ThirdApparatus.new()
 	add_child(third)
 	third.configure(arena,state)
@@ -133,28 +135,6 @@ func _build_ritual() -> void:
 	arena.inscription("SHARED EMBER",Vector3(0,1.3,0),Color("e7c99d"),14,cradle)
 	ritual_reference = arena.inscription("",RITUAL_CENTER+Vector3(0,4.0,0.15),Color("e0cfeb"),19,self)
 
-func _build_clock() -> void:
-	var face = _root_at(CLOCK_CENTER+Vector3(0,2.9,-0.1))
-	var rim = arena.ring(Vector3.ZERO,1.3,1.44,arena.mats.brass,face)
-	rim.rotation_degrees.x = 90
-	for i in range(6):
-		var angle = -i*TAU/6.0
-		arena.inscription(str(i),Vector3(-sin(angle)*1.62,cos(angle)*1.62,0.02),Color("d9c9ab"),22,face)
-	var colors = [arena.mats.cyan,arena.mats.amber,arena.mats.violet]
-	for i in range(3):
-		var pivot = Node3D.new()
-		pivot.position.z = 0.08+i*0.08
-		face.add_child(pivot)
-		var length_value = 1.12-i*0.22
-		arena.box(Vector3(0,length_value/2,0),Vector3(0.09+i*0.025,length_value,0.06),colors[i],false,pivot)
-		clock_hands.append(pivot)
-		var lever = _root_at(CLOCK_LEVERS[i])
-		arena.cylinder(Vector3(0,0.35,0),0.55,0.7,arena.mats.dark,lever)
-		arena.box(Vector3(0,1.0,0),Vector3(0.12,1.0,0.12),arena.mats.brass,false,lever)
-		arena.sphere(Vector3(0,1.5,0),0.2,colors[i],lever)
-		arena.inscription("%s  /  %s" % [["A","B","C"][i],["A+B","B+C","C+A"][i]],Vector3(0,1.4,0.7),Color("d7d6c7"),16,lever)
-	clock_readout = arena.inscription("",CLOCK_CENTER+Vector3(0,5.1,0),Color("dfd5b8"),21,self)
-
 func show_vault_reference() -> void:
 	if state != null and state.trial_for_slot("silent") == "vault":
 		reveal_left = 8.0
@@ -197,10 +177,5 @@ func refresh(delta: float) -> void:
 			vessel_flames[i].material_override = arena.mats.amber if state.ritual_vessel_lit(i) else arena.mats.dark
 		ember.visible = state.ember_owner == 0 and state.ritual_index < 5
 		hold_ring.material_override = arena.mats.cyan if state.ritual_index >= 5 else arena.mats.violet
-	if clock_readout != null:
-		var value = "TARGET   A %d   B %d   C %d\nNOW      A %d   B %d   C %d" % [state.clock_target[0],state.clock_target[1],state.clock_target[2],state.clock_hands[0],state.clock_hands[1],state.clock_hands[2]]
-		if value != _last_clock:
-			clock_readout.text = value
-			_last_clock = value
-		for i in range(3):
-			clock_hands[i].rotation.z = lerp_angle(clock_hands[i].rotation.z,-state.clock_hands[i]*TAU/6.0,minf(1.0,delta*8.0))
+	if regulator!=null:
+		regulator.read(self,delta)

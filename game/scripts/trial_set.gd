@@ -24,7 +24,8 @@ const ACTOR_COMMAND_SECONDS: float = 0.35
 const CLOCK_COMMAND_SECONDS: float = 0.25
 const CLOCK_STEPS: int = 6
 const CLOCK_MIN_SOLUTION_TURNS: int = 4
-const CLOCK_TRANSFORMS: Array[Vector3i] = [Vector3i(1, 1, 0), Vector3i(0, 1, 1), Vector3i(1, 0, 1)]
+const GearTrain = preload("res://scripts/gear_train.gd")
+const CLOCK_TRANSFORMS = GearTrain.EFFECTS
 const EPSILON: float = 0.000001
 const PRACTICE_MIN_SEED: int = 1
 const PRACTICE_MAX_SEED: int = 999999
@@ -41,6 +42,7 @@ var ritual_index: int = 0
 var ritual_bank: int = 0
 var ritual_hold: float = 0.0
 var ember_owner: int = 0
+var gears := GearTrain.new()
 var clock_hands: Array[int] = []
 var clock_target: Array[int] = []
 var clock_start: Array[int] = []
@@ -49,6 +51,7 @@ var clock_cooldown: float = 0.0
 var actor_cooldowns: Dictionary = {}
 var third: ThirdRules = ThirdRules.new()
 
+var _solution_gear := Vector2i(-1,-1)
 var _solution_from: Vector3i = Vector3i(-1, -1, -1)
 var _solution_cache: Array[Vector2i] = []
 
@@ -127,6 +130,8 @@ func _configure(p_seed: int, p_contract: String, practice_trial: String = "", ch
 	ritual_bank = 0
 	ritual_hold = 0.0
 	ember_owner = 0
+	gears = GearTrain.new()
+	gears.persistent = contract=="practice"
 	var clock_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	clock_rng.seed = p_seed ^ 0x434C4F434B
 	clock_target.clear()
@@ -170,6 +175,15 @@ func step(delta: float) -> void:
 		return
 	third.step(delta)
 	clock_cooldown = maxf(0.0, clock_cooldown - delta)
+	if _can_act("relay","clock"):
+		var reversed_before := gears.reversed_lever
+		var clutch_before := gears.pin
+		if gears.tick(delta):
+			_restore_clock("clock_timeout")
+		elif clutch_before>=0 and gears.pin<0:
+			event_raised.emit("clock_release",{"lever":clutch_before})
+		if reversed_before!=gears.reversed_lever:
+			event_raised.emit("clock_shift",{"lever":maxi(reversed_before,gears.reversed_lever),"active":gears.reversed_lever>=0})
 	for actor_id: int in actor_cooldowns.keys():
 		var left: float = maxf(0.0, float(actor_cooldowns[actor_id]) - delta)
 		if left <= EPSILON:
@@ -249,6 +263,8 @@ func deposit_relic(actor_id: int, cradle: int) -> bool:
 func release_actor(actor_id: int) -> Dictionary:
 	# Lifecycle cleanup is allowed after a result; it never mutates trial progress.
 	var released: Dictionary = {"relic": carried_relic(actor_id), "ember": ember_owner == actor_id and actor_id > 0}
+	if actor_id>0 and actor_id==gears.owner:
+		gears.clear_pin()
 	var released_third: Dictionary = third.release_actor(actor_id)
 	if int(released_third.cell) >= 0:
 		released.cell = int(released_third.cell)
@@ -312,25 +328,73 @@ func charge_ritual(delta: float, occupied: bool) -> void:
 		_complete("echoes", "ritual")
 
 
-func turn_clock(lever: int, direction: int) -> bool:
+func preview_clock() -> bool:
+	if not _clock_ready():
+		return false
+	clock_cooldown = CLOCK_COMMAND_SECONDS
+	gears.sample()
+	event_raised.emit("clock_example",{"index":gears.example})
+	return true
+
+
+func clock_example() -> String:
+	if gears.example<0:
+		return ""
+	var lever := gears.example%3
+	var move := 1 if gears.example<3 else -1
+	var view := _clock_after(_clock_vector(clock_hands),lever,move)
+	return "TEST %s %s    /    %d  %d  %d"%[GearTrain.LETTER[lever],"FWD" if move>0 else "BACK",view.x,view.y,view.z]
+
+
+func latch_clock(actor_id: int, lever: int) -> bool:
+	if not _clock_ready() or actor_id<=0 or lever<0 or lever>2 or clock_hands[lever]!=clock_target[lever]:
+		return false
+	clock_cooldown = CLOCK_COMMAND_SECONDS
+	gears.operate(lever,actor_id)
+	var bank := gears.pin>=0 and gears.saved.is_empty() and clock_moves>=2 and clock_hands!=clock_start
+	if bank:
+		gears.saved.assign(clock_hands)
+	event_raised.emit("clock_latch",{"lever":lever,"actor_id":actor_id,"held":gears.pin>=0,"bank":bank})
+	return true
+
+
+func warn_clock(lever: int) -> bool:
+	if not _can_act("relay","clock") or not gears.offset(lever):
+		return false
+	event_raised.emit("clock_warn",{"lever":lever})
+	return true
+
+
+func turn_clock(lever: int, direction: int, actor_id: int = 0) -> bool:
 	if not _clock_ready() or lever < 0 or lever >= 3 or direction not in [-1, 1]:
 		return false
+	gears.start()
+	gears.clear_example()
+	gears.version += 1
+	var help := gears.overlap(actor_id,lever)
 	var state: Vector3i = _clock_after(_clock_vector(clock_hands), lever, direction)
 	clock_hands.assign([state.x, state.y, state.z])
 	clock_moves += 1
 	clock_cooldown = CLOCK_COMMAND_SECONDS
-	event_raised.emit("clock_turn", {"lever": lever, "direction": direction, "hands": clock_hands.duplicate(), "moves": clock_moves})
+	event_raised.emit("clock_turn", {"lever": lever, "direction": direction, "hands": clock_hands.duplicate(), "moves": clock_moves,"assist":help,"actor_id":actor_id})
 	return true
 
 
 func reset_clock() -> bool:
 	if not _clock_ready():
 		return false
-	clock_hands.assign(clock_start)
+	_restore_clock("clock_reset")
+	return true
+
+
+func _restore_clock(kind: String) -> void:
+	gears.clear_pin()
+	gears.clear_example()
+	gears.version += 1
+	clock_hands.assign(clock_start if gears.saved.is_empty() else gears.saved)
 	clock_moves = 0
 	clock_cooldown = CLOCK_COMMAND_SECONDS
-	event_raised.emit("clock_reset", {"hands": clock_hands.duplicate()})
-	return true
+	event_raised.emit(kind,{"hands":clock_hands.duplicate(),"bank":not gears.saved.is_empty()})
 
 
 func confirm_clock() -> bool:
@@ -340,6 +404,7 @@ func confirm_clock() -> bool:
 	if clock_hands != clock_target:
 		event_raised.emit("clock_error", {"hands": clock_hands.duplicate()})
 		return false
+	gears.finish()
 	_complete("relay", "clock")
 	return true
 
@@ -352,7 +417,8 @@ func clock_solution() -> Array[Vector2i]:
 	var target: Vector3i = _clock_vector(clock_target)
 	if start == target:
 		return result
-	if start == _solution_from:
+	var pair := Vector2i(gears.pin,gears.reversed_lever)
+	if start == _solution_from and pair==_solution_gear:
 		return _solution_cache.duplicate()
 	var queue: Array[Vector3i] = [start]
 	var visited: Dictionary = {start: true}
@@ -379,6 +445,7 @@ func clock_solution() -> Array[Vector2i]:
 		current = previous[current]
 	result.reverse()
 	_solution_from = start
+	_solution_gear = pair
 	_solution_cache = result.duplicate()
 	return result
 
@@ -457,5 +524,5 @@ func _clock_distant_starts(target: Vector3i) -> Array[Vector3i]:
 
 
 func _clock_after(state: Vector3i, lever: int, direction: int) -> Vector3i:
-	var change: Vector3i = CLOCK_TRANSFORMS[lever] * direction
+	var change: Vector3i = gears.teeth(lever) * direction
 	return Vector3i(posmod(state.x + change.x, CLOCK_STEPS), posmod(state.y + change.y, CLOCK_STEPS), posmod(state.z + change.z, CLOCK_STEPS))

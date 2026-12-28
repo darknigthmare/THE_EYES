@@ -602,12 +602,14 @@ func show_echo(index: int, duration := 0.0) -> void:
 func set_trap(index: int, state: String) -> void:
 	var ticks := trap_ticks[index]
 	ticks.visible = state != "idle"
-	ticks.material_override = mats.red if state == "active" else mats.amber
+	ticks.material_override = mats.cyan if state=="safe" else (mats.red if state=="active" else mats.amber)
 	ticks.multimesh.visible_instance_count = 12
 	var m: StandardMaterial3D = trap_materials[index]
 	m.emission_enabled = state != "idle"
 	# Keep the illuminated disc darker than its countdown and the rising brass spikes.
 	m.albedo_color = Color("b73b24") if state == "active" else (Color("ac661e") if state == "warning" else Color("4b4442"))
+	if state=="safe":
+		m.albedo_color = Color("416661")
 	m.emission = m.albedo_color
 	m.emission_energy_multiplier = 0.38 if state != "idle" else 0.0
 	trap_spikes[index].visible = state == "active"

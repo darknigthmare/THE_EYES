@@ -1241,7 +1241,7 @@ func _ally_step(loudness: float, actor: EyesSurvivor) -> void:
 func _activate_trap(index: int) -> bool:
 	if index < 0 or index >= traps.size() or traps[index].state != "idle":
 		return false
-	if get_tree().paused or hazards==null:
+	if get_tree().paused or hazards==null or hazards.isolated(index):
 		return false
 	if hazards.types[index]=="rewind" and not director.can_rewind():
 		return false
@@ -1333,6 +1333,8 @@ func _eye_trap_input() -> void:
 		else:
 			ledger.no_subject += 1
 		ui.toast("Aim at a visible brass floor trap.",2.0)
+	elif hazards.isolated(index):
+		ui.toast("Clock sealed. The two southern plates are isolated.",2.)
 	elif hazards.types[index]=="rewind" and not director.can_rewind():
 		ui.toast("The Relay needs unbanked, unbraced work.",2.2)
 	elif not _activate_trap(index):
@@ -2070,7 +2072,11 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 		ledger.seal(director.trial_for_slot(payload.seal),director.annex == null or director.annex.errors == 0)
 		arena.set_seal(payload.seal,true)
 		var title: String = ui.trial_name(director.trial_for_slot(payload.seal))
-		ui.toast("%s — seal broken." % title,4)
+		if payload.seal=="relay" and director.trial_for_slot("relay")=="clock" and hazards!=null and not director.is_practice():
+			hazards.disconnect_clock()
+			ui.toast("Clock sealed. Both southern pressure plates are isolated.",4)
+		else:
+			ui.toast("%s — seal broken." % title,4)
 		soundscape.play("seal",1,-10)
 		arena.spray((inspection.exit_point if inspection != null else EyesArena.STATIONS[payload.seal])+Vector3.UP*2.0,Color("89d8c5"),0.65)
 	elif kind == "delivery":
@@ -2092,6 +2098,8 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 			ui.toast("Ritual vessel lit / %d of 5 / %d banked" % [payload.progress,payload.bank],3)
 	elif kind == "ritual_ready":
 		ui.toast("All five vessels are lit. Keep moving inside the ring for eight continuous seconds.",5)
+	elif kind.begins_with("clock_") and kind!="clock_error":
+		_clock_feedback(kind,payload)
 	elif kind in ["vault_error","ritual_error","clock_error"]:
 		soundscape.play("fail",1.0,-17)
 		var messages = {"vault_error":"Wrong relic for this cradle. It remains in your hands; G returns it safely.","ritual_error":"Wrong vessel. Banked pairs remain lit; the ember returns to its cradle.","clock_error":"The constellation is not aligned. Reverse with R, or reset at the centre with X."}
@@ -2106,6 +2114,36 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 		_end_match(payload)
 	elif kind == "practice_completed":
 		_end_practice(payload)
+
+func _clock_feedback(kind: String, payload: Dictionary) -> void:
+	var lever: int = payload.get("lever",0)
+	var wheel := EyesTrialApparatus.CLOCK_CENTER+Vector3.UP*2.08
+	var handle := EyesTrialApparatus.CLOCK_LEVERS[lever]+Vector3.UP*1.14
+	var letter: String = TrialSet.GearTrain.LETTER[lever]
+	match kind:
+		"clock_turn":
+			apparatus.regulator.pull(lever,payload.direction)
+			soundscape.play_at("winder",handle,1.+lever*.073,-13.)
+			soundscape.play_at("meshing",wheel,1.,-15.)
+			if payload.assist:
+				ui.toast("Two operators   /   +12 s on the clock.",2.)
+		"clock_example":
+			soundscape.play_at("treadle",wheel,1.,-18.)
+		"clock_latch","clock_release":
+			soundscape.play_at("dog",handle,1. if payload.get("held",false) else .83,-12.)
+			if payload.get("bank",false):
+				ui.toast("Hand %s pinned. The reset will return here."%letter,2.4)
+		"clock_warn":
+			soundscape.play_at("tension",handle,.72,-11.)
+			ui.toast("Lever %s reverses in 2.4 s. The target stays fixed."%letter,2.4)
+		"clock_shift":
+			soundscape.play_at("backset",handle,1. if payload.active else .81,-13.)
+			ui.toast("Lever %s reversed for 10 s."%letter if payload.active else "Lever %s restored."%letter,2.2)
+		"clock_timeout","clock_reset":
+			soundscape.play_at("backset",wheel,.93,-10.)
+			var origin := "banked position" if payload.bank else "starting position"
+			ui.toast(("Time expired. " if kind=="clock_timeout" else "")+"Restored the "+origin+".",2.4)
+
 
 func _third_trial_feedback(kind: String, payload: Dictionary) -> void:
 	# Bells report their actual world location, never a hidden actor's position.
@@ -2276,6 +2314,11 @@ func _update_hud() -> void:
 		var evidence: String = trial_world.third.evidence(player)
 		if not evidence.is_empty():
 			objective = evidence
+	if not eye_mode and director.trial_for_slot("relay")=="clock" and not director.seals.relay and player.carrying<0 and not trial_world.has_cargo(player):
+		var face := trial_world.clock_display(player)
+		if not face.is_empty():
+			score_view = true
+			objective = face
 	if not eye_mode and hud_actor.archetype == "Tinker" and player.ability_left > 0 and director.trial_for_slot("relay") == "clock" and not director.seals.relay:
 		objective += "\nOVERCLOCK / " + trial_world.clock_hint()
 	if director.phase == "escape":
@@ -2332,7 +2375,7 @@ func _update_hud() -> void:
 			"blackout":powers.preview("blackout",floor_hit.position) if powers!=null and not floor_hit.is_empty() else "floor",
 			"kind":hazards.types[trap] if trap>=0 else "",
 			"rewind":director.can_rewind(),
-			"trap":traps[trap].state if trap >= 0 else "none", "mark":target != null,
+			"trap":("safe" if hazards.isolated(trap) else traps[trap].state) if trap >= 0 else "none", "mark":target != null,
 			"summon":_summon_status(floor_hit.position,true) if not floor_hit.is_empty() else "floor",
 		}
 		hint = "Look for movement. Switch sockets with 1–4."
@@ -2344,6 +2387,8 @@ func _update_hud() -> void:
 				hint = "%s   /   %s\nG   Change mechanism    ·    LMB   Trigger" % [Hazards.NAMES[eye_commands.kind].to_upper(),eye_commands.trap.to_upper()]
 				if eye_commands.kind=="rewind" and not eye_commands.rewind:
 					hint = "REWIND    /    No vulnerable work\nG   Change mechanism"
+				if eye_commands.trap=="safe":
+					hint = "CLOCK SEALED   /   Plate isolated"
 		if socket_warning_left>0.0:
 			hint = "Lids closed   /   %.1f s to regain sight" % (ceilf(socket_warning_left*10.0)/10.0)
 		if director.phase == "preparation":

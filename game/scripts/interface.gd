@@ -591,7 +591,7 @@ func _update_commands(aim: Dictionary, energy: float) -> void:
 	# Only display the sight-filtered preview from the controller. No actor lookup here.
 	_power_title("summon",bindings.describe("ability"),str(aim.get("species","Hollow")))
 	var targets = {
-		"trap":{"idle":"IN SIGHT","warning":"ARMED","active":"SPIKES UP","cooling":"COOLING"}.get(aim.trap,"AIM AT PLATE"),
+		"trap":{"idle":"IN SIGHT","warning":"ARMED","active":"SPIKES UP","cooling":"COOLING","safe":"ISOLATED"}.get(aim.trap,"AIM AT PLATE"),
 		"mark":"IN SIGHT" if aim.mark else "AIM AT BODY",
 		"summon":{"ready":"AIM OK","blocked":"BLOCKED","range":"OUT OF RANGE","limit":"LIMIT REACHED"}.get(aim.summon,"AIM AT FLOOR"),
 		"blink":"SWITCH SOCKET",
@@ -604,8 +604,8 @@ func _update_commands(aim: Dictionary, energy: float) -> void:
 		targets.trap = "LIVE"
 	for key: String in ["witness","blackout"]:
 		var state: String = aim.get(key,"floor")
-		valid[key] = state in ["ready","register","shake","shutter","rail","mute"]
-		targets[key] = {"ready":"AIM OK","register":"FALSE ECHO","shake":"CAGE JOLT","shutter":"SHUT CLUE","rail":"ARM RAIL","mute":"MUTE SCORE","opening":"REOPENING","protected":"PROTECTED","blocked":"BLOCKED","range":"OUT OF RANGE","busy":"IN EFFECT"}.get(state,"AIM AT FLOOR")
+		valid[key] = state in ["ready","register","shake","shutter","rail","mute","invert","diagram"]
+		targets[key] = {"ready":"AIM OK","register":"FALSE ECHO","shake":"CAGE JOLT","shutter":"SHUT CLUE","rail":"ARM RAIL","mute":"MUTE SCORE","invert":"SHIFT LEVER","diagram":"SHUT RATIO","opening":"REOPENING","protected":"PROTECTED","blocked":"BLOCKED","range":"OUT OF RANGE","busy":"IN EFFECT"}.get(state,"AIM AT FLOOR")
 	for power: String in command_rows:
 		var row: Dictionary = command_rows[power]
 		var spec: Dictionary = TrialDirector.POWER_SPECS[power]

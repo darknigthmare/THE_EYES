@@ -752,6 +752,36 @@ def generate_bells():
     write("runner", 1.526, runner)
 
 
+def generate_clock():
+    """Clock Room. Dry lever, differential teeth, locking dog and a backset."""
+    def ratchet(name, duration, contacts, strike, slide):
+        contact = list(contacts)
+        metal = band(strike*7.32, 127.)
+        rasp = band(472., 172.)
+        def frame(t, d, rng):
+            energy = 0.
+            value = 0.
+            for start, weight in contact:
+                dt = t-start
+                if dt<0. or dt>.38:
+                    continue
+                excitation = weight*math.exp(-44*dt)
+                energy += excitation
+                phase = math.tau*strike*dt
+                value += excitation*(.26*math.sin(phase)+.121*math.sin(phase*3.23))
+                value += .053*weight*math.exp(-14*dt)*math.sin(phase*1.76)
+            noise = rng.uniform(-1.,1.)
+            grit = .21*energy*metal(noise)+slide*math.sin(math.pi*t/d)**2*rasp(noise)
+            return min(1.,t*900,(d-t)*92)*(grit+value)
+        write(name,duration,frame)
+
+    ratchet("winder",.53,[(0.,.55),(.072,.26),(.14,.37),(.23,.52),(.27,.96)],123.,.114)
+    ratchet("meshing",.753,[(.079+j*.077,.69-.05*j) for j in range(6)],263.,.145)
+    ratchet("dog",.382,[(0.,.37),(.094,1.12),(.119,.69)],91.5,.076)
+    ratchet("backset",1.24,[(.021,.76)]+[(.141+.031*j+.00074*j*j,.29+.012*j)
+                                       for j in range(17)]+[(1.017,1.04)],163.,.143)
+
+
 def main():
     DEST.mkdir(parents=True, exist_ok=True)
     sine = lambda f, t: math.sin(math.tau * f * t)
@@ -777,6 +807,7 @@ def main():
     generate_lamps()
     generate_rigging()
     generate_bells()
+    generate_clock()
     print(f"Generated {len(list(DEST.glob('*.wav')))} PCM WAV files in {DEST}")
 
 

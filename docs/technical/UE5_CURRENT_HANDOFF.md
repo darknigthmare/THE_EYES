@@ -42,6 +42,25 @@ then change sockets to verify that the operator remains exposed from
 the side. Rejoin during a reversal and check the pressure pointer against
 the authoritative fraction, including the last locked detent.
 
+### Six-stop regulator
+
+Load the unchanged drives from `DT_ClockLevers` and the nine possible
+locked combinations from `DT_ClutchRatios`. Use the latter only when
+the held hand was aligned and the latch is live. Multiply by the signed
+direction and invert it once for the announced lever. For each integer
+hand use positive wrapping through 0–5. Replicate all hands, the fixed
+target, held index, bank, cycle, assistance and inversion deadlines.
+The preview uses this exact transition without committing a move. A
+server revision change invalidates a travelling bot's scheduled turn.
+
+Use `DT_ClockDefaults.observatory` for the two axle heights and the
+timings. Emit one latch sound at the lever. Drive the front and back faces
+in local space with the same angle and read the outer inlay from above.
+Clear both linked plates and their damage volumes on confirmation. Verify
+the 648 configurations described in `test_gear_train.gd` against PIE.
+Include timeout during a latch, a late arrival at an inverted handle,
+two operators and reset during the paid warning.
+
 ### Western supply circuit
 
 Combine `DT_ThirdTrialDefaults` and `DT_RefugeDefaults.observatory`. Keep the

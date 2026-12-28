@@ -9,7 +9,7 @@ const NOTES := {
 	"relay":["Charge the southern wheel.","Hold E at the wheel.","E on left locks loose work.","E on right pulls the shade."],
 	"vault":["Fill four numbered cradles.","E   Read the desk, then fetch.","A mismatch keeps your hands full.","G   Return a wrong relic."],
 	"ritual":["Light five vessels in order.","E   Carry the ember and kindle.","A mistake costs unbanked fire.","Bank pairs. Stay in the final ring."],
-	"clock":["Match all three target hands.","E   Turn or submit at centre.","Each turn moves two hands.","R   Reverse the same lever."],
+	"clock":["Match all three target hands.","E   Turn or seal at centre.","R   Reverse or test at centre.","X   Pin a match or reset at centre."],
 	"light":["Power three numbered lamps.","Hold E still at a matching lamp.","Cold can give you away.","Refuges refill both lamps."],
 	"strings":["Cut three ropes by their tags.","R marks. Hold E still to cut.","A wrong cut jams it for 3s.","Check both side and shape."],
 	"chimes":["Play two four-note phrases.","E   Preview or strike a bell.","Errors attract a Listener.","R   Dampen the next bell."],
@@ -159,6 +159,8 @@ func _readable(game) -> bool:
 	# A suppressed card only counts as read when it was actually on screen.
 	var advice: bool = ui.guidance_panel.visible and not ui.guidance_label.text.begins_with("GUIDED")
 	if game.echo_open or game.direct.overlay or ui.minimap.visible or ui.help_panel.visible or ui.pause_panel.visible or ui.shortcuts.layer.visible or advice or ui.hunt_panel.visible or ui.trap_alert_panel.visible or game.player_seen or game.player.gaze>10 or game.player.invulnerability>0.0 or game.player.aiding:
+		return false
+	if current=="clock" and not pinned and game.player.global_position.distance_squared_to(EyesTrialApparatus.CLOCK_CENTER)<2.78*2.78:
 		return false
 	if current=="chimes" and not pinned and game.trial_world.third.keeper.seen==game.director.trial_set.third.chimes_phrase:
 		return false

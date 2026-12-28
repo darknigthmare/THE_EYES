@@ -98,4 +98,8 @@ halo_felt,halo_felt.wav,1,0,1000,False,Bell 3 · Halo (felt)
 vessel_felt,vessel_felt.wav,1,0,1000,False,Bell 4 · Vessel (felt)
 buckle,buckle.wav,1,0,1100,False,Damper buckle
 runner,runner.wav,1,0,2700,False,Bell wheels scrape
+winder,winder.wav,1,0,1400,False,A lever turns
+meshing,meshing.wav,1,115,2100,False,Clock teeth mesh
+dog,dog.wav,1,0,1400,False,Clock clutch clicks
+backset,backset.wav,1,0,2500,False,Gears reverse
 ambience,ambience.wav,1,0,0,False,

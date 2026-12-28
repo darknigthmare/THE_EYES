@@ -121,13 +121,13 @@ static func catalogue() -> Array[Dictionary]:
 			"trial_id": "clock", "slot_id": "relay", "title": "The Clock Room",
 			"summary": "Turn coupled hands to match the southern clock's visible target.",
 			"instructions": [
-				"Read the three target numbers at the southern clock. Hands wrap through positions 0–5.",
+				"Read the south clock. Hands wrap from 5 to 0. R at the desk previews six turns without applying them.",
 				"At a lever, E turns forward and R turns backward. A moves A+B, B moves B+C, and C moves C+A.",
 				"Match all three hands to their targets, then press E at the centre to submit.",
-				"Use X at the centre to restore the starting hands if you want to rethink the same puzzle.",
+				"X at a matching lever pins that hand. Its partner gets both steps. X at the centre restores the bank or start.",
 			],
-			"checkpoints": "Hands keep their positions until you turn or reset them; submit validates the full pattern.",
-			"controls": "E forward / submit · R reverse · X reset at centre",
+			"checkpoints": "Pin a matching hand after at least two turns to save one position. In practice the pin stays until released.",
+			"controls": "E turn or submit · R reverse or test · X pin or reset",
 		},
 		{
 			"trial_id": "light", "slot_id": "silent", "title": "Light in the Darkness",

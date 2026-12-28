@@ -36,8 +36,21 @@ func _conduit(index: int) -> bool:
 	return game.hall==null and index in [2,3] and game.director.trial_for_slot("relay")=="relay"
 
 
+func isolated(index: int) -> bool:
+	return index in TrialSet.GearTrain.SECTORS and game.hall==null and game.director.seals.relay and game.director.trial_for_slot("relay")=="clock"
+
+
+func disconnect_clock() -> void:
+	for i: int in TrialSet.GearTrain.SECTORS:
+		if i<game.traps.size() and isolated(i):
+			clear(i)
+			game.traps[i] = {"state":"idle","left":0.,"hit":[]}
+			game.arena.set_trap(i,"safe")
+			game.soundscape.play_at("switchgear",game.trap_points[i],.79,-13.)
+
+
 func allowed(index: int, key: String) -> bool:
-	return index>=0 and index<types.size() and key in ORDER and (key!="rewind" or _conduit(index))
+	return index>=0 and index<types.size() and not isolated(index) and key in ORDER and (key!="rewind" or _conduit(index))
 
 
 func select(index: int, key: String) -> bool:
@@ -48,6 +61,10 @@ func select(index: int, key: String) -> bool:
 
 
 func cycle(index: int, notify := true) -> bool:
+	if isolated(index):
+		if notify:
+			game.ui.toast("The clock isolated this sector.",1.8)
+		return false
 	if index<0 or index>=types.size() or game.traps[index].state!="idle":
 		if notify:
 			game.ui.toast("Aim at an idle brass plate.",1.8)

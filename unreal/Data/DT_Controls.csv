@@ -39,6 +39,6 @@ map,Floor plan,7,Tab,Gamepad_Special_Left,Eyes_map,Press
 field_manual,Field manual,15,F1,QuickMenu,Eyes_field_manual,Press
 practice_guide,Trial card / Workshop hints,1,H,QuickMenu,Eyes_practice_guide,Press
 study,Practice ranges / Eye trace,3,O,QuickMenu,Eyes_study,Press
-reset_trial,Reset apparatus,1,X,QuickMenu,Eyes_reset_trial,Press
+reset_trial,Reset or pin,1,X,QuickMenu,Eyes_reset_trial,Press
 shortcuts,Quick actions,7,M,Gamepad_RightThumbstick,Eyes_shortcuts,Press
 pause,Pause / return,15,Escape,Gamepad_Special_Right,Eyes_pause,Press

@@ -53,7 +53,7 @@ func record_pressure(actor_id: int, socket: int, prediction := false) -> void:
 
 func observe(kind: String) -> void:
 	const FAILURES := {"echo_error":"echoes","vault_error":"vault","ritual_error":"ritual",
-		"clock_error":"clock","clock_reset":"clock","light_depleted":"light",
+		"clock_error":"clock","clock_reset":"clock","clock_timeout":"clock","light_depleted":"light",
 		"strings_error":"strings","chime_error":"chimes"}
 	if FAILURES.has(kind):
 		faults[FAILURES[kind]] = true

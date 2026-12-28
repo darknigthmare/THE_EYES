@@ -19,10 +19,10 @@ ritual_1,ritual,1,"At the north-east ritual, read the engraved vessel order and 
 ritual_2,ritual,2,Visit each vessel in that order and press E to light it. Correct pairs bank at two and four vessels.
 ritual_3,ritual,3,A wrong unlit vessel rolls back only unbanked progress and returns the ember. Take it again to continue.
 ritual_4,ritual,4,"Once all five are lit, remain grounded inside the central ring for eight continuous seconds. Leaving resets only this final hold."
-clock_1,clock,1,Read the three target numbers at the southern clock. Hands wrap through positions 0–5.
+clock_1,clock,1,Read the south clock. Hands wrap from 5 to 0. R at the desk previews six turns without applying them.
 clock_2,clock,2,"At a lever, E turns forward and R turns backward. A moves A+B, B moves B+C, and C moves C+A."
 clock_3,clock,3,"Match all three hands to their targets, then press E at the centre to submit."
-clock_4,clock,4,Use X at the centre to restore the starting hands if you want to rethink the same puzzle.
+clock_4,clock,4,X at a matching lever pins that hand. Its partner gets both steps. X at the centre restores the bank or start.
 light_1,light,1,Pick up a numbered cell with E and bring it to the matching numbered lamp along the west side of the arena.
 light_2,light,2,The fuel line falls while carrying. Stand within 3 m of a visible lit refuge to refill. Look for its outer ring on the map.
 light_3,light,3,"With charge remaining, stand still in reach of the matching lamp and hold E for two continuous seconds."

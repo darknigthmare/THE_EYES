@@ -13,15 +13,16 @@ const CUES = [
 	"paper","pebble","press","probe","resonance","reversal","shutter","siphon","stamp",
 	"switchgear","thread","typewheel","witness",
 	"float","pane","pawl","treadle","tumbler","crazing","clapper","counterfeit","clutch","blind","uncouple","kindle","shiver","chalk","shears","carriage","jolt",
-	"crown","spire","halo","vessel","crown_felt","spire_felt","halo_felt","vessel_felt","buckle","runner"
+	"crown","spire","halo","vessel","crown_felt","spire_felt","halo_felt","vessel_felt","buckle","runner",
+	"winder","meshing","dog","backset"
 ]
-const DECAY_RANGE = {"runner":27.,"buckle":11.,"crown_felt":10.,"spire_felt":10.,"halo_felt":10.,"vessel_felt":10.,"chalk":12.,"shears":16.,"carriage":31.,"jolt":35.,"kindle":28.,"uncouple":12.,"shiver":15.,"clutch":16.0,"blind":24.0,"pane":19.0, "drip":22.0, "apparition":33.0, "scrape":42.0, "hollow":42.0, "wings":16.0}
+const DECAY_RANGE = {"winder":14.,"meshing":21.,"dog":14.,"backset":25.,"runner":27.,"buckle":11.,"crown_felt":10.,"spire_felt":10.,"halo_felt":10.,"vessel_felt":10.,"chalk":12.,"shears":16.,"carriage":31.,"jolt":35.,"kindle":28.,"uncouple":12.,"shiver":15.,"clutch":16.0,"blind":24.0,"pane":19.0, "drip":22.0, "apparition":33.0, "scrape":42.0, "hollow":42.0, "wings":16.0}
 const STEP_FINISH := {"carnival":"board","archive":"tile","dollhouse":"parquet","void":"flagstone"}
 const PLATE_FINISH := {"carnival":"ratchet","archive":"escapement","dollhouse":"porcelain","void":"slate"}
 const VOICES = {"echo":4, "pickup":2, "warning":2, "seal":3, "deposit":2, "splash":3, "lunge":2, "inhale":2, "rattle":2}
-const COOLDOWN_MS = {"treadle":70,"iris":5500,"shutter":115,"typewheel":90,"paper":320,"gauze":420,"capacitor":2000,"pickup":80, "hurt":120, "fail":120, "warning":100}
+const COOLDOWN_MS = {"meshing":115,"treadle":70,"iris":5500,"shutter":115,"typewheel":90,"paper":320,"gauze":420,"capacitor":2000,"pickup":80, "hurt":120, "fail":120, "warning":100}
 const FOREGROUND = ["counterfeit","crazing","clapper","arm","press","chain","cinder","resonance","reversal","siphon","thread","switchgear","inhale","rattle","lunge","warning","tension","trap","mark","shadow","echo","seal","exit","heartbeat","sight","hurt","victory","defeat"]
-const INTERACTIONS = ["crown","spire","halo","vessel","crown_felt","spire_felt","halo_felt","vessel_felt","buckle","runner",
+const INTERACTIONS = ["winder","meshing","dog","backset","crown","spire","halo","vessel","crown_felt","spire_felt","halo_felt","vessel_felt","buckle","runner",
 	"chalk","shears","jolt","carriage","uncouple","kindle","shiver","clutch","blind","treadle","float","tumbler","pawl","switchgear","bridge","clamp","gauze","gimbal","hoist","paper","shutter","pebble","probe","typewheel","stamp","splinter","splash","short","fail","hidden","checkpoint","deposit","cut","retract","recover","pickup","drop","blink"]
 const ROOM_SOUNDS = {
 	"rumble": {"interval":Vector2(12,21), "gain":-18.0},

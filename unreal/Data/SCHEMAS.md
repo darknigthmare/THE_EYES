@@ -201,6 +201,37 @@ Create **ST_ClockLeverRow** for 3 rows.
 | HandBDelta | Integer |
 | HandCDelta | Integer |
 
+## [DT_ClockDefaults](DT_ClockDefaults.csv)
+
+Create **ST_ClockDefaultsRow** for 1 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| RegisterSeconds | Float |
+| PreviewSeconds | Float |
+| ClutchSeconds | Float |
+| AssistSeconds | Float |
+| OffsetRadiusCm | Float |
+| WarningSeconds | Float |
+| OffsetSeconds | Float |
+| LeftPlate | Integer |
+| RightPlate | Integer |
+| AxleCm | Float |
+| PivotCm | Float |
+| ThrowSeconds | Float |
+
+## [DT_ClutchRatios](DT_ClutchRatios.csv)
+
+Create **ST_ClutchRatioRow** for 9 rows.
+
+| Member | Blueprint type |
+| --- | --- |
+| HeldHand | Integer |
+| LeverIndex | Integer |
+| HandADelta | Integer |
+| HandBDelta | Integer |
+| HandCDelta | Integer |
+
 ## [DT_ThirdTrialDefaults](DT_ThirdTrialDefaults.csv)
 
 Create **ST_ThirdTrialDefaultsRow** for 1 rows.
@@ -448,7 +479,7 @@ Create **ST_ControlRow** for 43 rows.
 
 ## [DT_SoundCues](DT_SoundCues.csv)
 
-Create **ST_SoundCueRow** for 100 rows.
+Create **ST_SoundCueRow** for 104 rows.
 
 | Member | Blueprint type |
 | --- | --- |
