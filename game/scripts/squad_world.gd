@@ -175,6 +175,21 @@ func _assign_rescuers() -> void:
 			assignments[subject_id] = owner
 			approaches[subject_id] = helper.global_position
 			used.append(owner)
+	# One escape wins for everyone. Keep the nearest free bot heading for
+	# the door, without pulling a helper out of a channel already in progress.
+	if game.director.phase=="escape":
+		var runner := 0
+		var distance := INF
+		for data: Dictionary in game.bots:
+			var ally: EyesSurvivor = data.actor
+			if ally.remote or not eligible(ally) or ally.get_instance_id() in used:
+				continue
+			var remaining := ally.global_position.distance_squared_to(EyesArena.EXIT_POSITION)
+			if remaining<distance:
+				distance = remaining
+				runner = ally.get_instance_id()
+		if runner!=0:
+			used.append(runner)
 	for subject: EyesSurvivor in game.actors:
 		var subject_id = subject.get_instance_id()
 		if not state.is_downed(subject_id) or assignments.has(subject_id):
@@ -183,9 +198,13 @@ func _assign_rescuers() -> void:
 		# A human who has begun a valid hold keeps the exclusive reservation.
 		if int(row.reviver) == game.player.get_instance_id():
 			continue
+		var window: float = row.bleed_left-EyesSquadState.REVIVE_SECONDS
+		if window<=0.0:
+			continue
 		var helper_id: int = 0
 		var approach: Dictionary = {}
 		var best_cost: float = INF
+		var carrying := false
 		for data: Dictionary in game.bots:
 			var helper: EyesSurvivor = data.actor
 			var id = helper.get_instance_id()
@@ -194,10 +213,19 @@ func _assign_rescuers() -> void:
 			var candidate = _approach(helper,subject)
 			if candidate.is_empty():
 				continue
-			# Keep a travelling rescuer unless another is substantially closer.
+			# Estimate the most optimistic arrival, including a Runner's boost.
+			# Do not abandon the objective for a hold that cannot finish.
+			var speed: float = EyesSurvivor.ARCHETYPES[helper.archetype].sprint
+			if helper.archetype=="Runner":
+				speed *= 1.25
+			if candidate.cost>window*speed+RESCUE_RADIUS:
+				continue
+			# Prefer empty hands. A lone carrier can still save a fallen ally.
+			var loaded: bool = helper.carrying>=0 or game.trial_world.has_cargo(helper)
 			var cost: float = candidate.cost-(2.0 if old.get(subject_id,0) == id else 0.0)
-			if cost < best_cost:
+			if helper_id==0 or (carrying and not loaded) or (loaded==carrying and cost<best_cost):
 				best_cost = cost
+				carrying = loaded
 				helper_id = id
 				approach = candidate
 		if helper_id != 0:
@@ -406,7 +434,7 @@ func hud_data() -> Dictionary:
 	elif human.state == "eliminated":
 		text = "SPECTATING  /  1–4 or wheel switches allies."
 	elif game.director.phase == "escape":
-		text = "The door is open. Allies rescue, then evacuate."
+		text = "One ally takes the door while others can rescue."
 	return {"order":order,"leader_state":human.state,"members":rows,"rescue_text":text}
 
 func summary() -> Dictionary:

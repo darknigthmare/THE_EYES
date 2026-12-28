@@ -42,6 +42,7 @@ func _run() -> void:
 	await _test_pause_resets_rescue()
 	await _test_human_rescue_reservations()
 	await _test_bot_rescue_reservations()
+	await _test_rescue_delegation()
 	await _test_helper_fall_releases_rescue()
 	await _test_six_second_rescue_and_protection()
 	await _test_elimination_and_wipe_counts()
@@ -455,6 +456,54 @@ func _test_bot_rescue_reservations() -> void:
 	var assigned: Array = game.squad_world.assignments.values()
 	_check(assigned.size() == 2 and assigned[0] != assigned[1], "two reachable casualties receive distinct helpers")
 	_check(game.squad_world.assignments.get(game.player.get_instance_id(), 0) != helper.get_instance_id(), "new casualty uses a free helper instead of breaking a reservation")
+
+
+func _test_rescue_delegation() -> void:
+	cases += 1
+	await _start_isolated()
+	var carrier: EyesSurvivor = game.bots[0].actor
+	var casualty: EyesSurvivor = game.bots[1].actor
+	var world: EyesSquadWorld = game.squad_world
+	_put(carrier, Arena.MOTE_POSITIONS[0] + Vector3.BACK)
+	_check(game._pickup(carrier, 0), "physical pickup for rescue delegation")
+	_put(casualty, carrier.global_position + Vector3.BACK)
+	_down(casualty)
+	var id := casualty.get_instance_id()
+	world._assign_rescuers()
+	_check(world.assignments.has(id) and world.assignments[id] != carrier.get_instance_id(), "available empty hands take a new rescue while a carrier travels")
+	_down(game.bots[2].actor)
+	_down(game.bots[3].actor)
+	world._assign_rescuers()
+	_check(world.assignments.get(id, 0) == carrier.get_instance_id(), "a lone carrier can still save a fallen ally")
+	_check(world._hold_rescue(carrier, casualty, 1.0), "the carrier can start a valid hold")
+	game._drop_mote(carrier)
+	_finish_first_contract()
+	world._assign_rescuers()
+	_check(world.assignments.get(id, 0) == carrier.get_instance_id(), "opening the door respects a rescue already underway")
+	_near(_row(casualty).revive_progress, 1.0, "progress stays with the reserved helper")
+	world.state.cancel_revive(carrier.get_instance_id())
+	world._assign_rescuers()
+	game._update_bots(DT, false)
+	_check(world.assignments.is_empty() and game.bots[0].task == "escape", "once released the last free ally takes the open door")
+
+	cases += 1
+	await _start_isolated()
+	var lead: EyesSurvivor = game.bots[0].actor
+	_put(lead, Arena.EXIT_POSITION + Vector3.BACK * 1.6)
+	_put(game.player, lead.global_position + Vector3.BACK)
+	_down(game.player)
+	_finish_first_contract()
+	game.squad_world._assign_rescuers()
+	game._update_bots(DT, false)
+	_check(game.bots[0].task == "escape", "a nearby down does not turn the closest uncommitted evacuee around")
+	_check(game.squad_world.assignments.has(game.player.get_instance_id()) and not game.squad_world.assignments.values().has(lead.get_instance_id()), "another ally still attempts the human rescue")
+	game.squad_world.state.step(28.6)
+	game.squad_world._assign_rescuers()
+	_check(game.squad_world.assignments.is_empty() and _row(game.player).bleed_left > 6.0, "allies consider the time to reach a distant down before the full hold")
+	game.squad_world.state.step(1.0)
+	_put(game.bots[2].actor, game.player.global_position + Vector3.BACK)
+	game.squad_world._assign_rescuers()
+	_check(game.squad_world.assignments.is_empty(), "a fresh six second hold cannot fit in five seconds")
 
 
 func _test_helper_fall_releases_rescue() -> void:

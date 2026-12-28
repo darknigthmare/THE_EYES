@@ -67,7 +67,13 @@ reports its present task so that an override is understandable.
 Immediate visible-shadow evasion, a viable rescue, and open-exit evacuation
 take priority over all three orders.
 Once escape opens, bots head toward the real exit even if their previous order
-was Follow or Hold; a feasible rescue may take priority during that journey.
+was Follow or Hold. Existing uninterrupted holds keep their helpers. The
+nearest free bot to the door goes for the team escape. Other allies can
+still rescue. A fresh rescue needs enough time left for an optimistic
+approach and the full six-second hold. Among reachable candidates an ally
+with free hands takes priority over a carrier, even at a longer distance.
+A lone carrier can still intervene before the door opens. A fresh assignment
+never moves the human player or a remote guest.
 The commands express ordinary priorities, not permission to freeze an ally in
 a lethal state or prevent the entire team from leaving.
 
