@@ -1,0 +1,156 @@
+extends RefCounted
+## Assemble from an allowlist for a single recipient. Never serialize the
+## director, AI memory, hold target IDs or a raw physics query.
+const Room = preload("res://scripts/direct/room.gd")
+const Referee = preload("res://scripts/direct/referee.gd")
+const Hunter = preload("res://scripts/hunter.gd")
+const Hazard = preload("res://scripts/hazard_array.gd")
+const PHASES := ["preparation","hunt","escape","ended"]
+const PLATES := ["idle","warning","active","cooling"]
+const SEALS := ["silent","echoes","relay"]
+const FPS := 12.0
+const MAX_BYTES := 8192
+var referee: Referee
+var game
+var stamp := 0
+
+
+func configure(authority: Referee) -> void:
+	referee = authority
+	game = authority.game
+
+
+static func identity(actor: EyesSurvivor) -> int:
+	return EyesSurvivor.ARCHETYPES.keys().find(actor.archetype)+(4 if actor.display_name!=actor.params.name else 0)
+
+
+func roster() -> PackedByteArray:
+	var roster_ids := PackedByteArray()
+	for actor in game.actors:
+		roster_ids.append(identity(actor))
+	return roster_ids
+
+
+func _eye() -> Dictionary:
+	var d: TrialDirector = game.director
+	var plate: int = game._aimed_trap()
+	var floor_hit: Dictionary = game._aimed_floor()
+	var visible: bool = game.socket_warning_left<=0.0
+	var commands := {
+		"phase":d.phase,"cooldowns":d.cooldowns.duplicate(),"species":Hunter.KINDS[game.summon_kind],
+		"recovery":maxf(game.socket_warning_left,d.command_left),
+		"kind":game.hazards.types[plate] if plate>=0 else "","rewind":d.can_rewind(),
+		"trap":game.traps[plate].state if plate>=0 else "none","mark":visible and game._aimed_actor()!=null,
+		"summon":game._summon_status(floor_hit.position,true) if visible and not floor_hit.is_empty() else "floor",
+	}
+	for name in ["witness","blackout"]:
+		commands[name] = game.powers.status(name,floor_hit.position) if visible and not floor_hit.is_empty() else "floor"
+	return {"energy":d.energy,"terror":d.terror,"rage":d.rage,"commands":commands}
+
+
+func _self(slot: int, now: float) -> Dictionary:
+	var actor: EyesSurvivor = game.actors[slot]
+	var own: Dictionary = game.squad_world.state.member(actor.get_instance_id())
+	var held: Dictionary = referee.leases.get(slot,{})
+	var state := {"hp":actor.health,"stamina":actor.stamina,"gaze":actor.gaze,"cargo":actor.carrying,
+		"ability":actor.ability_cooldown,"power":actor.ability_left,"protected":actor.respawn_shield,
+		"marked":maxf(0.0,game.marked_until.get(actor.get_instance_id(),0.0)-now),
+		"bleed":float(own.bleed_left),"rescue":float(own.revive_progress),
+		"lease":held.get("id",0),"work":held.get("kind",""),"seconds":held.get("work",0.0),
+		"echo":referee.cue(slot,now),"signal":maxf(0.0,referee.signal_at.get(slot,0.0)-now),
+		"alarm":game._trap_alert(actor),"hunter":game._hunter_alert(actor)}
+	return state
+
+
+func _poses(eye: bool) -> Array:
+	var entries := []
+	for i in game.actors.size():
+		var a: EyesSurvivor = game.actors[i]
+		if eye and (a.eliminated or game.socket_warning_left>0.0 or not game.eye_sees(a.target_point())):
+			continue
+		var bits := int(a.crouching) | int(a.downed)<<1 | int(a.eliminated)<<2 | int(a.guarding)<<3 | int(a.carrying>=0)<<4
+		var entry := [i,a.global_position,a.velocity,Vector2(a.rotation.y,a.pitch),bits]
+		if not eye:
+			var member: Dictionary = game.squad_world.state.member(a.get_instance_id())
+			entry.append(Vector3(a.health,member.bleed_left,member.revive_progress))
+		entries.append(entry)
+	return entries
+
+
+func _hazards(eye: bool) -> Array:
+	var entries := []
+	for index in game.traps.size():
+		var trap: Dictionary = game.traps[index]
+		if trap.state=="idle":
+			continue
+		var kind: String = trap.get("kind",game.hazards.types[index])
+		if not eye and trap.state=="cooling":
+			continue
+		entries.append([index,PLATES.find(trap.state),maxf(0.0,trap.left),Hazard.ORDER.find(kind)])
+	return entries
+
+
+func _hunters() -> Array:
+	var entries := []
+	for data in game.shadows:
+		var actor = data.node
+		var pins := []
+		if is_instance_valid(actor.snare):
+			pins = [actor.snare.left,actor.snare.right,actor.snare.armed]
+		# The body is a world event. Its target, plan and last evidence stay private.
+		entries.append([Hunter.KINDS.find(actor.kind),actor.global_position,actor.rotation.y,
+			actor.velocity.length(),actor.state,actor.left,actor.duration,pins])
+	return entries
+
+
+func _illusions() -> Dictionary:
+	var powers = game.powers
+	var effects := {}
+	if powers.witness!=null:
+		var puppet = powers.witness
+		effects.witness = [puppet.global_position,puppet.rotation.y,puppet.age,puppet.life,puppet.identity]
+	if powers.warned>0.0 or powers.dark_left>0.0:
+		effects.dark = [powers.zone,powers.warned,powers.dark_left]
+	return effects
+
+
+func _team() -> Dictionary:
+	var signals := []
+	for id in referee.signals:
+		var data: Dictionary = referee.signals[id]
+		signals.append([id,data.point,data.index,data.until])
+	if game.kit!=null and game.kit.ping_left>0.0:
+		var index: int = 1 if game.player.downed else game.kit.ping_index
+		signals.append([0,game.kit.last_ping,index,game.elapsed+game.kit.ping_left])
+	var motes := []
+	for i in 3:
+		if game.motes_state[i]==0:
+			motes.append([i,game._mote_position(i)])
+	return {"order":game.squad_world.order,"signals":signals,"motes":motes}
+
+
+func for_peer(peer: int) -> Dictionary:
+	var slot := referee.room.slot_of(peer)
+	if not referee.room.online(slot) or not referee.room.locked:
+		return {}
+	var d: TrialDirector = game.director
+	var now: float = game.elapsed
+	var remaining: float = {"preparation":d.grace_left,"hunt":d.time_left,"escape":d.escape_left,"ended":0.0}[d.phase]
+	var eye := slot==Room.EYE
+	stamp += 1
+	var mask := 0
+	var progress := PackedFloat32Array()
+	for i in 3:
+		if d.seals[SEALS[i]]:
+			mask |= 1<<i
+		progress.append(d.progress_for_slot(SEALS[i]))
+	var result := {"rev":stamp,"epoch":referee.room.seats[slot].epoch,"time":now,"deadline":now+remaining,
+		"phase":d.phase,"winner":d.winner,"seals":mask,"progress":progress,"alive":d.alive_count,
+		"socket":d.eye_socket,"aim":Vector2(game.eye_yaw,game.eye_pitch),"opening":game.socket_warning_left,
+		"actors":_poses(eye),"traps":_hazards(eye),"hunters":_hunters(),"effects":_illusions()}
+	if eye:
+		result.eye = _eye()
+	else:
+		result.own = _self(slot,now)
+		result.team = _team()
+	return result

@@ -54,6 +54,10 @@ var facing: float = 0.0
 var move_target: Vector3 = Vector3.ZERO
 var bot_sprint: bool = false
 var bot_jump: bool = false
+# A remote survivor uses the same server-side capsule, stamina and damage
+# paths. The local input map never drives the remote body.
+var remote := false
+var remote_move := Vector2.ZERO
 var bot_crouch: bool = false
 var hush_left := 0.0
 var bot_hold: bool = false
@@ -304,8 +308,8 @@ func _physics_process(delta: float) -> void:
 	siphon_left = maxf(0.0,siphon_left-delta)
 	if downed:
 		var crawl := Vector3.ZERO
-		if can_crawl and not is_bot and not controls_locked and not under_care:
-			var stick := move_input()
+		if can_crawl and (not is_bot or remote) and not controls_locked and not under_care:
+			var stick := remote_move if remote else move_input()
 			crawl = transform.basis*Vector3(stick.x,0,stick.y)*CRAWL_SPEED
 		velocity.x = crawl.x
 		velocity.z = crawl.z
@@ -325,7 +329,10 @@ func _physics_process(delta: float) -> void:
 	crouching = (bot_crouch or hush_left > 0.0) if is_bot else (not controls_locked and held("crouch"))
 	if not crouching and collider.position.y <= 0.51 and not can_stand(global_position):
 		crouching = true
-	if is_bot:
+	if remote:
+		movement = transform.basis*Vector3(remote_move.x,0,remote_move.y)
+		sprinting = bot_sprint
+	elif is_bot:
 		movement = move_target-global_position
 		movement.y = 0
 		if movement.length() > 0.25:

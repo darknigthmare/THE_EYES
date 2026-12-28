@@ -184,7 +184,7 @@ func _assign_rescuers() -> void:
 		for data: Dictionary in game.bots:
 			var helper: EyesSurvivor = data.actor
 			var id = helper.get_instance_id()
-			if not eligible(helper) or used.has(id) or (int(row.reviver) != 0 and int(row.reviver) != id):
+			if helper.remote or not eligible(helper) or used.has(id) or (int(row.reviver) != 0 and int(row.reviver) != id):
 				continue
 			var candidate = _approach(helper,subject)
 			if candidate.is_empty():

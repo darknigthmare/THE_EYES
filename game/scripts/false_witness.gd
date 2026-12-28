@@ -8,12 +8,14 @@ var age := 0.0
 var life := 0.0
 var exposed := 0.0
 var face := 0.0
+var identity := 0
 var sample := {"motion_reduced":false,"active":false,"velocity":Vector3.ZERO,"downed":false,
 	"crouching":false,"carrying":-1,"health":100.0,"global_basis":Basis.IDENTITY,
 	"stamina":100.0,"params":{"stamina":100.0},"bob_time":0.0}
 
 
 func appear(point: Vector3, role: String, other: bool, duration: float, heading: float) -> void:
+	identity = EyesSurvivor.ARCHETYPES.keys().find(role)+(4 if other else 0)
 	global_position = point
 	rotation.y = heading
 	life = duration

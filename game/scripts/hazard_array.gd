@@ -47,16 +47,19 @@ func select(index: int, key: String) -> bool:
 	return true
 
 
-func cycle(index: int) -> void:
+func cycle(index: int, notify := true) -> bool:
 	if index<0 or index>=types.size() or game.traps[index].state!="idle":
-		game.ui.toast("Aim at an idle brass plate.",1.8)
-		return
+		if notify:
+			game.ui.toast("Aim at an idle brass plate.",1.8)
+		return false
 	var current := ORDER.find(types[index])
 	for j in ORDER.size():
 		var next: String = ORDER[(current+1+j)%ORDER.size()]
 		if select(index,next):
-			game.ui.toast("G    /    "+NAMES[next]+"    ·    "+ESCAPE[next],2.2)
-			return
+			if notify:
+				game.ui.toast("G    /    "+NAMES[next]+"    ·    "+ESCAPE[next],2.2)
+			return true
+	return false
 
 
 func arm(index: int) -> void:
