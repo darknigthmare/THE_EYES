@@ -109,10 +109,21 @@ func _run() -> void:
 	bank.set_enabled(false)
 	camera.position = Vector3.ZERO
 	_captions()
+	# The dummy mixer runs in wall time even with --fixed-fps. Its live
+	# playbacks can outlast the entire physics test on a fast CI runner.
+	var sources: Array[WeakRef] = [weakref(bank.ambience.stream)]
+	for id in ["witness","rattle","hoist","press","cinder","siphon","thread","bridge"]:
+		sources.append(weakref(bank.sounds[id]))
 	bank.stop_all()
 	scene.queue_free()
 	await process_frame
 	await process_frame
+	var pending := func(ref: WeakRef) -> bool: return ref.get_ref()!=null
+	var deadline := Time.get_ticks_msec()+1500
+	while sources.any(pending) and Time.get_ticks_msec()<deadline:
+		OS.delay_msec(8)
+		await process_frame
+	_check(not sources.any(pending),"mixer released the simultaneous one-shots and ambience")
 	_check(AudioServer.bus_count==buses,"no room or ear buses leaked")
 	print("Acoustic paths: %d assertions, %d failures"%[assertions,failures])
 	quit(1 if failures>0 else 0)
