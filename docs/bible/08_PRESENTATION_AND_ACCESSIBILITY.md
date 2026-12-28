@@ -71,6 +71,36 @@ Production menus should separate Play, How to Play, Trial Archive, Settings, and
 
 The Squad implementation adds a right-hand five-person roster with task, state, health or bleedout, and normalized rescue progress. It hides when Tab opens the map. B/F/V select Work/Follow/Hold; a downed ally receives a hold-E rescue prompt; an eliminated human receives 1–4/wheel spectator instructions. Team-result wording distinguishes a squad escape from the human personally surviving. Integrated world checks and actual native-renderer captures verify these states. Transient messages use a dark backplate; spectator HUD identifies the observed ally without advertising ability use. See [the v0.3 verification report](../qa/V0_3_VERIFICATION.md) for the staged visual fixtures, nine passed native Windows headless startup cases, and the remaining graphical Windows qualification.
 
+## Current Godot field reference
+
+The title screen separates local play, the Register, the Workshop, a trusted
+private room, Settings, Credits and the Field Manual. The latter has five
+sections. The Trial Index covers all 25 drills, opens at the current apparatus
+when known, and explains the goal, action, risk, counter, steps, checkpoints
+and controls. The threats page uses the same ten mechanisms and six tools as
+play. Controls lists both saved binding sets, including toggle preferences.
+The Credits page includes the running engine's license.
+
+In matches, approach an unfinished bay or a source of supplies to see its
+short card. The Inspection selects its card by the active trial after each
+transfer. Use **H** or Quick Actions to dismiss or recall the card. Opening
+the map, responding to danger, reading authored dialogue and considering a
+private offer take priority. Quiet HUD leaves cards on demand. The Workshop
+retains its step-by-step guide instead. These screens use the selected device
+and remapped inputs.
+
+Use **Left / Right** or the shoulder buttons for sections, **Up / Down** or
+the D-pad to scroll, and **comma / period** or **X / Y** to browse the index.
+Selecting a trial here only changes the reading page. Closing this book
+returns to the control that opened it. While playing locally, closing it
+returns to Pause. Time continues in a private room.
+
+The manual and live cards are covered by
+[the field manual fixture](../../game/tests/test_field_manual.gd). The
+[rendered fixture](../../game/tests/capture_manual.gd) checks composition at
+the chosen display size. Human comprehension and controller ergonomics
+still require playtests.
+
 ## Trial instruction format
 
 Every trial begins with a short card containing the goal, primary verb, failure consequence, and one counterplay hint. For example: “Bring three whisper motes to the basin. Carry one at a time. Loud movement draws attention. Delivered motes stay safe.” The detailed archive then explains the full rule. This supports both immediate play and deeper study.

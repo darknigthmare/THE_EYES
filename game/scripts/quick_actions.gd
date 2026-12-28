@@ -65,6 +65,8 @@ func open(game) -> void:
 		_add("reset_trial","Reset clock at the centre")
 	if game.director.is_practice():
 		_add("practice_guide","Show or hide Workshop hints",not ui.minimap.visible)
+	elif active and ui.cards.available:
+		_add("practice_guide","Show or hide trial card",not ui.minimap.visible)
 	_add("map","Hide floor plan" if ui.minimap.visible else "Show floor plan")
 	_add("field_manual","Read the field manual")
 	var height: float = 256+ceilf(ids.size()/2.0)*56

@@ -154,6 +154,9 @@ var pause_restart_button: Button
 var pause_catalog_button: Button
 var help_return_button: Button
 var manual_menu_button: Button
+var credits_button: Button
+var book := preload("res://scripts/field_manual.gd").new()
+var cards := preload("res://scripts/trial_cards.gd").new()
 var fov_note: Label
 var trial_mapping: Dictionary = {"silent":"silent","echoes":"echoes","relay":"relay"}
 
@@ -178,13 +181,14 @@ func _ready() -> void:
 	_build_menu()
 	register_view.build(self)
 	_build_hud()
+	cards.build(self)
 	_build_pause()
 	_build_echo()
 	echo_panel.visibility_changed.connect(_sync_practice_visibility)
 	_build_result()
 	practice_view = PracticeView.new()
 	practice_view.build(self)
-	_build_help()
+	book.build(self)
 	binding_sheet.build(self)
 	shortcuts.build(self)
 	bindings.changed.connect(_refresh_bindings)
@@ -368,7 +372,9 @@ func _build_menu() -> void:
 	menu.add_child(seed_select)
 	manual_menu_button = button(menu,"F1  FIELD MANUAL",Vector2(68,787),Vector2(270,43))
 	manual_menu_button.pressed.connect(func(): guide_requested.emit())
-	settings_button = button(menu,"SETTINGS",Vector2(350,787),Vector2(288,43))
+	credits_button = button(menu,"CREDITS",Vector2(500,787),Vector2(138,43))
+	credits_button.pressed.connect(open_field_manual.bind(true))
+	settings_button = button(menu,"SETTINGS",Vector2(350,787),Vector2(138,43))
 	settings_button.pressed.connect(func(): pause_panel.show())
 	label(menu,"PLAYABLE GODOT PROTOTYPE  /  0.8.0  /  ENGLISH",Vector2(68,853),Vector2(760,25),11,MUTED,mono_font)
 	var workshop = panel(menu,Vector2(875,285),Vector2(502,235),Color(0.03,0.07,0.09,0.92),Color("658675"))
@@ -714,13 +720,8 @@ func _input(event: InputEvent) -> void:
 	bindings.observe(event)
 	if binding_sheet.consume(event) or shortcuts.consume(event):
 		get_viewport().set_input_as_handled()
-	elif help_panel.visible:
-		if event.is_action_pressed("ui_down",true) or event.is_action_pressed("ui_up",true):
-			help_scroll.scroll_vertical += 68 if event.is_action_pressed("ui_down",true) else -68
-			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("ui_page_down",true) or event.is_action_pressed("ui_page_up",true):
-			help_scroll.scroll_vertical += 442 if event.is_action_pressed("ui_page_down",true) else -442
-			get_viewport().set_input_as_handled()
+	elif help_panel.visible and book.consume(event):
+		get_viewport().set_input_as_handled()
 
 
 func _power_title(power: String, key: String, name: String) -> void:
@@ -738,7 +739,9 @@ func _refresh_bindings() -> void:
 	var manual := "FIELD MANUAL" if bindings.pad else bindings.describe("field_manual")+"  FIELD MANUAL"
 	manual_menu_button.text = manual
 	pause_manual_button.text = manual
-	manual_footer.text = "Text refers to default keys. See Settings → Controls & Access for your bindings.    "+bindings.describe("pause")+"  Close    ↑ ↓  Scroll"
+	cards.refresh()
+	if help_panel.visible:
+		book.select(book.page,false)
 	for b in [pause_manual_button,manual_menu_button]:
 		b.clip_text = true
 	for i in 4:
@@ -1017,6 +1020,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if practice_enabled and hud.visible and not get_tree().paused and not pause_panel.visible and not help_panel.visible and not echo_panel.visible and not minimap.visible and not practice_view.result_panel.visible and not bool(practice_view.current_snapshot.get("completed",false)):
 			set_practice_guide_collapsed(not practice_view.guide_collapsed)
 			get_viewport().set_input_as_handled()
+		elif not practice_enabled and hud.visible and not get_tree().paused and not pause_panel.visible and not help_panel.visible and not echo_panel.visible and not minimap.visible and cards.toggle():
+			get_viewport().set_input_as_handled()
 		return
 	if InputMap.has_action("field_manual") and event.is_action_pressed("field_manual"):
 		if help_panel.visible:
@@ -1119,101 +1124,8 @@ func show_ledger(report: Dictionary) -> void:
 	continue_button.text = "CONTINUE   /   NEXT SET" if report.kind=="endless" else "READ THE NEXT ACT    →"
 	(continue_button if advance else result_return).grab_focus()
 
-func _build_help() -> void:
-	help_panel = _full(root,Color(0.01,0.025,0.035,0.96))
-	# The body gets only the space left between the heading and fixed footer.
-	# Overflow scrolls inside this region instead of growing over the controls.
-	var margins = MarginContainer.new()
-	margins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margins.add_theme_constant_override("margin_left",78)
-	margins.add_theme_constant_override("margin_right",78)
-	margins.add_theme_constant_override("margin_top",48)
-	margins.add_theme_constant_override("margin_bottom",42)
-	help_panel.add_child(margins)
-	var layout = VBoxContainer.new()
-	layout.add_theme_constant_override("separation",20)
-	margins.add_child(layout)
-	label(layout,"FIELD MANUAL",Vector2.ZERO,Vector2.ZERO,51,PAPER,title_font)
-	var body = ScrollContainer.new()
-	help_scroll = body
-	body.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.follow_focus = true
-	body.clip_contents = true
-	layout.add_child(body)
-	var columns = HBoxContainer.new()
-	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	columns.add_theme_constant_override("separation",56)
-	body.add_child(columns)
-	var left = "THE TRIAL WORKSHOP
-Choose one of 25 trials from the workshop. Nine take place in the observatory. Turn the page for 16 solo drills in the inspection hall. Practise its real interactions with no Eye and no countdown. Only that trial is active; complete it to finish the exercise. H hides or restores the right-hand guide; a small H reminder stays visible while it is hidden. Each new exercise opens the guide again. ESC offers a same-seed restart or another trial. Your local notebook records completions and keeps best times separately for each survivor role. Workshop exercises do not count as match victories.
-
-THE INSPECTION
-Three trials from the inspection hall run in sequence under a single clock. In a realm, take the north plate, cross the loft or cellar, reach the south plate and return to the vestibule. After the first plate, press E at loose boards for a noisy shortcut. TAB shows the route. Your squad starts on Follow. B delegates operation to an ally. F puts you back in control. Changing operators restarts only the unfinished checkpoint. Each new trial starts in the south. After the third, hold E at the north door for 1.5 seconds. Use the high side partitions to break sight.
-
-TWISTED CARNIVAL
-Crouch at centre stage between poses to hide under the hanging signs. Stand for Step and Freeze. At Glass Symphony, press E at the iron shield with crossed braces, then shelter between the shutters until the wave passes. Duck at LOW SHIELD. Watch the open side. Glass and bare frames let the Eye see through.
-
-THREE ACTIVE TRIALS PER MATCH
-First keeps the original trials. Second and Third each replace all three. Seeded Mix selects one of three in each bay: 27 combinations. Seeds reproduce selection and puzzles within this version.
-
-FIRST: deliver three motes northwest; repeat the Echoes northeast; hold E at the south Relay.
-
-MEMORY VAULT: read four relic names at the northwest desk. Collect them from the southern shelves and fill their exact numbered cradles. G safely returns cargo.
-
-RITUAL CIRCLE: take the shared ember northeast. Follow the engraved five-vessel order; pairs stay banked. Remain inside the ring for eight seconds. Move within it to avoid hazards.
-
-CLOCK ROOM: walk between the south levers. E turns forward; R reverses. Match the target, then press E at the centre. X resets.
-
-LIGHT IN THE DARKNESS: carry each numbered cell to its matching refuge lamp. Hold E, stay still and keep clear sight within 1.8 metres for two seconds. Your lamp drains only while carrying a cell outside a lit refuge. Return within three metres of the base or a lit refuge to recharge. An empty lamp prevents alignment but never removes the floor or traps you. G returns the cell.
-
-STRINGS OF DESPAIR: inspect the current clue and the four tagged ropes. The clue names a left/right pair and a curved/angular shape. Circle and Crescent are curved; Triangle and Diamond are angular. Hold E for two stationary seconds at your chosen rope. A mistake engages a three-second safety catch; completed stages remain banked. Release all three stages.
-
-CHIMES OF DOOM: read the visual score, then walk between the four numbered bells and press E in order. Two four-note phrases complete the trial. A wrong bell resets only the current phrase and makes a loud noise. R moves the single shared damper to the nearby bell, or removes it; a damped correct strike is quieter. The first phrase stays banked.
-
-Complete all three seals, then hold E at the north door. Use cover to break gaze. In Solo, your first fall offers Second Sight; the Squad uses ally rescue instead."
-	var right = "PAUSE, READ AND RETURN
-F1 opens this manual during a match or exercise. The game pauses while you read. Closing the manual returns to the pause menu; choose RESUME when ready. Losing window focus also pauses an active session and requires an explicit resume.
-
-LOCAL SQUAD / YOU + FOUR AI
-Lead four allies against the AI Eye. B: Work on trials. F: Follow you. V: Hold each ally at their current position. Immediate danger, rescue and an open exit take priority over orders. Read their task and condition in the right-hand roster; TAB switches to the map.
-
-Each member has one revival. Complete a six-second rescue before the 35-second bleedout ends. Stay still within 1.8 metres, keep clear sight and hold E. Movement, release, a hit or pause resets the hold; pause freezes bleedout. Rescue restores 35 health and five seconds of protection. A second fall eliminates them. If nobody remains standing, the squad falls. After elimination, use 1–4 or the mouse wheel to watch surviving allies. Their escape can still win for the team.
-
-KEEPER IN SQUAD: Q heals the most injured eligible member, including you. Allies need clear sight within four metres; a health tie favors you. Mend restores up to 30 health and does not replace a rescue.
-
-SURVIVING A SUMMON
-Hollow pursues a sighting. Leave its ring or break sight before it lunges. Listener follows footsteps. Crouch until it passes. Hold the Reflection’s mask in your view to dispel it. Duck under the Seamstress’s filament or press E at a pin. Stay still or crouch inside the Usher’s circle.
-
-THE EYE
-Four AI survivors collect motes, solve trials and attempt escape. You remain fixed in an Eye socket.\n\n1–4 or mouse wheel: switch sockets. Mouse: look.\nLEFT CLICK: trigger the trap nearest your crosshair. It must be visible; a gold ring warns before the strike.\nRIGHT CLICK: focus a visible survivor. Keep them inside your gaze to wound them.\nR cycles through creatures. Q calls the selected one onto a visible floor point. It arrives after two seconds.\n\nEnergy, cooldowns, sightlines and a preparation grace limit your powers. Change vantage to find targets; walls block both your sight and your abilities.\n\nTAB reveals the chamber map. ESC pauses. Sound, motion and sensitivity are adjustable. Field of view adjusts survivor and spectator cameras; the Eye stays fixed at 85 degrees."
-	for index in range(2):
-		var column = VBoxContainer.new()
-		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		column.add_theme_constant_override("separation",20)
-		columns.add_child(column)
-		label(column,["I / SURVIVOR","II / SQUAD & THE EYE"][index],Vector2.ZERO,Vector2.ZERO,16,GOLD,mono_font)
-		var paragraph = Label.new()
-		paragraph.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		paragraph.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		paragraph.add_theme_font_size_override("font_size",16)
-		paragraph.add_theme_color_override("font_color",PAPER)
-		paragraph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		paragraph.text = [left,right][index]
-		column.add_child(paragraph)
-	manual_footer = Label.new()
-	manual_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	manual_footer.add_theme_font_override("font",mono_font)
-	manual_footer.add_theme_font_size_override("font_size",13)
-	manual_footer.add_theme_color_override("font_color",MUTED)
-	manual_footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layout.add_child(manual_footer)
-	help_return_button = button(layout,"BACK",Vector2.ZERO,Vector2.ZERO,true)
-	help_return_button.custom_minimum_size.y = 56
-	help_return_button.pressed.connect(close_field_manual)
-
-func open_field_manual() -> void:
+func open_field_manual(credits := false) -> void:
+	book.open(credits)
 	if pause_panel.visible:
 		help_return_button.text = "BACK TO SETTINGS    /    TIME CONTINUES" if live_room else "BACK TO SETTINGS" if menu.visible else "BACK TO PAUSE / STAY PAUSED"
 	else:
@@ -1235,7 +1147,8 @@ func close_field_manual() -> void:
 	elif result_panel.visible:
 		result_return.grab_focus.call_deferred()
 	elif menu.visible:
-		manual_menu_button.grab_focus.call_deferred()
+		var source := credits_button if book.from_credits else manual_menu_button
+		source.grab_focus.call_deferred()
 
 func show_menu() -> void:
 	direct_sheet.close()
@@ -1368,6 +1281,7 @@ func trial_name(trial_id: String) -> String:
 
 
 func set_trial_names(mapping: Dictionary, contract_id: String) -> void:
+	cards.reset()
 	trial_mapping = mapping.duplicate(true)
 	observance_label.text = {"first":"THE FIRST OBSERVANCE","second":"THE SECOND OBSERVANCE","mix":"THE SEEDED OBSERVANCE","third":"THE THIRD OBSERVANCE","inspection":"THE INSPECTION"}.get(contract_id,str(Realm.NAMES.get(contract_id,"THE OBSERVANCE")).to_upper())
 	var index = 0

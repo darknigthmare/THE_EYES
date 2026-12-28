@@ -1,26 +1,26 @@
-Name,Controls,Checkpoints
-silent,E pick up / deliver · G drop · Ctrl crouch,Each of the three deliveries is permanent for this attempt.
-echoes,E open / close · 1–4 symbols · R replay · Esc close,Complete all four symbols in one correct sequence.
-relay,Hold E charge · Release E stop · Q survivor ability,Charge banks at one third and two thirds.
-vault,E read / pick up / deposit · G return relic,Every correctly filled cradle stays filled.
-ritual,E take ember / light vessel · G return ember · Stay inside ring,Vessels bank at two and four. The final circle hold must be continuous.
-clock,E forward / submit · R reverse · X reset at centre,Hands keep their positions until you turn or reset them; submit validates the full pattern.
-light,E pick up · Hold E align while still · G return cell,Each aligned lamp stays lit and becomes another recharge refuge.
-strings,Read clue / tags · Hold E cut while still · Release between cuts,Three stages are banked separately. The clue and tags change after each correct pull.
-chimes,E strike bell · R toggle damper · Read score nearby,The first phrase stays banked while you practise the second.
-labyrinth,Walk through frame · E switch / exit,Each index locks its crossing.
-threads,E attach / secure · Walk or crouch to tow,Both ends lock at each anchor.
-illusions,E probe · Stand on tile,Locked spans stay solid.
-glass,E start wave / shut down · Ctrl crouch,Each sheltered wave locks a shutter.
-babel,E clamp / remove / test,Each balanced platform stays braced.
-mirrors,E inspect · E again enter,True passages stay open.
-abyss,E start · Ctrl brace · Hold E secure,Each stabilized beam becomes a refuge.
-chains,E pin / release brake,Cleared locks stay open.
-marionette,E begin · Ctrl bow · Space jump · Move / stop,A miss restarts only the current phrase.
-spiral,E extend / lock · Walk over tread,Each landing is a safe restart point.
-time,E pick up / cut / deliver,Each delivery supplies a fresh vessel.
-gauntlet,Walk · Ctrl duck · E door,Each door locks behind you.
-carousel,E brake in open arc,Engaged brakes stay locked.
-masks,E wear / retrieve / bank,Each deposited seal is permanent.
-bone,E carry / install / brace / anchor,Anchored spans survive the heat.
-whispers,E inspect bell / open gate,Each correct gate remains unlocked.
+Name,Controls,Checkpoints,Goal,Action,Risk,Counter
+silent,E pick up / deliver · G drop · Ctrl crouch,Each of the three deliveries is permanent for this attempt.,Bring three motes northwest.,"E   Take one, then deliver.",Running draws the Eye.,Crouch with cargo.
+echoes,E open / close · 1–4 symbols · R replay · Esc close,Complete all four symbols in one correct sequence.,Copy four shrine symbols.,"E   Watch, then enter in order.",An error clears the sequence.,R   Replay before guessing.
+relay,Hold E charge · Release E stop · Q survivor ability,Charge banks at one third and two thirds.,Charge the southern wheel.,Hold E at the wheel.,Loose charge decays.,Rest at each third.
+vault,E read / pick up / deposit · G return relic,Every correctly filled cradle stays filled.,Fill four numbered cradles.,"E   Read the desk, then fetch.",A mismatch keeps your hands full.,G   Return a wrong relic.
+ritual,E take ember / light vessel · G return ember · Stay inside ring,Vessels bank at two and four. The final circle hold must be continuous.,Light five vessels in order.,E   Carry the ember and kindle.,A mistake costs unbanked fire.,Bank pairs. Stay in the final ring.
+clock,E forward / submit · R reverse · X reset at centre,Hands keep their positions until you turn or reset them; submit validates the full pattern.,Match all three target hands.,E   Turn or submit at centre.,Each turn moves two hands.,R   Reverse the same lever.
+light,E pick up · Hold E align while still · G return cell,Each aligned lamp stays lit and becomes another recharge refuge.,Power three numbered lamps.,Hold E still at a matching lamp.,Empty cells cannot align.,Recharge near a lit refuge.
+strings,Read clue / tags · Hold E cut while still · Release between cuts,Three stages are banked separately. The clue and tags change after each correct pull.,Cut three ropes by their tags.,Hold E still at a chosen rope.,A wrong cut jams it for 3s.,Check both side and shape.
+chimes,E strike bell · R toggle damper · Read score nearby,The first phrase stays banked while you practise the second.,Play two four-note phrases.,E   Strike the numbered bells.,A wrong note restarts the phrase.,R   Dampen the next bell.
+labyrinth,Walk through frame · E switch / exit,Each index locks its crossing.,"Lock three crossings, then exit.",E   Pull each far lever.,Closed lanes reject you.,Watch the six-second shift.
+threads,E attach / secure · Walk or crouch to tow,Both ends lock at each anchor.,Tow the sled to three anchors.,"E   Attach, then secure both ends.",Too much strain snaps the line.,Stop to let the sled catch up.
+illusions,E probe · Stand on tile,Locked spans stay solid.,Secure three real spans.,E   Probe a marked support.,Hollow tiles fracture.,Stand still on a safe tile for 1s.
+glass,E start wave / shut down · Ctrl crouch,Each sheltered wave locks a shutter.,"Survive three waves, then exit.",E   Start a wave at a panel.,Glass lets the wave through.,Duck at a low iron shield.
+babel,E clamp / remove / test,Each balanced platform stays braced.,Raise three platforms.,"E   Clamp a pair, then test.",A bad sum rejects the load.,Unclamp one and try again.
+mirrors,E inspect · E again enter,True passages stay open.,Cross three true reflections.,"E   Inspect, then enter.",A false passage sounds a warning.,Match the arrow and scratch.
+abyss,E start · Ctrl brace · Hold E secure,Each stabilized beam becomes a refuge.,Stabilize three beams.,Hold E still at the far end.,A gust can break your balance.,Ctrl   Brace inside the lane.
+chains,E pin / release brake,Cleared locks stay open.,Release the carriage.,"E   Pin light, heavy, then brake.",The first latch expires in 8s.,Find both pins before starting.
+marionette,E begin · Ctrl bow · Space jump · Move / stop,A miss restarts only the current phrase.,Copy three stage phrases.,"E   Preview, then copy each pose.",One miss restarts the phrase.,Follow only square brackets.
+spiral,E extend / lock · Walk over tread,Each landing is a safe restart point.,Lock three winding landings.,"E   Extend, cross, then lock.",Steps retract after 10s.,Touch the middle tread first.
+time,E pick up / cut / deliver,Each delivery supplies a fresh vessel.,Deliver three charged vessels.,"E   Collect, cut, then deliver.",Touching a thread costs 4s.,Cut it or slip through the gap.
+gauntlet,Walk · Ctrl duck · E door,Each door locks behind you.,Pass all three obstacles.,E   Open each door after crossing.,The pressure latch lasts 5s.,Wait for dark. Duck the sweep.
+carousel,E brake in open arc,Engaged brakes stay locked.,Stop three moving brakes.,E   Catch a brake marked OPEN.,A missed brake circles again.,Wait near the southern arc.
+masks,E wear / retrieve / bank,Each deposited seal is permanent.,Bank three phantom seals.,"E   Wear, collect, then return.",A wrong face blocks collection.,Match the face to the threat.
+bone,E carry / install / brace / anchor,Anchored spans survive the heat.,Anchor three supported spans.,"E   Fit the beam, then lock it.",Heat destroys unfinished work.,Brace a short beam first.
+whispers,E inspect bell / open gate,Each correct gate remains unlocked.,Open three honest gates.,"E   Ring, then choose a gate.",A lie sends you back to the bell.,Trust the matching engraving.

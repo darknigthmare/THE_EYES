@@ -2271,6 +2271,7 @@ func _update_hud() -> void:
 		"seals":director.seals, "progress":{"silent":director.progress_for_slot("silent"),"echoes":director.progress_for_slot("echoes"),"relay":director.progress_for_slot("relay")},
 		"position":hall.to_local(socket_points[director.eye_socket] if eye_mode else hud_actor.global_position) if hall != null else hud_actor.global_position,"bots":bot_positions,
 	})
+	ui.cards.step(self)
 	var mark_left := float(marked_until.get(hud_actor.get_instance_id(),0.0)) - elapsed
 	ui.flash_label.text = "DOWNED" if player.downed else ("MARKED  /  %d s" % ceili(mark_left) if mark_left > 0 and not eye_mode else "")
 	if director.is_practice():

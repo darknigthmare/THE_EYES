@@ -52,7 +52,7 @@ const ACTIONS := {
 	"choice_6":["Ally 6",WATCH,KEY_6,JOY_BUTTON_Y+1],
 	"map":["Floor plan",BODY|EYE|WATCH,KEY_TAB,JOY_BUTTON_BACK+1],
 	"field_manual":["Field manual",ALL,KEY_F1,0],
-	"practice_guide":["Workshop hints",BODY,KEY_H,0],
+	"practice_guide":["Trial card / Workshop hints",BODY,KEY_H,0],
 	"reset_trial":["Reset apparatus",BODY,KEY_X,0],
 	"shortcuts":["Quick actions",BODY|EYE|WATCH,KEY_M,JOY_BUTTON_RIGHT_STICK+1],
 	"pause":["Pause / return",ALL,KEY_ESCAPE,JOY_BUTTON_START+1]

@@ -43,6 +43,10 @@ Create **ST_TrialPromptRow** for 25 rows.
 | --- | --- |
 | Controls | String |
 | Checkpoints | String |
+| Goal | String |
+| Action | String |
+| Risk | String |
+| Counter | String |
 
 ## [DT_TrialSlots](DT_TrialSlots.csv)
 

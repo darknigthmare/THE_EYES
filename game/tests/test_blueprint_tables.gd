@@ -143,7 +143,7 @@ func _observances() -> void:
 	_table("TrialRegistry","TrialRegistry","CatalogueId:n SlotId:n BlueprintAssetName:n")
 	_table("PracticeDrills","PracticeDrill","CatalogueId:n SlotId:n DisplayOrder:i DisplayName:s LearningGoal:s RulesVersion:s")
 	_table("TrialSteps","TrialStep","TrialId:n StepNumber:i Instruction:s")
-	_table("TrialPrompts","TrialPrompt","Controls:s Checkpoints:s")
+	_table("TrialPrompts","TrialPrompt","Controls:s Checkpoints:s Goal:s Action:s Risk:s Counter:s")
 	for i in card.size():
 		var item: Dictionary = card[i]
 		var id: String = item.trial_id
@@ -153,7 +153,7 @@ func _observances() -> void:
 		_add("PracticeDrills",[id,number,item.slot_id,i+1,item.title,item.summary,EDITION])
 		for j in item.instructions.size():
 			_add("TrialSteps",[id+"_"+str(j+1),id,j+1,item.instructions[j]])
-		_add("TrialPrompts",[id,item.controls,item.checkpoints])
+		_add("TrialPrompts",[id,item.controls,item.checkpoints]+preload("res://scripts/trial_cards.gd").NOTES[id])
 	_table("TrialSlots","TrialSlot","BayId:n FirstTrialId:n SecondTrialId:n ThirdTrialId:n")
 	for slot in Lobby.Trials.SLOT_VARIANTS:
 		var corner: String = {"silent":"northwest","echoes":"northeast","relay":"south"}[slot]
