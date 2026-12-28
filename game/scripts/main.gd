@@ -852,7 +852,7 @@ func _process(delta: float) -> void:
 			if view!=null:
 				picture.update_view(view)
 				if hall.passage!=null:
-					hall.passage.update_visibility(view.global_position)
+					hall.passage.update_visibility(view.global_position,view)
 		_update_hud()
 	if not qa_capture.is_empty() and not qa_done:
 		qa_age += delta

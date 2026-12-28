@@ -231,7 +231,7 @@ func _check_room(id: String) -> void:
 		var casts := route.get_node("Porcelain") as MultiMeshInstance3D
 		_check(casts != null and casts.multimesh.instance_count == 14,"four cabinets and ten hanging casts share one batch")
 		_check(casts.multimesh.mesh.get_surface_count() == 1,"one porcelain surface")
-		var point: Vector3 = route.casts[0]
+		var point: Vector3 = route.casts[0].origin
 		var inward := Vector3.FORWARD*signf(point.z)
 		route.update_visibility(route.to_global(point+inward*9.5))
 		var low := casts.multimesh.mesh
@@ -242,6 +242,33 @@ func _check_room(id: String) -> void:
 		_check(casts.multimesh.mesh==high,"casts retain near detail on retreat")
 		route.update_visibility(route.to_global(point+inward*9.12))
 		_check(casts.multimesh.mesh==low and casts.multimesh.instance_count==14,"all casts use the lighter mould across the hall")
+		var camera := Camera3D.new()
+		route.add_child(camera)
+		camera.fov = 48.0
+		camera.position = point+inward*4.2
+		camera.look_at(route.to_global(point))
+		route.update_visibility(camera.global_position,camera)
+		var showing := casts.multimesh.visible_instance_count
+		_check(showing>=1 and showing<14 and route.near_casts,"inspect a cabinet with off-screen instances withheld")
+		_check(bool(route._cast_mask&1),"first cabinet is included")
+		if DisplayServer.get_name()!="headless":
+			_check(casts.multimesh.get_instance_transform(0).origin.is_equal_approx(point),"first cabinet retains its mounting")
+		camera.rotate_y(PI)
+		route.update_visibility(camera.global_position,camera)
+		_check(not route.near_casts and casts.multimesh.mesh==low,"a cabinet behind the camera cannot force high detail")
+		_check((route._cast_mask&1)==0,"the unseen cabinet is absent from the submitted instances")
+		for i in route.casts.size():
+			var target: Vector3 = route.casts[i].origin
+			camera.look_at(route.to_global(target))
+			route.update_visibility(camera.global_position,camera)
+			_check(bool(route._cast_mask & (1<<i)),"cast %d survives centering in the view"%i)
+		route.update_visibility(camera.global_position)
+		_check(casts.multimesh.visible_instance_count==14,"unfiltered view restores every mount")
+		_check(route._cast_mask==0x3fff,"all fourteen original positions are active")
+		if DisplayServer.get_name()!="headless":
+			for i in 14:
+				_check(casts.multimesh.get_instance_transform(i).is_equal_approx(route.casts[i]),"restored cast %d"%i)
+		camera.queue_free()
 	var pos: Vector3 = game.player.global_position
 	for side in [-1,1]:
 		for z in [-Plan.APERTURE,Plan.APERTURE]:

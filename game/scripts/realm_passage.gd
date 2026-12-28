@@ -27,8 +27,12 @@ var index := 0
 var side := 0
 var wing := ""
 var crossings := 0
-var casts := PackedVector3Array()
+var casts: Array[Transform3D] = []
 var near_casts := false
+var _cast_batch: MultiMesh
+var _cast_radii := PackedFloat32Array()
+var _cast_mask := -1
+const Masks = preload("res://scripts/hunter_wardrobe.gd")
 
 
 func build(room, realm: String) -> void:
@@ -93,6 +97,14 @@ func build(room, realm: String) -> void:
 		room_wing.build(self,direction)
 		rooms.append(room_wing)
 	casts = Art.build(self,arena,id)
+	if not casts.is_empty():
+		_cast_batch = get_node("Porcelain").multimesh
+		var bounds := _cast_batch.mesh.get_aabb().merge(Masks.mask("Reflection",1).get_aabb())
+		for i in casts.size():
+			var frame := casts[i]
+			var box := frame*bounds
+			# Enclose both moulds around the pivot, even on a tilted mount.
+			_cast_radii.append((box.get_center()-frame.origin).length()+0.5*box.size.length()+0.04)
 	station = Node3D.new()
 	add_child(station)
 	arrow = Art.return_plate(station,arena,id)
@@ -100,21 +112,45 @@ func build(room, realm: String) -> void:
 	station.hide()
 
 
-func update_visibility(observer: Vector3) -> void:
+# These casts share one MultiMesh and cast no shadows. Geometry wholly
+# outside the current view cannot contribute to this draw. Keep the original
+# transforms to restore the full set when a spectator changes cameras.
+func _update_casts(local: Vector3, camera: Camera3D) -> void:
+	var planes: Array[Plane] = []
+	if camera!=null:
+		planes = camera.get_frustum()
+	var close := false
+	var distance := 8.8 if near_casts else 7.5
+	var mask := 0
+	for i in casts.size():
+		var center := to_global(casts[i].origin)
+		var outside := false
+		for plane in planes:
+			if plane.distance_to(center)>_cast_radii[i]:
+				outside = true
+				break
+		if outside:
+			continue
+		mask |= 1<<i
+		if casts[i].origin.distance_squared_to(local)<distance*distance:
+			close = true
+	if mask!=_cast_mask:
+		_cast_mask = mask
+		var count := 0
+		for i in casts.size():
+			if mask & (1<<i):
+				_cast_batch.set_instance_transform(count,casts[i])
+				count += 1
+		_cast_batch.visible_instance_count = count
+	if close!=near_casts:
+		near_casts = close
+		_cast_batch.mesh = Masks.mask("Reflection",1 if close else 2)
+
+
+func update_visibility(observer: Vector3, camera: Camera3D = null) -> void:
 	var local := to_local(observer)
 	if not casts.is_empty():
-		# Keep all fourteen in a single draw. Reserve the denser shared
-		# mould for close inspection. Hysteresis prevents threshold chatter.
-		var close := false
-		var distance := 8.8 if near_casts else 7.5
-		for point in casts:
-			if point.distance_squared_to(local)<distance*distance:
-				close = true
-				break
-		if close!=near_casts:
-			near_casts = close
-			var mould := get_node("Porcelain") as MultiMeshInstance3D
-			mould.multimesh.mesh = preload("res://scripts/hunter_wardrobe.gd").mask("Reflection",1 if close else 2)
+		_update_casts(local,camera)
 	for room in rooms:
 		var details := room.works.furnishings
 		var exposed := room.plan.entrance_visible(local,Wing.Works.HEADROOM)

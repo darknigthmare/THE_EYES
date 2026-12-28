@@ -19,13 +19,10 @@ var _wall := Transform3D.IDENTITY
 var _rng := RandomNumberGenerator.new()
 
 
-static func build(parent: Node3D, arena: EyesArena, realm: String) -> PackedVector3Array:
+static func build(parent: Node3D, arena: EyesArena, realm: String) -> Array[Transform3D]:
 	var kit := new()
 	kit._assemble(parent,arena,realm)
-	var positions := PackedVector3Array()
-	for cast in kit._casts:
-		positions.append(cast.origin)
-	return positions
+	return kit._casts
 
 
 # Cast-iron tread with a different mechanical silhouette in each realm.
