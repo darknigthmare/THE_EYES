@@ -67,6 +67,8 @@ Eye requests are reliable. The host checks a separate 4/s socket budget and
 an 8/s general action budget. A held interaction needs the current server's
 lease and heartbeats every 0.21 s. Silence expires the lease after 0.6 s.
 Actual work is integrated once per host physics step across all contributors.
+If the host interrupts a dressing or the wheel while a guest still holds
+the control, the guest sees a notice and must explicitly start again.
 An Echo attempt sends only the symbol currently on display to its operator.
 
 Movement, heartbeats and 12 Hz snapshots have separate ordered unreliable
@@ -97,7 +99,9 @@ received views by 100 ms for the Eye and 200 ms for the survivor and discards
 every twentieth periodic view. The reliable result must still arrive. The
 second exercises the actual lobby UI, a seven-seat game, input mappings,
 a live host overlay, a remote signal and movement, an Eye power, AI takeover,
-return, a dressing and the shared result. Both reject an incorrect invitation.
+return, a dressing and the shared result. The host checks horizontal travel
+and the client waits for the server to report 60 cm of movement before it
+releases the key. Both reject an incorrect invitation.
 
 The third test fills the room with eight live scenes. Two guests compete for
 a single whisper while two others try to revive the same downed survivor.

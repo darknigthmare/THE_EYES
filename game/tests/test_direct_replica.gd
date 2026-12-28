@@ -117,6 +117,21 @@ func _seat(peer: int) -> void:
 		Input.action_release("interact")
 		_act("interact",false)
 		_check(wire.inputs.back()[0]=="stop" and not client.channeling,"release")
+		var cancelled: Dictionary = client.last.own.duplicate(true)
+		cancelled.lease = 0
+		cancelled.work = ""
+		client.channeling = true
+		client._own(cancelled,false)
+		_check(not client.channeling and "Wheel released" in game.ui.notification.text,"host ends a held wheel")
+		client.last.own.work = "dress"
+		client.held_action = "dress"
+		client.channeling = true
+		var stock: int = game.kit.bandages
+		client._own(cancelled,false)
+		_check(not client.channeling and "Dressing interrupted" in game.ui.notification.text and game.kit.bandages==stock,"interrupted dressing is visible and free")
+		game.ui.toast("",0.0)
+		client._own(cancelled,false)
+		_check(game.ui.notification.text.is_empty(),"released actions do not repeat an interruption")
 	_check(fixture.show(game,peer,5) and game.direct.finished and game.ui.result_panel.visible,"shared terminal view")
 	_check(game.report.is_empty() and "NO REWARDS" in game.ui.result_stats.text and not game.ui.continue_button.visible,"no campaign write")
 	game._return_to_menu()

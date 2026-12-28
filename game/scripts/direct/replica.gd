@@ -259,6 +259,13 @@ func _own(own: Dictionary, first: bool) -> void:
 	if last.own.cargo<0 and own.cargo>=0:
 		game.soundscape.play("pickup")
 	if last.own.lease>0 and own.lease==0:
+		# A stationary action may end on the host while the key is still
+		# held locally. Report the loss without spending or restarting it.
+		if channeling and game.director.phase=="hunt" and not game.direct.overlay:
+			if last.own.work=="dress" and gear.supply==last.own.gear.supply and own.hp<=last.own.hp:
+				game.ui.toast("Dressing interrupted. Stand still and begin again.",2.6)
+			elif last.own.work=="relay" and not game.director.seals.relay:
+				game.ui.toast("Wheel released. Move within reach and begin again.",2.6)
 		channeling = false
 		game.controls.latched.erase(held_action)
 

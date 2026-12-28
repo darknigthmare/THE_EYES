@@ -18,12 +18,15 @@ var launched := false
 var rejoined := false
 var reserved := false
 var moved := false
+var origin := Vector3.ZERO
+var stopped := false
 var lit := false
 var healed := false
 var tipped := false
 var paid := false
 var done := false
 var health := 0.0
+var current_hold := {}
 var earlier := 0
 var winner := ""
 var biggest := 0
@@ -89,8 +92,8 @@ func _run() -> void:
 			fail = "missing result or unexpected ledger"
 		if FileAccess.file_exists("user://last_observance.json"):
 			fail = "private play overwrote a local result"
-		if target=="survivor" and not rejoined:
-			fail = "survivor did not reclaim a seat"
+		if target=="survivor" and (not rejoined or not stopped):
+			fail = "survivor did not receive movement and reclaim a seat"
 		if target=="eye" and not paid:
 			fail = "remote blink was not charged"
 		if target=="host" and (not moved or not tipped or not reserved or not rejoined or not lit or not healed):
@@ -108,7 +111,7 @@ func _run() -> void:
 
 
 func _response(action: String, result: String, _id: int) -> void:
-	if action in ["dress","use","echo","lamp"] or result!="ok":
+	if action in ["dress","use","echo","lamp","signal","socket","stop"] or result!="ok":
 		print("INPUT ",target," ",action," ",result," at ",stamp)
 
 
@@ -148,6 +151,7 @@ func _host() -> void:
 			return
 		launched = true
 		game.squad_world.set_order("hold")
+		origin = game.actors[1].global_position
 		_step("building")
 		return
 	if state=="building":
@@ -167,23 +171,30 @@ func _host() -> void:
 			seen = link.snapshots
 			done = true
 		return
+	var actor: EyesSurvivor = game.actors[1]
+	var director: TrialDirector = game.director
+	if state in ["menu","walk"]:
+		# Measure actual planar travel, even when the menu spans the entire
+		# walk. Server physics and idle frames do not run in lockstep.
+		var travel := actor.global_position-origin
+		moved = moved or Vector2(travel.x,travel.z).length()>=0.35
+		lit = lit or actor.lamp.visible
+		tipped = tipped or link.referee.signals.has(1)
+		if stamp-mark>7000:
+			fail = "walk moved=%s lamp=%s ping=%s socket=%d phase=%s stick=%s"%[
+				moved,lit,tipped,director.eye_socket,director.phase,actor.remote_move]
+			return
 	if state=="menu":
-		moved = moved or game.actors[1].velocity.length()>0.6
 		if stamp-mark>720:
 			if paused or game.elapsed<=0.0:
 				fail = "host menu stopped the match"
 			game.ui.pause_resume_button.pressed.emit()
 			_step("walk")
 		return
-	var actor: EyesSurvivor = game.actors[1]
-	var director: TrialDirector = game.director
 	if state=="walk":
-		moved = moved or actor.velocity.length()>0.6
-		lit = lit or actor.lamp.visible
-		tipped = tipped or link.referee.signals.has(1)
-		if moved and tipped and director.phase=="preparation":
+		if moved and tipped and lit and director.phase=="preparation":
 			director.grace_left = minf(0.35,director.grace_left)
-		if moved and tipped and director.eye_socket==1 and director.cooldowns.blink>0.0:
+		if moved and tipped and lit and director.eye_socket==1 and director.cooldowns.blink>0.0:
 			actor.health = 58.0
 			actor.respawn_shield = 60.0
 			health = actor.health
@@ -211,6 +222,16 @@ func _host() -> void:
 	if state=="echo" and director.seals.echoes:
 		actor.global_position = EyesArena.STATIONS.relay+Vector3(0,0.08,2)
 		_step("wheel")
+	if state=="wheel":
+		var lease: Dictionary = link.referee.leases.get(1,{})
+		if lease.is_empty() and not current_hold.is_empty() and not director.seals.relay:
+			if current_hold.kind=="relay" or actor.health<=health:
+				var gear = link.referee.kits[1]
+				fail = "%s interrupted (age %.3f, travelled %.3f, move %s, hp %.1f, shielding %s, aid %s, lock %.2f)"%[
+					current_hold.kind,game.elapsed-current_hold.until+link.Referee.LEASE,
+					gear.start.distance_to(actor.global_position),actor.remote_move,
+					actor.health,actor.guarding,actor.aiding,actor.invulnerability]
+		current_hold = lease
 	if state=="wheel" and stamp-idle>1500:
 		idle = stamp
 		var gear = link.referee.kits[1]
@@ -254,6 +275,7 @@ func _guest() -> void:
 		if target=="survivor":
 			_act("ping")
 			_act("lamp")
+			origin = client.poses[link.seat.slot][1]
 			Input.action_press("move_forward")
 		_step("walk")
 	if target=="eye":
@@ -264,8 +286,13 @@ func _guest() -> void:
 		return
 	var point: Vector3 = game.player.global_position
 	if state=="walk":
-		if stamp-mark>=420:
+		# Release only once authoritative movement has returned over ENet.
+		# A wall-clock tap can begin and end between two physics frames.
+		var travel: Vector3 = client.poses[link.seat.slot][1]-origin
+		if not stopped and Vector2(travel.x,travel.z).length()>=0.6:
 			Input.action_release("move_forward")
+			stopped = true
+			print("INPUT survivor acknowledged walk ",travel," at ",stamp)
 		if point.distance_to(EyesArena.MOTE_POSITIONS[0])<1.6:
 			_use()
 			_step("take")
