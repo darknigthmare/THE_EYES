@@ -63,6 +63,9 @@ var health_label: Label
 var gaze_label: Label
 var ability_label: Label
 var objective_label: Label
+var recovering := false
+var kit_panel: Panel
+var kit_label: Label
 var guidance_panel: Panel
 var guidance_label: Label
 var objective_detail_panel: Panel
@@ -437,6 +440,11 @@ func _build_hud() -> void:
 	objective_label = label(objective_detail_panel,"",Vector2(16,12),Vector2(456,74),15,MUTED)
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	objective_label.set_deferred("size",Vector2(456,74))
+	kit_panel = panel(hud,Vector2(36,673),Vector2(334,65),Color("0d1718e3"),Color("435650"))
+	kit_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kit_label = label(kit_panel,"",Vector2(14,7),Vector2(308,52),12,MINT,mono_font)
+	kit_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	kit_panel.hide()
 	guidance_panel = panel(hud,Vector2(36,407),Vector2(344,158),Color("0f1919ed"),Color("665b48"))
 	guidance_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	guidance_label = label(guidance_panel,"",Vector2(14,11),Vector2(316,135),15,GOLD)
@@ -618,7 +626,9 @@ func _sync_squad_visibility() -> void:
 func _refresh_mode_controls() -> void:
 	if not is_instance_valid(controls_label):
 		return
-	if practice_enabled:
+	if recovering:
+		controls_label.text = "WASD / ZQSD  Move     MOUSE  Look     E  Confirm     ESC  Pause"
+	elif practice_enabled:
 		controls_label.text = "WASD / ZQSD  Move    E  Use    Q/A  Ability    G  Drop    R  Reverse / damp    TAB  Map    H  Guide    F1  Manual    ESC  Pause"
 	elif is_eye_mode:
 		controls_label.text = "1–4 / WHEEL  Socket    MOUSE  Aim    LMB  Trap    RMB  Mark    R  Creature    Q/A  Summon    TAB  Map    F1  Manual    ESC  Pause"
@@ -1085,6 +1095,7 @@ func _refresh_fov_scope() -> void:
 		fov_note.text = "The Eye's view is fixed at 85°. This slider is for survivors / spectators." if is_eye_mode else "The Eye's view stays fixed at 85°."
 
 func _set_practice_enabled(enabled: bool) -> void:
+	recovering = false
 	practice_enabled = enabled
 	objective_box.visible = not enabled
 	danger_panel.visible = not enabled
@@ -1192,7 +1203,10 @@ func update_hud(info: Dictionary) -> void:
 	if training:
 		timer_label.add_theme_font_size_override("font_size",15)
 		controls_label.text = "1–4 / WHEEL  Socket     MOUSE  Aim     LMB  Trap     RMB  Mark     TAB  Map     ESC  Pause"
-	objective_box.visible = not training and not practice_enabled
+	if recovering != info.get("recovery",false):
+		recovering = not recovering
+		_refresh_mode_controls()
+	objective_box.visible = not training and not practice_enabled and not recovering
 	timer_label.text = "NO TIME LIMIT" if practice_enabled or training else "%02d:%02d" % [seconds/60,seconds%60]
 	phase_label.text = "ONE TRIAL / NO EYE / YOUR OWN PACE" if practice_enabled else info.phase
 	health_label.text = info.health_text
@@ -1211,11 +1225,16 @@ func update_hud(info: Dictionary) -> void:
 	if hunt_panel.visible:
 		hunt_prompt.text = attack.text
 		hunt_bar.value = attack.amount*100.0
+	kit_label.text = info.get("kit","")
+	kit_panel.visible = not kit_label.text.is_empty() and not minimap.visible
 	guidance_label.text = info.get("guidance","")
 	guidance_panel.visible = not guidance_label.text.is_empty() and not minimap.visible
 	objective_label.text = info.objective
 	hint_label.text = info.hint
 	eye_label.text = "ACTIVE SOCKET  %02d  /  %s" % [info.socket+1,["NORTH","EAST","SOUTH","WEST"][info.socket]]
+	if recovering:
+		gaze_bar.value = info.stamps*(100.0/3.0)
+		eye_label.text = "CONFIRMED    /    %d OF 3" % info.stamps
 	compass_label.text = info.compass
 	for key in seal_labels:
 		seal_labels[key].add_theme_color_override("font_color",MINT if info.seals[key] else PAPER)

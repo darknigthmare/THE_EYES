@@ -107,6 +107,9 @@ func _hold_rescue(helper: EyesSurvivor, subject: EyesSurvivor, delta: float) -> 
 	if not state.live or interrupted.has(id) or not in_rescue_range(helper,subject) or not _stationary(helper):
 		state.cancel_revive(id)
 		return false
+	if subject.can_crawl and (not subject.can_stand(subject.global_position) or not _stationary(subject)):
+		state.cancel_revive(id)
+		return false
 	if not state.begin_revive(id,subject.get_instance_id()):
 		state.cancel_revive(id)
 		return false
@@ -343,9 +346,15 @@ func _on_state_event(kind: String, payload: Dictionary) -> void:
 	if actor == null:
 		return
 	assignment_left = 0.0
+	if kind in ["squad_revive_started","squad_revive_interrupted","squad_revived"]:
+		var helper: EyesSurvivor = roster.get(int(payload.helper_id))
+		actor.under_care = kind=="squad_revive_started"
+		if helper != null:
+			helper.aiding = actor.under_care
 	if kind == "squad_downed":
 		counters.downs += 1
 		game.trial_world.release(actor)
+		game.marked_until.erase(actor.get_instance_id())
 		actor.set_downed(true)
 		actor.health = 0.0
 		if actor == game.player and game.echo_open:
@@ -356,6 +365,7 @@ func _on_state_event(kind: String, payload: Dictionary) -> void:
 		actor.health = float(payload.health)
 		actor.respawn_shield = float(payload.protection)
 		actor.invulnerability = 1.35
+		actor.rescued_left = 1.2
 		actor.active = true
 		for data: Dictionary in game.bots:
 			if data.actor == actor:

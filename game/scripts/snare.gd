@@ -55,10 +55,10 @@ func arm() -> void:
 		pin.material_override = game.arena.mats.red
 
 
-func reachable_pin(actor: EyesSurvivor) -> Vector3:
+func reachable_pin(actor: EyesSurvivor, reach := 1.53) -> Vector3:
 	var origin := actor.target_point()
 	var nearest := Vector3.INF
-	var distance := 1.53
+	var distance := clampf(reach,0.0,3.0)
 	for pin: Vector3 in [left,right]:
 		var d := origin.distance_to(pin)
 		if d < distance and game.has_sight(origin,pin):

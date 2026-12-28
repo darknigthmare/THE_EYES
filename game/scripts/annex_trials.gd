@@ -311,6 +311,23 @@ func segments() -> Array[Dictionary]:
 	return result
 
 
+func probe(impact: Vector3) -> bool:
+	if completed or trial_id!="illusions" or not impact.is_finite() or absf(impact.y)>0.45:
+		return false
+	for i in 3:
+		if impact.distance_to(_lane(i,_z()))<1.6:
+			interact(i)
+			return true
+	return false
+
+
+func feed_vessel() -> bool:
+	if completed or trial_id!="time" or not _active or _remaining<=0.0 or _remaining>8.0:
+		return false
+	_remaining += 4.0
+	return true
+
+
 func interact(index: int) -> void:
 	if trial_id.is_empty() or completed or index < 0 or index >= stations().size():
 		return

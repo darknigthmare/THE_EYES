@@ -24,6 +24,7 @@ var active: bool = false
 var controls_locked: bool = false
 var is_bot: bool = false
 var archetype: String = "Veil"
+var mask_left := 0.0
 var health: float = 100.0
 var stamina: float = 100.0
 var gaze: float = 0.0
@@ -32,6 +33,12 @@ var crouching: bool = false
 var carrying: int = -1
 var eliminated: bool = false
 var downed: bool = false
+var can_crawl := false
+var under_care := false
+var aiding := false
+var rescued_left := 0.0
+const CRAWL_SPEED := 0.82
+var clearance := CapsuleShape3D.new()
 var team_id: int = 0
 var display_name: String = "Mara Vale"
 var invulnerability: float = 0.0
@@ -68,6 +75,8 @@ func _ready() -> void:
 	collider = CollisionShape3D.new()
 	var capsule = CapsuleShape3D.new()
 	capsule.radius = 0.34
+	clearance.radius = capsule.radius
+	clearance.height = STANDING_HEIGHT-0.03
 	capsule.height = STANDING_HEIGHT
 	collider.shape = capsule
 	collider.position.y = STANDING_HEIGHT*0.5
@@ -142,6 +151,11 @@ func reset_body(at: Vector3, role: String, bot: bool, alternate := false) -> voi
 	bot_jump = false
 	bot_sprint = false
 	bot_hold = false
+	can_crawl = false
+	under_care = false
+	aiding = false
+	rescued_left = 0.0
+	mask_left = 0.0
 	health = 100.0
 	stamina = params.stamina
 	gaze = 0.0
@@ -186,12 +200,32 @@ func set_character_name(value: String) -> void:
 		rig.build(archetype,params.color,value != params.name)
 		tag.position.y = rig.pose(self,0.0)
 
+func can_stand(at: Vector3, include_others := false) -> bool:
+	# Leave three centimetres at the feet so a floor contact never counts as a roof.
+	var check := PhysicsShapeQueryParameters3D.new()
+	check.shape = clearance
+	check.transform.origin = at + Vector3.UP*((STANDING_HEIGHT+0.03)*0.5)
+	check.collision_mask = 3 if include_others else 1
+	check.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(check,1).is_empty()
+
+func clear_effects() -> void:
+	ability_left = 0.0
+	mask_left = 0.0
+	hush_left = 0.0
+	bot_sprint = false
+	bot_jump = false
+	aiding = false
+	under_care = false
+	gaze = 0.0
+	noise = 0.0
+
 func set_downed(value: bool) -> void:
+	clear_effects()
+	rescued_left = 0.0
 	downed = value
 	velocity = Vector3.ZERO
 	move_target = global_position
-	noise = 0.0
-	gaze = 0.0
 	controls_locked = false
 	tag.text = "%s\nDOWNED" % display_name if downed else display_name
 	tag.modulate = Color("e3a46c") if downed else params.color
@@ -214,21 +248,30 @@ func _physics_process(delta: float) -> void:
 	respawn_shield = maxf(0.0,respawn_shield-delta)
 	ability_left = maxf(0.0,ability_left-delta)
 	ability_cooldown = maxf(0.0,ability_cooldown-delta)
+	rescued_left = maxf(0.0,rescued_left-delta)
 	if downed:
-		velocity.x = 0.0
-		velocity.z = 0.0
+		var crawl := Vector3.ZERO
+		if can_crawl and not is_bot and not controls_locked and not under_care:
+			var stick := Input.get_vector("move_left","move_right","move_forward","move_back")
+			crawl = transform.basis*Vector3(stick.x,0,stick.y)*CRAWL_SPEED
+		velocity.x = crawl.x
+		velocity.z = crawl.z
+		crouching = false
 		if not is_on_floor():
 			velocity.y -= 21.0*delta
 		move_and_slide()
 		(collider.shape as CapsuleShape3D).height = 0.7
 		collider.position.y = 0.35
 		head.position.y = lerpf(head.position.y,0.55,minf(1.0,delta*10.0))
-		noise = 0.0
+		noise = 0.06 if crawl.length_squared()>0.05 else 0.0
+		bob_time += delta*get_real_velocity().length()*3.1 if is_on_floor() else 0.0
 		return
 	var movement = Vector3.ZERO
 	var sprinting = false
 	hush_left = maxf(0.0,hush_left-delta)
 	crouching = (bot_crouch or hush_left > 0.0) if is_bot else (not controls_locked and Input.is_action_pressed("crouch"))
+	if not crouching and collider.position.y <= 0.51 and not can_stand(global_position):
+		crouching = true
 	if is_bot:
 		movement = move_target-global_position
 		movement.y = 0

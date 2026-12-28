@@ -2,6 +2,8 @@ extends Node3D
 ## The playable local slice. TrialDirector owns match authority; this scene
 ## verifies world interactions, simulates physical actors and presents feedback.
 
+const FieldKit = preload("res://scripts/field_kit.gd")
+var kit: FieldKit
 const Guidance = preload("res://scripts/match_guidance.gd")
 var guidance: Guidance
 const Lesson = preload("res://scripts/eye_lesson.gd")
@@ -66,6 +68,8 @@ var echo_play_time: float = 0.0
 var echo_last_step: int = -1
 var escape_hold: float = 0.0
 var navigation: AStarGrid2D
+const Reprieve = preload("res://scripts/reprieve.gd")
+var recovery_room: Reprieve
 var punishment: bool = false
 var punishment_used: bool = false
 var punishment_left: float = 25.0
@@ -187,7 +191,8 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if mode == "menu" else Input.MOUSE_MODE_CAPTURED
 
 func _register_input() -> void:
-	var keys: Dictionary = {"move_forward":[KEY_W,KEY_UP],"move_back":[KEY_S,KEY_DOWN],"move_left":[KEY_A,KEY_LEFT],"move_right":[KEY_D,KEY_RIGHT],"sprint":[KEY_SHIFT],"crouch":[KEY_CTRL,KEY_C],"jump":[KEY_SPACE],"interact":[KEY_E],"ability":[KEY_Q],"map":[KEY_TAB],"pause":[KEY_ESCAPE],"drop":[KEY_G],"reverse":[KEY_R],"reset_trial":[KEY_X],"squad_work":[KEY_B],"squad_follow":[KEY_F],"squad_hold":[KEY_V],"field_manual":[KEY_F1],"practice_guide":[KEY_H]}
+	var keys: Dictionary = {"move_forward":[KEY_W,KEY_UP],"move_back":[KEY_S,KEY_DOWN],"move_left":[KEY_A,KEY_LEFT],"move_right":[KEY_D,KEY_RIGHT],"sprint":[KEY_SHIFT],"crouch":[KEY_CTRL,KEY_C],"jump":[KEY_SPACE],"interact":[KEY_E],"ability":[KEY_Q],"map":[KEY_TAB],"pause":[KEY_ESCAPE],"drop":[KEY_G],"reverse":[KEY_R],"reset_trial":[KEY_X],"squad_work":[KEY_B],"squad_follow":[KEY_F],"squad_hold":[KEY_V],"field_manual":[KEY_F1],"practice_guide":[KEY_H],
+		"lamp":[KEY_L],"tool":[KEY_T],"take_tool":[KEY_J],"dress":[KEY_K],"ping":[KEY_P],"next_ping":[KEY_I]}
 	for action in keys:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
@@ -363,6 +368,7 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	if session_mode == "squad":
 		squad_world = EyesSquadWorld.new()
 		squad_world.configure(self)
+		player.can_crawl = not session_rules.is_empty()
 		squad_world.state.rescue_allowed = session_rules.get("recovery","rescue") == "rescue"
 		spectator_index = 0
 	if contract == "inspection" or TrialSet.Realm.NAMES.has(contract):
@@ -380,6 +386,9 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	if mode=="survivor" and not director.is_practice():
 		guidance = Guidance.new()
 		guidance.configure(self)
+		kit = FieldKit.new()
+		add_child(kit)
+		kit.configure(self)
 	if director.training:
 		lesson = Lesson.new()
 		lesson.configure(self,session_rules.stage)
@@ -441,11 +450,16 @@ func _open_field_manual() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _release_gameplay_input() -> void:
-	for action in ["move_forward","move_back","move_left","move_right","sprint","crouch","jump","interact","ability","drop","reverse","reset_trial","squad_work","squad_follow","squad_hold"]:
+	if kit != null:
+		kit.cancel()
+	for action in ["move_forward","move_back","move_left","move_right","sprint","crouch","jump","interact","ability","drop","reverse","reset_trial","squad_work","squad_follow","squad_hold","lamp","tool","take_tool","dress","ping","next_ping"]:
 		if InputMap.has_action(action):
 			Input.action_release(action)
 
 func _cleanup_match() -> void:
+	if kit != null:
+		kit.shutdown()
+		kit = null
 	lesson = null
 	guidance = null
 	session_rules = {}
@@ -496,6 +510,7 @@ func _cleanup_match() -> void:
 		if is_instance_valid(s.node):
 			s.node.queue_free()
 	shadows.clear()
+	recovery_room = null
 	if is_instance_valid(punishment_room):
 		punishment_room.queue_free()
 		punishment_room = null
@@ -582,6 +597,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ability"):
 			_eye_summon_input()
 	elif mode == "survivor":
+		if kit != null and kit.input(event):
+			return
 		if guidance != null and guidance.offer_left>0.0 and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_Y,KEY_N]:
 			guidance.answer(event.physical_keycode==KEY_Y)
 			return
@@ -660,6 +677,8 @@ func _physics_process(delta: float) -> void:
 	sight_memory = maxf(0.0,sight_memory-delta)
 	socket_warning_left = maxf(0.0,socket_warning_left-delta)
 	mote_notice_left = maxf(0.0,mote_notice_left-delta)
+	if kit != null:
+		kit.step(delta)
 	if guidance != null:
 		guidance.step(delta)
 	if not director.is_practice():
@@ -1500,6 +1519,11 @@ func _update_bots(delta: float, integrate_relay: bool = true) -> float:
 
 func _start_punishment() -> void:
 	tracking.clear()
+	marked_until.erase(player.get_instance_id())
+	if kit!=null:
+		kit.cancel()
+		kit.beam.hide()
+	player.clear_effects()
 	_close_echo()
 	punishment = true
 	punishment_used = true
@@ -1517,23 +1541,16 @@ func _start_punishment() -> void:
 	punishment_room = Node3D.new()
 	punishment_room.position = REPRIEVE
 	add_child(punishment_room)
-	arena.box(Vector3(0,-0.3,0),Vector3(10,0.6,10),arena.mats.dark,true,punishment_room)
-	for x in [-5,5]:
-		arena.box(Vector3(x,3,0),Vector3(0.4,6,10),arena.mats.stone,true,punishment_room)
-	for z in [-5,5]:
-		arena.box(Vector3(0,3,z),Vector3(10,6,0.4),arena.mats.stone,true,punishment_room)
-	punishment_ring = arena.ring(Vector3(0,2.1,-3.8),1.15,1.35,arena.mats.amber,punishment_room)
-	punishment_ring.rotation_degrees.x = 90
-	arena.inscription("SECOND SIGHT",Vector3(0,4,-3.7),Color("d7c5a6"),31,punishment_room)
-	arena.light(Vector3(0,3,0),Color("8fc4b3"),3,10,punishment_room)
-	ui.toast("One reprieve. Match three green beats before time runs out.",6)
+	recovery_room = Reprieve.new()
+	recovery_room.begin(self)
 
 func _update_punishment(delta: float) -> void:
+	if punishment_hits >= 3:
+		_return_from_reprieve()
+		return
 	punishment_left -= delta
 	punishment_beat += delta
-	var safe = fmod(punishment_beat,2.0) >= 1.2 and fmod(punishment_beat,2.0) <= 1.8
-	punishment_ring.material_override = arena.mats.cyan if safe else arena.mats.amber
-	active_hint = "SECOND SIGHT  /  %d of 3\n%s  ·  %ds remaining" % [punishment_hits,"[ E ]  NOW — GREEN" if safe else "Wait for the green ring",ceili(punishment_left)]
+	recovery_room.update()
 	if punishment_left <= 0:
 		player.eliminated = true
 		player.active = false
@@ -1541,25 +1558,43 @@ func _update_punishment(delta: float) -> void:
 		director.register_elimination()
 
 func _punishment_input() -> void:
-	var beat = fmod(punishment_beat,2.0)
-	if beat >= 1.2 and beat <= 1.8:
+	if get_tree().paused or not punishment or punishment_hits>=3 or punishment_left<=0.0:
+		return
+	if recovery_room.confirm():
 		punishment_hits += 1
 		punishment_beat = 0
 		soundscape.play("echo",1.0+punishment_hits*0.1,-10)
 		if punishment_hits >= 3:
-			punishment = false
-			player.health = 50
-			player.respawn_shield = 5.0
-			player.invulnerability = 2.0
-			player.gaze = 0
-			player.global_position = hall.to_global(TrialSet.Annex.SPAWN) if inspection != null else EyesArena.SPAWN
-			ledger.recovery = true
-			metrics.punishments_survived += 1
-			soundscape.play("recover")
-			ui.toast("A second chance. Your next fall is final.",4)
+			_return_from_reprieve()
 	else:
 		punishment_left = maxf(0,punishment_left-2.0)
-		soundscape.play("fail",1,-12)
+		soundscape.play("scrape",0.7,-13)
+		ui.toast("Missed. Two seconds lost.",1.4)
+
+func _return_from_reprieve() -> void:
+	var spawn: Vector3 = hall.to_global(TrialSet.Annex.SPAWN) if inspection != null else EyesArena.SPAWN
+	var anchor := recovery_room.return_anchor(spawn)
+	if not anchor.is_finite():
+		active_hint = "Recovery complete. Waiting for clear ground."
+		return
+	punishment = false
+	player.health = 50
+	player.respawn_shield = 5.0
+	player.invulnerability = 2.0
+	player.clear_effects()
+	player.rescued_left = 1.2
+	player.global_position = anchor
+	player.velocity = Vector3.ZERO
+	player.rotation.y = 0
+	player.pitch = 0
+	player.head.rotation.x = 0
+	ledger.recovery = true
+	metrics.punishments_survived += 1
+	soundscape.play("recover")
+	ui.toast("A second chance. Your next fall is final.",4)
+	punishment_room.queue_free()
+	punishment_room = null
+	recovery_room = null
 
 func _on_squad_event(kind: String, payload: Dictionary) -> void:
 	var details = payload.duplicate(true)
@@ -1653,6 +1688,8 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 				data.think = 0
 				data.hiding = 0
 	elif kind == "seal":
+		if kit!=null:
+			kit.bank()
 		ledger.seal(director.trial_for_slot(payload.seal),director.annex == null or director.annex.errors == 0)
 		arena.set_seal(payload.seal,true)
 		var title: String = ui.trial_name(director.trial_for_slot(payload.seal))
@@ -1839,6 +1876,10 @@ func _update_hud() -> void:
 		var row = squad_world.state.member(player.get_instance_id())
 		hint = "DOWNED / %.0fs remaining / Rescue %.1f of 6s" % [float(row.bleed_left),float(row.revive_progress)]
 		ability = "WAIT FOR AN ALLY / 1 RESCUE ONLY"
+		if player.can_crawl:
+			ability = "STAY STILL / BEING RESCUED" if player.under_care else "CRAWL / STOP FOR RESCUE"
+			if not player.can_stand(player.global_position):
+				ability = "CRAWL OUT / NEED HEADROOM"
 	elif squad_world != null and player.eliminated:
 		ability = "WATCHING AN ALLY / 1–4 or wheel"
 	if eye_mode:
@@ -1861,7 +1902,7 @@ func _update_hud() -> void:
 	if eye_mode:
 		gaze_text = "TERROR  /  %d%%" % int(director.terror)
 	elif punishment:
-		gaze_text = "SECOND SIGHT"
+		gaze_text = recovery_room.NAMES[recovery_room.kind] if recovery_room!=null else "SECOND SIGHT"
 	elif hud_actor.downed:
 		gaze_text = "DOWNED  /  WAIT FOR HELP"
 	elif not director.is_practice() and director.phase != "preparation" and hud_actor.respawn_shield > 0:
@@ -1884,17 +1925,22 @@ func _update_hud() -> void:
 			if not eye_mode and not punishment and not player.downed and not player.eliminated:
 				hint = inspection.prompt()
 				objective = inspection.objective()
-			elif punishment:
-				objective = "SECOND SIGHT / Return to the hall"
 		else:
 			hint = hall.prompt()
 			objective = director.annex.hint()
+	if punishment and recovery_room!=null:
+		direction = ""
+		phase_text = "ONE REPRIEVE    /    MATCH TIME CONTINUES"
+		ability = "50 HP ON RETURN"
+		objective = recovery_room.INSTRUCTIONS[recovery_room.kind]
 	if lesson != null:
 		objective = "EXERCISE %02d    /    NO SCORE\n%s" % [lesson.lesson,lesson.Registry.LESSONS[lesson.lesson-1][0]]
 		hint = lesson.prompt()
 		phase_text = "TRAINING    /    "+("TEST THE PLATE" if lesson.lesson==4 else "TEST THE MARK")
 		eye_commands.lesson = lesson.lesson
 	ui.update_hud({
+		"recovery":punishment, "stamps":punishment_hits,
+		"kit":kit.hud() if kit!=null else "",
 		"training":lesson!=null,"guidance":guidance.text() if guidance != null else "",
 		"map_width":hall.passage.width if hall != null and hall.passage != null else 11,
 		"hunter_alert":_hunter_alert(hud_actor),

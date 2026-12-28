@@ -2,12 +2,12 @@ extends "res://tests/capture_observatory.gd"
 ## Staged user-facing views at fixed times. No progression or profile writes.
 
 
-func _run() -> void:
+func _prepare() -> bool:
 	var args := OS.get_cmdline_user_args()
 	if args.size() != 1 or not args[0].is_absolute_path() or DisplayServer.get_name() == "headless":
 		push_error("Use a native renderer and an absolute capture directory.")
 		quit(1)
-		return
+		return false
 	output = args[0]
 	DirAccess.make_dir_recursive_absolute(output)
 	game = load("res://scenes/main.tscn").instantiate()
@@ -19,6 +19,12 @@ func _run() -> void:
 	game.ui.settings.reduced_motion = false
 	game._apply_settings(game.ui.settings,false)
 	game.set_physics_process(false)
+	return true
+
+
+func _run() -> void:
+	if not await _prepare():
+		return
 	game.menu_elapsed = 2.5
 	game.ui.role_select.select(7)
 	game.ui.role_select.item_selected.emit(7)
@@ -56,6 +62,10 @@ func _run() -> void:
 	game.gloves.action_left = 0.7
 	game.gloves.step(game.player,0.5,false,false,false)
 	await _capture("use")
+	await _finish()
+
+
+func _finish() -> void:
 	game.soundscape.stop_all()
 	game.queue_free()
 	await process_frame

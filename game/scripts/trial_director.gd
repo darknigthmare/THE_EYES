@@ -45,6 +45,7 @@ var echo_sequence: Array[int] = []
 var echo_index: int = 0
 var echo_errors: int = 0
 var motes_delivered: int = 0
+var brace_left := 0.0
 var relay_progress: float = 0.0
 var eye_socket: int = 0
 var alive_count: int = 1
@@ -108,6 +109,7 @@ func _configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_coun
 	echo_index = 0
 	echo_errors = 0
 	motes_delivered = 0
+	brace_left = 0.0
 	relay_progress = 0.0
 	_relay_checkpoint = 0.0
 	eye_socket = 0
@@ -179,6 +181,7 @@ func step(delta: float) -> void:
 		cooldowns[power] = maxf(0.0, float(cooldowns[power]) - live_delta)
 	if training:
 		return
+	brace_left = maxf(0.0,brace_left-live_delta)
 	trial_set.step(live_delta)
 	if phase == "hunt":
 		time_left = maxf(0.0, time_left - live_delta)
@@ -248,6 +251,13 @@ func input_echo(symbol: int) -> bool:
 	return true
 
 
+func fit_brace() -> bool:
+	if phase!="hunt" or training or trial_for_slot("relay")!="relay" or seals.relay or brace_left>0.0 or relay_progress<=_relay_checkpoint+EPSILON:
+		return false
+	brace_left = 8.0
+	return true
+
+
 func charge_relay(delta: float, actively_holding: bool) -> void:
 	if not _is_live() or trial_for_slot("relay") != "relay" or not _valid_delta(delta) or bool(seals["relay"]):
 		return
@@ -264,8 +274,9 @@ func charge_relay(delta: float, actively_holding: bool) -> void:
 			event_raised.emit("relay_checkpoint", {"progress": _relay_checkpoint})
 		if relay_progress + EPSILON >= 1.0:
 			relay_progress = 1.0
+			brace_left = 0.0
 			_complete_seal("relay")
-	else:
+	elif brace_left<=0.0:
 		relay_progress = maxf(_relay_checkpoint, relay_progress - delta * RELAY_DECAY_PER_SECOND)
 
 

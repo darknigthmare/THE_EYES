@@ -141,6 +141,8 @@ func _perceive() -> EyesSurvivor:
 	for actor in game.actors:
 		if not _valid(actor):
 			continue
+		if kind == "Reflection" and actor.mask_left>0.0:
+			continue
 		var offset: Vector3 = actor.global_position-global_position
 		var distance := offset.length()
 		if distance >= nearest:
@@ -260,8 +262,8 @@ func _hit(actor: EyesSurvivor) -> void:
 		hits += 1
 
 
-func cut(actor: EyesSurvivor) -> bool:
-	if not _valid(actor) or not is_instance_valid(snare) or not snare.reachable_pin(actor).is_finite():
+func cut(actor: EyesSurvivor, reach := 1.53) -> bool:
+	if not _valid(actor) or not is_instance_valid(snare) or not snare.reachable_pin(actor,reach).is_finite():
 		return false
 	game.soundscape.play_at("cut",actor.global_position,0.86,-12)
 	_enter("recover",3.9)

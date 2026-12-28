@@ -7,6 +7,7 @@ var injury_left := 0.0
 var last_health := 100.0
 var last_ability := 0.0
 var display_pose := ""
+var gripping := false
 var extension := Vector2.ZERO
 var cargo := Node3D.new()
 var held_source: Node3D
@@ -107,12 +108,19 @@ func step(actor: EyesSurvivor, delta: float, carrying_item: bool, reviving: bool
 	last_health = actor.health
 	last_ability = actor.ability_left
 	var aim := Vector2.ZERO
-	if blocked or actor.eliminated or actor.downed or not actor.active:
+	if blocked or actor.eliminated or (actor.downed and not actor.can_crawl) or not actor.active:
 		extension = Vector2.ZERO
 		display_pose = ""
 		hide()
 		return
-	if reviving:
+	if actor.downed:
+		display_pose = "crawl"
+		var crawl := 0.0 if reduced or actor.under_care else sin(actor.bob_time*1.38)*0.25
+		aim = Vector2(0.65+crawl,0.65-crawl)
+	elif not reduced and actor.rescued_left>0.0:
+		display_pose = "rise"
+		aim = Vector2(0.88,0.69)*smoothstep(0.0,1.05,actor.rescued_left)
+	elif reviving:
 		display_pose = "rescue"
 		aim = Vector2(0.93,0.86)
 	elif carrying_item:
@@ -121,6 +129,9 @@ func step(actor: EyesSurvivor, delta: float, carrying_item: bool, reviving: bool
 	elif not reduced and injury_left > 0.0:
 		display_pose = "brace"
 		aim = Vector2(1.0,0.28)
+	elif gripping:
+		display_pose = "aim"
+		aim = Vector2(0.31,1.06)
 	elif action_left > 0.0:
 		display_pose = "use"
 		aim = Vector2(0.64,1.0)
@@ -136,7 +147,7 @@ func step(actor: EyesSurvivor, delta: float, carrying_item: bool, reviving: bool
 	scale = Vector3(f,f,1.0)*0.49
 	cargo.visible = carrying_item and display_pose == "carry"
 	cargo.position = Vector3(0,-0.228-0.18*(0.78-extension.x),-0.427)
-	var holding := display_pose == "carry" or display_pose == "rescue"
+	var holding := display_pose in ["carry","rescue","aim"]
 	for i in 2:
 		var side := -1. if i == 0 else 1.
 		var amount := extension[i]

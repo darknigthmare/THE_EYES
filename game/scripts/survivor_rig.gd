@@ -55,6 +55,7 @@ const CLOTH_RADIUS := 0.019
 var hem_speed := [Vector2.ZERO,Vector2.ZERO]
 var breath := 0.0
 var duck := 0.0
+var care := 0.0
 var prone := 0.0
 var reach := 0.0
 var recoil := 0.0
@@ -595,7 +596,11 @@ func pose(actor, delta: float) -> float:
 	var speed := Vector2(actor.velocity.x,actor.velocity.z).length() if actor.active else 0.0
 	var walk := clampf(speed/3.5,0.0,1.0)
 	var run := smoothstep(4.0,7.0,speed)
-	duck = lerpf(duck,1.0 if actor.crouching and not actor.downed else 0.0,amount)
+	var aid: bool = actor.active and actor.aiding
+	care = lerpf(care,1.0 if aid else 0.0,amount)
+	var rise: float = smoothstep(0.0,1.2,actor.rescued_left) if actor.active and not reduced else 0.0
+	var crouch := 1.0 if (actor.crouching or aid) and not actor.downed else rise
+	duck = lerpf(duck,crouch,amount)
 	prone = lerpf(prone,1.0 if actor.downed else 0.0,amount)
 	reach = lerpf(reach,1.0 if actor.carrying >= 0 and not actor.downed else 0.0,amount)
 	var phase: float = actor.bob_time * 1.38
@@ -617,7 +622,7 @@ func pose(actor, delta: float) -> float:
 	skull.rotation = Vector3(-lean*0.85-0.058-0.78*prone-inhale*0.5+recoil*0.23-0.14*flinch-0.19*fear,
 			-sway*0.09 + cover_side*0.36*fear + tremor,lean_side*0.7 - cover_side*0.16*fear)
 	_hair(actor,delta,reduced)
-	var guard := fear*(1.0-reach)*(1.0-prone)*(1.0-airborne)*(1.0-0.35*run)
+	var guard := fear*(1.0-care)*(1.0-reach)*(1.0-prone)*(1.0-airborne)*(1.0-0.35*run)
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var step := lerpf(swing*side*(0.255 + 0.103*run),0.17*side,airborne)
@@ -633,8 +638,11 @@ func pose(actor, delta: float) -> float:
 		var brace := (guard-shield)*(1.0-run)*(0.65 if secondary else 1.0)
 		pitch = lerpf(pitch,1.04+0.048*(identity%4),shield)
 		bend = lerpf(bend,2.2,shield) + 1.46*brace
-		arms[i].rotation = Vector3(lerpf(pitch,0.19,prone)-lean,0,side*(0.12+duck*0.18+0.29*airborne+0.09*flinch))
-		elbows[i].rotation = Vector3(lerpf(bend,0.57,prone),0,-side*(reach*0.56+shield*0.61+brace*0.68))
+		var tending := 0.0 if reduced else 0.085*sin(breath*3.0+side*0.22)
+		pitch = lerpf(pitch,0.46+tending,care)
+		bend = lerpf(bend,0.52-tending*1.6,care)
+		arms[i].rotation = Vector3(lerpf(pitch,0.19-0.35*swing*side,prone)-lean,0,side*(0.12+duck*0.18+0.29*airborne+0.09*flinch))
+		elbows[i].rotation = Vector3(lerpf(bend,0.57+0.4*swing*side,prone),0,-side*(care*0.41+reach*0.56+shield*0.61+brace*0.68))
 		wrists[i].rotation = Vector3(-step*0.35-0.24*reach+tremor*2.0-0.31*shield,side*(0.43*reach+0.86*shield),-side*0.08)
 		var grip := maxf(reach*0.77,maxf(0.44*run,0.21*recoil))
 		fingers[i].rotation.z = -side*(grip-0.13*shield+0.065*fear)

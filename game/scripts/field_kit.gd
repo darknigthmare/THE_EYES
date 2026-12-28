@@ -1,0 +1,325 @@
+extends Node3D
+## One utility slot, a rechargeable inspection light and limited dressings.
+## All positions are in the live arena. Nothing here changes a trial's answer.
+
+const Throw = preload("res://scripts/signal_throw.gd")
+const SUPPLY_RANGE := 2.85
+const LIGHT_TIME := 35.0
+const PINGS := ["Danger","Need help","Objective","Follow","Wait","Item","Ready"]
+const TOOLS := {
+	"pebble":"Signal pebble","probe":"Probe weight","brace":"Mechanical brace",
+	"cutter":"Thread cutter","mask":"Porcelain mask","vessel":"Time vessel"
+}
+const DIRECTIONS := {
+	"pebble":"Hold T to aim. Release to draw attention.",
+	"probe":"Hold T to aim at a tile. Release to test it.",
+	"brace":"T at the Relay preserves work for 8s.",
+	"cutter":"T beside a thread anchor cuts from 3m.",
+	"mask":"T hides you from Reflections for 6s.",
+	"vessel":"T adds 4s in a live time field. One charge."
+}
+var game
+var actor: EyesSurvivor
+var rack := Node3D.new()
+var thrower := Throw.new()
+var beam := SpotLight3D.new()
+var brace: Node3D
+var tell: Label3D
+var ping: Label3D
+var utility := "pebble"
+var available: Array[String] = []
+var battery := LIGHT_TIME
+var dressing := 0.0
+var bandages := 0
+var start := Vector3.ZERO
+var start_health := 0.0
+var recharge := 0.0
+var extra_charge := 1
+var ping_index := 0
+var ping_left := 0.0
+var next_ping := 0.0
+var disruption := 0.0
+var last_ping := Vector3.ZERO
+var brass: Material
+
+
+func configure(controller) -> void:
+	game = controller
+	actor = game.player
+	var arena: EyesArena = game.arena
+	var lobby: Dictionary = game.session_rules
+	var endless: bool = lobby.get("kind")=="endless"
+	# Earn a new field dressing at each bank, with space for two.
+	bandages = mini(2,int(lobby.stage)-1) if endless else 0
+	available.assign(["pebble","cutter","mask"])
+	if game.director.trial_for_slot("relay")=="relay":
+		available.append("brace")
+	if "illusions" in game.director.trial_set.slot_trials.values():
+		available.append("probe")
+	if "time" in game.director.trial_set.slot_trials.values():
+		available.append("vessel")
+	add_child(rack)
+	rack.global_position = (game.hall.to_global(TrialSet.Annex.SPAWN) if game.hall!=null else EyesArena.SPAWN)+Vector3(-1.97,0,1.55)
+	rack.rotation.y = 2.18
+	brass = arena.mats.brass
+	arena.box(Vector3(0,0.44,0),Vector3(0.82,0.88,0.49),arena.mats.dark,false,rack)
+	arena.box(Vector3(0,0.855,0),Vector3(0.86,0.06,0.53),brass,false,rack)
+	for h in [0.26,0.62]:
+		arena.box(Vector3(0,h,0.254),Vector3(0.7,0.28,0.026),arena.mats.iron,false,rack)
+		arena.box(Vector3(0,h+0.03,0.278),Vector3(0.19,0.028,0.041),brass,false,rack)
+	for i in available.size():
+		var at := Vector3(-0.31+float(i)*0.63/(available.size()-1),0.954,0)
+		arena.cylinder(at,0.055,0.14,brass if i else arena.mats.cyan,rack)
+		arena.cylinder(at+Vector3.UP*0.076,0.049,0.012,arena.mats.iron,rack)
+	var plate := arena.inscription("FIELD KIT   /   J",Vector3(0,1.31,0),Color("c5dbc7"),16,rack)
+	plate.pixel_size = 0.005
+	plate.visibility_range_end = 8.0
+	add_child(thrower)
+	thrower.configure(game)
+	actor.camera.add_child(beam)
+	beam.position = Vector3(0.14,-0.12,0)
+	beam.light_color = Color("e6dcb6")
+	beam.light_energy = 3.1
+	beam.spot_angle = 33.0
+	beam.spot_range = 12.0
+	beam.spot_angle_attenuation = 2.4
+	beam.shadow_enabled = true
+	beam.hide()
+	ping = arena.inscription("",Vector3.ZERO,Color("d8c998"),18,self)
+	ping.no_depth_test = false
+	ping.hide()
+	if available.has("brace"):
+		brace = Node3D.new()
+		add_child(brace)
+		brace.position = EyesArena.STATIONS.relay+Vector3(0.7,1.1,0.58)
+		for y in [-0.28,0.28]:
+			arena.box(Vector3(0,y,0),Vector3(0.4,0.08,0.16),brass,false,brace)
+		arena.cylinder(Vector3.ZERO,0.061,0.61,arena.mats.iron,brace)
+		tell = arena.inscription("BRACED",Vector3.UP*0.58,Color("dbca91"),19,brace)
+		brace.hide()
+
+
+func shutdown() -> void:
+	beam.hide()
+	beam.queue_free()
+	actor.mask_left = 0.0
+	hide()
+	queue_free()
+
+
+func at_rack() -> bool:
+	return actor.global_position.distance_to(rack.global_position)<=SUPPLY_RANGE and game.has_sight(actor.target_point(),rack.global_position+Vector3.UP)
+
+
+func change_tool() -> bool:
+	if not at_rack() or thrower.flying or dressing>0.0:
+		game.ui.toast("Return to the brass field kit at the entrance.",2.2)
+		return false
+	thrower.cancel_aim()
+	utility = available[(available.find(utility)+1)%available.size()]
+	battery = LIGHT_TIME
+	game.ui.toast(TOOLS[utility]+"   /   "+DIRECTIONS[utility],4.0)
+	game.soundscape.play("ratchet",0.82,-15)
+	return true
+
+
+func toggle_lamp() -> void:
+	if not beam.visible and battery<=0.0:
+		game.ui.toast("Lamp empty. Return to the entrance field kit.",2.2)
+		return
+	beam.visible = not beam.visible
+	game.soundscape.play("ratchet",1.14,-15)
+
+
+func _utility() -> bool:
+	if dressing>0.0 or actor.carrying>=0 or game.trial_world.has_cargo(actor):
+		game.ui.toast("Free your hands first. G returns a carried item.",2.2)
+		return false
+	if utility in ["pebble","probe"]:
+		return thrower.aim(utility=="probe")
+	if recharge>0.0:
+		return false
+	match utility:
+		"brace":
+			var point: Vector3 = EyesArena.STATIONS.relay
+			if brace==null or actor.global_position.distance_to(point)>3.2 or not game.has_sight(actor.target_point(),point+Vector3.UP*1.65) or not game.director.fit_brace():
+				game.ui.toast("Brace the Relay where unfinished work would decay.",2.2)
+				return false
+			brace.show()
+			recharge = 29.0
+			game.soundscape.play("ratchet",0.77,-9)
+		"cutter":
+			var cut := false
+			for shadow in game.shadows:
+				if shadow.node.cut(actor,3.0):
+					cut = true
+					break
+			if not cut:
+				game.ui.toast("Approach a visible filament anchor within 3m.",2.2)
+				return false
+			recharge = 5.0
+		"mask":
+			actor.mask_left = 6.0
+			recharge = 26.0
+			game.soundscape.play("porcelain",0.86,-14)
+		"vessel":
+			if game.inspection==null or game.inspection.operator!=actor or game.inspection.travelling or extra_charge<=0 or not game.hall.rules.feed_vessel():
+				game.ui.toast("The vessel needs a running time field and an unused charge.",2.6)
+				return false
+			extra_charge -= 1
+			game.soundscape.play("escapement",0.91,-11)
+			game.ui.toast("Vessel coupled. Four seconds restored.",2.2)
+	game.gloves.action_left = 0.46
+	return true
+
+
+func _start_dressing() -> bool:
+	if bandages<=0 or actor.health>=100.0 or actor.invulnerability>0.0:
+		game.ui.toast("Earn dressings at seals. Use one while injured and safe.",2.2)
+		return false
+	if actor.carrying>=0 or game.trial_world.has_cargo(actor):
+		game.ui.toast("Put down the cargo before dressing a wound.",2.0)
+		return false
+	if thrower.aiming or dressing>0.0:
+		return false
+	start = actor.global_position
+	start_health = actor.health
+	dressing = 3.0
+	game.soundscape.play("scrape",1.3,-17)
+	return true
+
+
+func mark_world() -> bool:
+	if next_ping>0.0 or actor.eliminated or game.get_tree().paused:
+		return false
+	var kind: String = "Need help" if actor.downed else PINGS[ping_index]
+	var point := actor.target_point()
+	if kind not in ["Need help","Follow","Wait","Ready"]:
+		var to := point-actor.camera.global_basis.z*19.0
+		var query := PhysicsRayQueryParameters3D.create(point,to,1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		point = point.lerp(to,0.28) if hit.is_empty() else hit.position+hit.normal*0.1
+	last_ping = point
+	ping.global_position = point+Vector3.UP*0.28
+	ping.text = actor.display_name+"   /   "+kind.to_upper()
+	ping.show()
+	ping_left = 4.0
+	next_ping = 6.0
+	game.soundscape.play_at("echo",point,1.3,-16)
+	game.ui.toast("SIGNAL   /   "+kind,2.1)
+	if game.squad_world!=null and not actor.downed:
+		if kind == "Follow":
+			game.squad_world.set_order("follow")
+		elif kind == "Wait":
+			game.squad_world.set_order("hold")
+		elif kind == "Objective":
+			game.squad_world.set_order("work")
+	return true
+
+
+func input(event: InputEvent) -> bool:
+	if actor.eliminated or not actor.active or game.echo_open or game.punishment or game.get_tree().paused or not game.director.phase in ["preparation","hunt","escape"]:
+		return false
+	if event.is_action_pressed("ping"):
+		mark_world()
+		return true
+	if actor.downed:
+		return false
+	if event.is_action_pressed("next_ping"):
+		ping_index = (ping_index+1)%PINGS.size()
+		game.ui.toast("P   /   "+PINGS[ping_index],1.6)
+	elif event.is_action_pressed("take_tool"):
+		change_tool()
+	elif event.is_action_pressed("lamp"):
+		toggle_lamp()
+	elif event.is_action_pressed("tool") and game.director.is_live():
+		_utility()
+	elif event.is_action_released("tool") and thrower.aiming:
+		if actor.carrying>=0 or game.trial_world.has_cargo(actor) or not game.director.is_live():
+			thrower.cancel_aim()
+		elif thrower.release():
+			game.gloves.action_left = 0.41
+	elif event.is_action_pressed("dress") and game.director.is_live():
+		_start_dressing()
+	else:
+		return false
+	return true
+
+
+func cancel() -> void:
+	thrower.cancel_aim()
+	dressing = 0.0
+
+
+func bank() -> void:
+	bandages = mini(2,bandages+1)
+	if disruption>0.0 and game.squad_world!=null:
+		game.ledger.distracted = true
+
+
+func step(delta: float) -> void:
+	next_ping = maxf(0.0,next_ping-delta)
+	ping_left = maxf(0.0,ping_left-delta)
+	ping.visible = ping_left>0.0
+	recharge = maxf(0.0,recharge-delta)
+	disruption = maxf(0.0,disruption-delta)
+	if brace!=null:
+		brace.visible = game.director.brace_left>0.0
+		if brace.visible:
+			tell.text = "BRACED  /  %ds" % ceili(game.director.brace_left)
+	if game.echo_open or game.punishment or actor.eliminated or actor.downed:
+		beam.hide()
+		cancel()
+		if game.punishment or actor.eliminated:
+			thrower.reset()
+	if actor.carrying>=0 or game.trial_world.has_cargo(actor):
+		cancel()
+	if actor.mask_left>0.0:
+		actor.mask_left = maxf(0.0,actor.mask_left-delta)
+	if beam.visible:
+		battery = maxf(0.0,battery-delta)
+		if battery<=0.0:
+			beam.hide()
+			game.soundscape.play("ratchet",0.76,-13)
+	if not beam.visible and battery<LIGHT_TIME and at_rack():
+		battery = minf(LIGHT_TIME,battery+delta*12.)
+	if thrower.aiming:
+		game.gloves.action_left = 0.17
+	if dressing>0.0:
+		var moving := Input.get_vector("move_left","move_right","move_forward","move_back").length()>0.05 or Input.is_action_pressed("jump")
+		if moving or actor.aiding or not Input.is_action_pressed("dress") or start.distance_to(actor.global_position)>0.3 or actor.health<start_health or actor.health>=100 or actor.invulnerability>0.0:
+			dressing = 0.0
+		else:
+			dressing = maxf(0.0,dressing-delta)
+			game.gloves.action_left = 0.28
+			if dressing<=0.0:
+				bandages -= 1
+				actor.health = minf(100.,actor.health+24.)
+				game.soundscape.play("recover")
+				game.ui.toast("Dressing secured.",2.0)
+	var was_flying := thrower.flying
+	thrower.step(delta)
+	if was_flying and not thrower.flying and thrower.heard:
+		disruption = 6.0
+
+
+func hud() -> String:
+	if actor.eliminated or game.echo_open or game.punishment:
+		return ""
+	if actor.downed:
+		return "P   Need help   /   "+("Ready" if next_ping<=0 else "%ds" % ceili(next_ping))
+	if dressing>0:
+		return "DRESSING   /   %.1fs\nHold K and stay still." % dressing
+	if thrower.aiming:
+		return "RELEASE T   /   "+TOOLS[utility].to_upper()+"\nAim at a surface."
+	var left := thrower.ready_left if utility in ["pebble","probe"] else recharge
+	var tool: String = TOOLS[utility]
+	if actor.mask_left>0.0:
+		tool = "Masked  %ds" % ceili(actor.mask_left)
+	elif utility=="vessel" and extra_charge==0:
+		tool = "Vessel empty"
+	elif left>0.0:
+		tool += "  %ds" % ceili(left)
+	var second := "L  Lamp %ds     K  Dressing ×%d" % [ceili(battery),bandages]
+	var swap := "   /   J  Swap" if at_rack() else ""
+	return "T  %s%s\n%s" % [tool,swap,second]
