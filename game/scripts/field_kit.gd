@@ -87,6 +87,8 @@ func configure(controller) -> void:
 	beam.hide()
 	ping = arena.inscription("",Vector3.ZERO,Color("d8c998"),18,self)
 	ping.no_depth_test = false
+	ping.fixed_size = true
+	ping.pixel_size = 0.00175
 	ping.hide()
 	if available.has("brace"):
 		brace = Node3D.new()

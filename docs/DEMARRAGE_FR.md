@@ -8,6 +8,25 @@ Utilise **E** pour interagir, **Tab** pour la carte locale et **H** pour replier
 le guide. Le carnet conserve les anciens résultats. Les sections chronométrées
 peuvent être retentées sans perdre les étapes déjà validées.
 
+## Partie privée sur réseau local
+
+Dans **Private Room / LAN Playtest**, choisis l’adresse IPv4 privée de ton
+ordinateur et de cinq à sept survivants, puis **Create Room**. Envoie
+l’adresse et le code d’invitation en privé. **127.0.0.1** ne fonctionne
+que sur le même ordinateur. Les données circulent sans chiffrement.
+Utilise uniquement un réseau de confiance et ne redirige aucun port.
+
+Sur la même version du jeu, tes invités choisissent leur rôle, saisissent
+l’adresse et le code puis cliquent sur **Join Room** et **Ready Up**.
+Tu diriges l’équipe. Un seul invité peut jouer l’Œil. L’IA prend les places
+vides. La partie se déroule dans la Première Observance et le temps continue
+dans les menus. Aucune récompense de campagne n’est attribuée.
+
+En cas de coupure, rouvre **Private Room** dans le même processus et utilise
+**Return to my seat** dans les 60 secondes. L’IA contrôle ton personnage
+pendant ton absence. La partie s’arrête si l’hôte quitte la salle.
+Le [guide réseau](technical/PRIVATE_ROOM.md) détaille les essais et les limites.
+
 ## Beneath the Seals · 0.8.0
 
 Dans **Choose your observance**, sélectionne **Twisted Carnival**,

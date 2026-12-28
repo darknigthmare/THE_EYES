@@ -1,6 +1,11 @@
 class_name EyesInterface
 extends CanvasLayer
 
+var direct_sheet := preload("res://scripts/direct/room_sheet.gd").new()
+var live_room := false
+var squad_heading: Label
+var pause_notice: Label
+var pause_exit: Button
 signal register_requested
 signal continue_requested
 signal start_requested(mode: String, archetype: String, difficulty: String, seed_value: int, contract: String)
@@ -188,7 +193,7 @@ func _ready() -> void:
 	_refresh_bindings()
 	pause_panel.visibility_changed.connect(_sync_practice_visibility)
 	help_panel.visibility_changed.connect(_sync_practice_visibility)
-	for view: Control in [menu, register_view.sheet, hud, pause_panel, echo_panel, result_panel, help_panel, practice_view.catalog_panel, practice_view.result_panel]:
+	for view: Control in [menu, direct_sheet.layer, register_view.sheet, hud, pause_panel, echo_panel, result_panel, help_panel, practice_view.catalog_panel, practice_view.result_panel]:
 		view.visibility_changed.connect(_refresh_visible_panel.bind(view))
 	get_viewport().size_changed.connect(_fit_screen)
 	_fit_screen()
@@ -366,11 +371,11 @@ func _build_menu() -> void:
 	settings_button = button(menu,"SETTINGS",Vector2(350,787),Vector2(288,43))
 	settings_button.pressed.connect(func(): pause_panel.show())
 	label(menu,"PLAYABLE GODOT PROTOTYPE  /  0.8.0  /  ENGLISH",Vector2(68,853),Vector2(760,25),11,MUTED,mono_font)
-	var workshop = panel(menu,Vector2(875,295),Vector2(502,207),Color(0.03,0.07,0.09,0.92),Color("658675"))
+	var workshop = panel(menu,Vector2(875,285),Vector2(502,235),Color(0.03,0.07,0.09,0.92),Color("658675"))
 	label(workshop,"CAMPAIGN    /    CHALLENGES    /    ARCHIVE",Vector2(24,16),Vector2(454,24),12,MINT,mono_font)
-	button(workshop,"OPEN THE REGISTER    →",Vector2(24,54),Vector2(454,51),true).pressed.connect(func(): register_requested.emit())
-	button(workshop,"TRIAL WORKSHOP    /    ALL 25    →",Vector2(24,117),Vector2(454,48)).pressed.connect(func(): practice_catalog_requested.emit())
-	label(workshop,"Practise without an Eye or a countdown.",Vector2(24,173),Vector2(452,22),13,MUTED)
+	button(workshop,"OPEN THE REGISTER    →",Vector2(24,46),Vector2(454,50),true).pressed.connect(func(): register_requested.emit())
+	button(workshop,"TRIAL WORKSHOP    /    ALL 25    →",Vector2(24,106),Vector2(454,48)).pressed.connect(func(): practice_catalog_requested.emit())
+	direct_sheet.build(self,workshop)
 	var contract_panel = panel(menu,Vector2(875,538),Vector2(502,282),Color(0.03,0.07,0.09,0.92),Color("54635c"))
 	label(contract_panel,"CHOOSE YOUR OBSERVANCE",Vector2(24,20),Vector2(454,25),13,GOLD,mono_font)
 	var titles: Array[String] = ["First Observance","Second Observance","Seeded Mix","Third Observance","The Inspection"]
@@ -632,7 +637,7 @@ func _build_squad() -> void:
 	squad_panel = panel(hud,Vector2(1066,117),Vector2(338,548),Color(0.025,0.06,0.075,0.93),Color("42595c"))
 	squad_panel.name = "SquadRoster"
 	squad_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label(squad_panel,"LOCAL SQUAD",Vector2(16,12),Vector2(306,23),13,GOLD,mono_font)
+	squad_heading = label(squad_panel,"LOCAL SQUAD",Vector2(16,12),Vector2(306,23),13,GOLD,mono_font)
 	squad_order_label = label(squad_panel,"ORDER / WORK",Vector2(16,38),Vector2(306,23),11,PAPER,mono_font)
 	squad_keys_label = label(squad_panel,"B  Work    F  Follow    V  Hold",Vector2(16,65),Vector2(306,20),10,MINT,mono_font)
 	squad_status_label = label(squad_panel,"YOU + FOUR AI ALLIES",Vector2(16,89),Vector2(306,20),10,MUTED,mono_font)
@@ -675,7 +680,7 @@ func _sync_squad_visibility() -> void:
 # The reverse drawing order defines which overlay owns focus. Underlying
 # screens remain visible but cannot receive a click or directional focus.
 func _surfaces() -> Array[Control]:
-	return [binding_sheet.layer,shortcuts.layer,help_panel,practice_view.result_panel,practice_view.catalog_panel,result_panel,echo_panel,pause_panel,register_view.sheet,menu]
+	return [binding_sheet.layer,shortcuts.layer,help_panel,practice_view.result_panel,practice_view.catalog_panel,result_panel,echo_panel,pause_panel,direct_sheet.layer,register_view.sheet,menu]
 
 
 func _modal_focus() -> void:
@@ -787,7 +792,7 @@ func _refresh_mode_controls() -> void:
 		row = row.replace("    ","  ")
 	if row.length()>131:
 		row = bindings.describe("shortcuts")+"  Quick actions    "+bindings.describe("map")+"  Floor plan    "+bindings.describe("pause")+"  Pause / controls"
-	controls_label.text = row
+	controls_label.text = row.replace("Pause","Settings") if live_room else row
 
 
 func _squad_task_text(task: String) -> String:
@@ -804,7 +809,7 @@ func _squad_task_text(task: String) -> String:
 		"strings_read":"Inspecting rope clues", "strings_observe":"Inspecting rope clues", "strings_cut":"Releasing a cage",
 		"chimes_read":"Reading the score", "chimes_observe":"Reading the score", "chimes_strike":"Ringing a bell",
 		"chimes_damp":"Damping a bell",
-		"wait":"Waiting", "":"Ready"
+		"wait":"Waiting", "":"Ready", "ai":"AI survivor","partner":"Guest", "host":"Host"
 	}
 	var key: String = task.strip_edges().to_lower().replace(" ","_")
 	return str(names.get(key,task.replace("_"," ").capitalize()))
@@ -888,7 +893,8 @@ func _build_pause() -> void:
 	pause_panel = _full(root,Color(0.01,0.025,0.035,0.88))
 	var p := panel(pause_panel,Vector2(194,59),Vector2(1052,782),INK,Color("526265"))
 	label(p,"A MOMENT UNSEEN",Vector2(34,24),Vector2(660,55),38,PAPER,title_font)
-	label(p,"PAUSED   /   SETTINGS SAVED LOCALLY",Vector2(668,41),Vector2(350,32),12,MUTED,mono_font).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	pause_notice = label(p,"PAUSED   /   SETTINGS SAVED LOCALLY",Vector2(608,41),Vector2(410,32),12,MUTED,mono_font)
+	pause_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var hairline := Color("394b4c")
 	panel(p,Vector2(34,92),Vector2(984,1),hairline)
 	panel(p,Vector2(525,122),Vector2(1,438),hairline)
@@ -922,7 +928,8 @@ func _build_pause() -> void:
 	pause_catalog_button.pressed.connect(func(): practice_catalog_requested.emit())
 	pause_resume_button = button(p,"RESUME",Vector2(562,698),Vector2(456,54),true)
 	pause_resume_button.pressed.connect(func(): pause_panel.hide(); resume_requested.emit())
-	button(p,"MAIN MENU",Vector2(34,698),Vector2(456,54)).pressed.connect(func(): pause_panel.hide(); menu_requested.emit())
+	pause_exit = button(p,"MAIN MENU",Vector2(34,698),Vector2(456,54))
+	pause_exit.pressed.connect(func(): pause_panel.hide(); menu_requested.emit())
 	pause_restart_button.hide()
 	pause_catalog_button.hide()
 
@@ -999,6 +1006,11 @@ func sync_settings_controls() -> void:
 			_readout(key)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if direct_sheet.layer.visible:
+		if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+			direct_sheet.back_pressed.emit()
+			get_viewport().set_input_as_handled()
+		return
 	if binding_sheet.layer.visible or shortcuts.layer.visible:
 		return
 	if InputMap.has_action("practice_guide") and event.is_action_pressed("practice_guide"):
@@ -1203,7 +1215,7 @@ Four AI survivors collect motes, solve trials and attempt escape. You remain fix
 
 func open_field_manual() -> void:
 	if pause_panel.visible:
-		help_return_button.text = "BACK TO SETTINGS" if menu.visible else "BACK TO PAUSE / STAY PAUSED"
+		help_return_button.text = "BACK TO SETTINGS    /    TIME CONTINUES" if live_room else "BACK TO SETTINGS" if menu.visible else "BACK TO PAUSE / STAY PAUSED"
 	else:
 		help_return_button.text = "BACK TO THE WORKSHOP" if practice_view.catalog_panel.visible else "BACK"
 	help_scroll.scroll_vertical = 0
@@ -1226,6 +1238,11 @@ func close_field_manual() -> void:
 		manual_menu_button.grab_focus.call_deferred()
 
 func show_menu() -> void:
+	direct_sheet.close()
+	live_room = false
+	squad_heading.text = "LOCAL SQUAD"
+	pause_notice.text = "PAUSED   /   SETTINGS SAVED LOCALLY"
+	pause_exit.text = "MAIN MENU"
 	_exit_overlays()
 	record_view.clear()
 	map_route.clear()
@@ -1246,6 +1263,7 @@ func show_menu() -> void:
 	solo_button.grab_focus()
 
 func show_game(eye_mode: bool) -> void:
+	direct_sheet.close()
 	_exit_overlays()
 	register_view.close()
 	overlay_material.set_shader_parameter("blink",0.0)

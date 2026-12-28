@@ -52,8 +52,10 @@ func _self(slot: int, now: float) -> Dictionary:
 	var actor: EyesSurvivor = game.actors[slot]
 	var own: Dictionary = game.squad_world.state.member(actor.get_instance_id())
 	var held: Dictionary = referee.leases.get(slot,{})
-	var state := {"hp":actor.health,"stamina":actor.stamina,"gaze":actor.gaze,"cargo":actor.carrying,
+	var state := {"seen":game.director.is_live() and actor.respawn_shield<=0.0 and game.socket_warning_left<=0.0 and game.eye_sees(actor.target_point()),
+		"hp":actor.health,"stamina":actor.stamina,"gaze":actor.gaze,"cargo":actor.carrying,
 		"ability":actor.ability_cooldown,"power":actor.ability_left,"protected":actor.respawn_shield,
+		"siphon":actor.siphon_left,"thread":actor.thread_left,
 		"marked":maxf(0.0,game.marked_until.get(actor.get_instance_id(),0.0)-now),
 		"bleed":float(own.bleed_left),"rescue":float(own.revive_progress),
 		"lease":held.get("id",0),"work":held.get("kind",""),"seconds":held.get("work",0.0),
@@ -68,7 +70,7 @@ func _poses(eye: bool) -> Array:
 		var a: EyesSurvivor = game.actors[i]
 		if eye and (a.eliminated or game.socket_warning_left>0.0 or not game.eye_sees(a.target_point())):
 			continue
-		var bits := int(a.crouching) | int(a.downed)<<1 | int(a.eliminated)<<2 | int(a.guarding)<<3 | int(a.carrying>=0)<<4
+		var bits := int(a.crouching) | int(a.downed)<<1 | int(a.eliminated)<<2 | int(a.guarding)<<3 | int(a.carrying>=0)<<4 | int(a.under_care)<<5
 		var entry := [i,a.global_position,a.velocity,Vector2(a.rotation.y,a.pitch),bits]
 		if not eye:
 			var member: Dictionary = game.squad_world.state.member(a.get_instance_id())
@@ -99,7 +101,7 @@ func _hunters() -> Array:
 			pins = [actor.snare.left,actor.snare.right,actor.snare.armed]
 		# The body is a world event. Its target, plan and last evidence stay private.
 		entries.append([Hunter.KINDS.find(actor.kind),actor.global_position,actor.rotation.y,
-			actor.velocity.length(),actor.state,actor.left,actor.duration,pins])
+			actor.velocity.length(),actor.state,actor.left,actor.duration,pins,data.get("cast",entries.size()+1)])
 	return entries
 
 
@@ -126,7 +128,11 @@ func _team() -> Dictionary:
 	for i in 3:
 		if game.motes_state[i]==0:
 			motes.append([i,game._mote_position(i)])
-	return {"order":game.squad_world.order,"signals":signals,"motes":motes}
+	var humans := 1
+	for slot in referee.room.seats:
+		if slot>0 and referee.room.online(slot):
+			humans |= 1<<slot
+	return {"order":game.squad_world.order,"signals":signals,"motes":motes,"humans":humans}
 
 
 func for_peer(peer: int) -> Dictionary:
@@ -145,7 +151,7 @@ func for_peer(peer: int) -> Dictionary:
 			mask |= 1<<i
 		progress.append(d.progress_for_slot(SEALS[i]))
 	var result := {"rev":stamp,"epoch":referee.room.seats[slot].epoch,"time":now,"deadline":now+remaining,
-		"phase":d.phase,"winner":d.winner,"seals":mask,"progress":progress,"alive":d.alive_count,
+		"phase":d.phase,"winner":d.winner,"reason":d.outcome_reason,"seals":mask,"progress":progress,"alive":d.alive_count,
 		"socket":d.eye_socket,"aim":Vector2(game.eye_yaw,game.eye_pitch),"opening":game.socket_warning_left,
 		"actors":_poses(eye),"traps":_hazards(eye),"hunters":_hunters(),"effects":_illusions()}
 	if eye:

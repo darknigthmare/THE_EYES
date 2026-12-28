@@ -21,6 +21,16 @@ func place(controller, at: Vector3, across: Vector3) -> bool:
 		return false
 	if left.slide(Vector3.UP).distance_to(right.slide(Vector3.UP)) < 1.15 or not game.has_sight(left,right):
 		return false
+	display(game,left,right)
+	return true
+
+
+func display(controller, a: Vector3, b: Vector3) -> void:
+	game = controller
+	top_level = true
+	global_transform = Transform3D.IDENTITY
+	left = a
+	right = b
 	var arena: EyesArena = game.arena
 	for point in [left,right]:
 		pins.append(arena.sphere(point,0.12,arena.mats.amber,self))
@@ -28,7 +38,6 @@ func place(controller, at: Vector3, across: Vector3) -> bool:
 		arena.ring(point-Vector3.UP*(HEIGHT-0.04),0.22,0.26,arena.mats.amber,self)
 	filament = arena.box((left+right)*0.5,Vector3(0.034,0.034,left.distance_to(right)),arena.mats.amber,false,self)
 	filament.look_at(right)
-	return true
 
 
 func _end(at: Vector3, direction: Vector3) -> Vector3:

@@ -1,0 +1,151 @@
+extends "res://tests/test_inspection_hall.gd"
+const Fixture = preload("res://tests/direct_fixture.gd")
+const Shape = preload("res://scripts/direct/frame_shape.gd")
+const Link = preload("res://scripts/direct/link.gd")
+var fixture := Fixture.new()
+
+
+func _act(id: String, pressed := true) -> void:
+	var event := InputEventAction.new()
+	event.action = id
+	event.pressed = pressed
+	game._unhandled_input(event)
+
+
+func _room() -> void:
+	cases += 1
+	var sheet = game.ui.direct_sheet
+	_check(game.direct.link==null and not sheet.layer.visible,"offline until explicit open")
+	sheet.entry.pressed.emit()
+	_check(sheet.form.visible and sheet.layer.visible and game.direct.link.wire==null,"view does not begin a connection")
+	sheet.join_ip.text = "0.0.0.0"
+	sheet.join_code.text = "abcdef0123456789"
+	sheet.join.pressed.emit()
+	_check(game.direct.link.wire==null and "private" in sheet.status.text,"no wildcard dial")
+	sheet.back.pressed.emit()
+	_check(not sheet.layer.visible and sheet.join_code.text.is_empty(),"close masks the invite")
+	game.direct.link.queue_free()
+	game.direct.link = null
+
+
+func _schema() -> void:
+	cases += 1
+	for peer in fixture.states:
+		var slot: int = fixture.room.slot_of(peer)
+		for state in fixture.states[peer]:
+			var encoded := Link.encode(state)
+			var frame := Link.decode(encoded)
+			_check(Shape.valid(frame,slot,7),"server sends a valid state %d / %s"%[peer,frame.get("rev")])
+			_check(encoded.size()<Link.PAYLOAD,"seven-seat test fits MTU")
+			_check(not Shape.valid(frame,1 if slot==-1 else -1,7),"role cannot change midstream")
+			_check(not Shape.valid({"phase":"ended"},slot,7),"reject partial frame")
+			frame.aim = Vector2(NAN,0)
+			_check(not Shape.valid(frame,slot,7),"reject nonfinite aim")
+	var unsafe: Dictionary = fixture.states[Fixture.BODY][1].duplicate(true)
+	unsafe.traps[0][0] = 1000000000
+	_check(not Shape.valid(unsafe,1,7),"reject invalid geometry index")
+	unsafe = fixture.states[Fixture.BODY][1].duplicate(true)
+	unsafe.actors[0][0] = 6
+	_check(not Shape.valid(unsafe,1,7),"no duplicate body")
+	unsafe = fixture.states[Fixture.BODY][1].duplicate(true)
+	unsafe.hunters[0][7][0] = Vector3.INF
+	_check(not Shape.valid(unsafe,1,7),"check filament endpoints")
+	_check(Link.decode(PackedByteArray()).is_empty(),"empty datagram")
+	unsafe = {"s":"x".repeat(9000)}
+	_check(Link.encode(unsafe).is_empty(),"bounded uncompressed payload")
+
+
+func _seat(peer: int) -> void:
+	cases += 1
+	var eye := peer==Fixture.EYE
+	var wire := fixture.connect_view(game,peer)
+	var client = game.direct.replica
+	_check(client!=null and game.direct.active and game.mode==("eye" if eye else "survivor"),"playable role")
+	if client==null:
+		return
+	_check(game.director.echo_sequence.is_empty(),"no authority secret in the display director")
+	for i in client.bodies.size():
+		var body: EyesSurvivor = client.bodies[i]
+		_check(not body.is_physics_processing() and Link.Views.identity(body)==fixture.ids[i],"correct rig and no local physics")
+	_check(fixture.show(game,peer,0) and game.ui.hud.visible,"first complete frame reveals HUD")
+	_check(fixture.show(game,peer,1) and game.director.phase=="hunt","join the hunt")
+	_check(game.shadows.size()==1 and game.shadows[0].node.snare!=null and not game.shadows[0].node.snare.armed,"remote hunter with unarmed pins")
+	_check(game.powers.warned>0 and game.powers.witness!=null and game.traps[2].state=="warning","warning and double")
+	_check(fixture.show(game,peer,0) and game.director.phase=="hunt","ignore older state")
+	game._pause()
+	_check(game.ui.pause_panel.visible and not paused and game.direct.overlay and "CONTINUES" in game.ui.pause_notice.text,"private pause is local")
+	var count := wire.inputs.size()
+	_act("ability")
+	_check(count==wire.inputs.size(),"no menu command leak")
+	game._resume()
+	_check(not game.direct.overlay and not game.ui.pause_panel.visible,"resume")
+	if eye:
+		_act("choice_2")
+		_act("eye_plate")
+		_act("witness")
+		_check(wire.inputs==[["socket",1,0],["plate",0,0],["witness",0,0]],"Eye sends visible socket with intents")
+		_check(game.director.eye_socket==0,"no speculative paid switch")
+		_check(game.actors.filter(func(a): return a.visible).size()==client.last.actors.size(),"Eye renders only authorized bodies")
+	else:
+		_check(game.player==client.bodies[1] and game.player.health==73 and game.ui.squad_size==7,"own position and health")
+		_check(client.stage.signals.size()==1 and "HOST ONLY" in game.ui.squad_keys_label.text,"only host orders AI")
+		_act("ability")
+		_act("jump")
+		_act("next_ping")
+		_act("ping")
+		_check(wire.inputs==[["ability",0,0],["jump",0,0],["signal",1,0]],"named survivor actions")
+	_check(fixture.show(game,peer,2) and game.director.relay_progress>0.50,"cosmetic rewind cannot decrease server progress")
+	_check(game.shadows[0].node.snare.armed and game.powers.dark_left>0 and game.traps[2].state=="active","live filament and sector")
+	if not eye:
+		_check(game.echo_open and game.ui.echo_panel.visible and game.echo_showing,"operator receives the current cue")
+		count = wire.inputs.size()
+		game._echo_input(2)
+		_check(wire.inputs.size()==count,"no early answer")
+	_check(fixture.show(game,peer,3),"post-teaching frame")
+	_check(game.shadows.is_empty() and not game.powers.rim.visible and game.powers.witness==null and game.traps[2].state=="idle","effects expire without a local simulation")
+	if not eye:
+		game._echo_input(1)
+		_check(wire.inputs.back()[0]=="echo" and wire.inputs.back()[2]==client.cue[0],"answer includes the attempt")
+	_check(fixture.show(game,peer,4),"relay frame")
+	if not eye:
+		_check(not game.echo_open and not game.ui.echo_panel.visible,"server ends the cue")
+		game.controls.options.toggle_interact = false
+		Input.action_press("interact")
+		_act("interact")
+		client.tick(0.1)
+		_check(wire.pulses==[client.last.own.lease],"heartbeat spends the right lease")
+		Input.action_release("interact")
+		_act("interact",false)
+		_check(wire.inputs.back()[0]=="stop" and not client.channeling,"release")
+	_check(fixture.show(game,peer,5) and game.direct.finished and game.ui.result_panel.visible,"shared terminal view")
+	_check(game.report.is_empty() and "NO REWARDS" in game.ui.result_stats.text and not game.ui.continue_button.visible,"no campaign write")
+	game._return_to_menu()
+	_check(not game.direct.active and game.player.is_physics_processing(),"restore offline controller")
+	wire.queue_free()
+	game.direct.link = null
+	await process_frame
+
+
+func _run() -> void:
+	game = MAIN_SCENE.instantiate()
+	root.add_child(game)
+	await process_frame
+	game.qa_capture = "private-test"
+	game.qa_done = true
+	_room()
+	await fixture.stage(game)
+	_schema()
+	await _seat(Fixture.BODY)
+	await _seat(Fixture.EYE)
+	game.start_match("survivor","Veil","standard",13)
+	_check(game.player.camera.current and game.player.active and game.player.is_physics_processing() and not game.direct.active,"offline after visiting both roles")
+	game._pause()
+	_check(paused,"offline pause still freezes the simulation")
+	game._resume()
+	game._return_to_menu()
+	game.soundscape.stop_all()
+	game.queue_free()
+	await process_frame
+	await process_frame
+	print("Private player views: %d cases, %d assertions, %d failures"%[cases,assertions,failures])
+	quit(1 if failures>0 else 0)

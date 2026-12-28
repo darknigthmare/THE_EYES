@@ -80,15 +80,19 @@ func issue(power: String, at: Vector3) -> bool:
 		count += 1
 		game.soundscape.play_at("witness",at,0.92,-13)
 	else:
-		zone = at
-		rim.global_position = zone+Vector3.UP*0.04
-		rim.material_override = game.arena.mats.amber
-		rim.show()
-		spare.global_position = zone+Vector3.UP*0.52
-		spare.show()
-		warned = WARNING
-		game.soundscape.play_at("tension",zone,0.76,-12)
+		warn(at)
 	return true
+
+
+func warn(at: Vector3) -> void:
+	zone = at
+	rim.global_position = zone+Vector3.UP*0.04
+	rim.material_override = game.arena.mats.amber
+	rim.show()
+	spare.global_position = zone+Vector3.UP*0.52
+	spare.show()
+	warned = WARNING
+	game.soundscape.play_at("tension",zone,0.76,-12)
 
 
 func consider(observed: EyesSurvivor) -> bool:

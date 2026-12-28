@@ -1,6 +1,11 @@
 # THE EYES — network and persistence contracts
 
-**Status:** specified for the future UE5 build. The Godot v0.3 scope remains local: Solo Survivor, human Eye and Survivor Squad with one human plus four AI allies. It does not provide a lobby server, internet matchmaking, replicated clients, reconnect or cross-platform accounts. This document makes those future features concrete enough to implement and test without implying they already exist. The squad's exact authority and proposed Blueprint request/lease recipes are in [Squad Implementation](SQUAD_IMPLEMENTATION.md).
+**Implementation status** · The Godot build includes an opt-in
+[First Observance private playtest](PRIVATE_ROOM.md) for trusted local networks.
+It exercises host authority, role-filtered views and seat recovery. The UE5
+Blueprint architecture, platform-authenticated tickets, online services and
+public session policy below remain design targets. For squad rules, see
+[Squad Implementation](SQUAD_IMPLEMENTATION.md).
 
 ## 1. Session model
 

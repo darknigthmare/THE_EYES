@@ -44,19 +44,20 @@ def verify(role, log, code):
     print(next(line for line in log.splitlines() if line.startswith("PRIVATE_OK ")))
 
 
-def check(godot, work, logs):
+def check(godot, work, logs, scene):
     logs.mkdir(parents=True, exist_ok=True)
     port = local_port()
     invite = work / "invite"
     peers = {}
-    deadline = time.monotonic() + 80
+    deadline = time.monotonic() + (130 if scene else 80)
+    script = "play_room" if scene else "play_direct"
 
     def start(role, delay=0):
         home = work / role
         home.mkdir()
         env = dict(os.environ, XDG_DATA_HOME=str(home), APPDATA=str(home))
         command = [godot, "--headless", "--audio-driver", "Dummy",
-                   "--path", str(ROOT / "game"), "--script", "res://tests/play_direct.gd",
+                   "--path", str(ROOT / "game"), "--script", f"res://tests/{script}.gd",
                    "--", role, port, str(invite), str(delay)]
         with (logs / f"{role}.log").open("wb") as stream:
             peers[role] = subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT, env=env)
@@ -98,9 +99,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default=os.environ.get("GODOT_BIN", "godot"))
     parser.add_argument("--logs", type=Path, help="Keep logs without the invite or return tickets.")
+    parser.add_argument("--scene", action="store_true", help="Exercise menu, live input and results on every peer.")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="observance-") as work:
-        check(args.godot, Path(work), args.logs or Path(work) / "logs")
+        check(args.godot, Path(work), args.logs or Path(work) / "logs", args.scene)
     print("Private loopback session passed.")
 
 

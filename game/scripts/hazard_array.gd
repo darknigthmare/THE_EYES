@@ -142,7 +142,7 @@ func animate(index: int) -> void:
 	rigs[index].animate(active,1.0-clampf(t.left/total,0.0,1.0))
 
 
-func fire(index: int) -> void:
+func fire(index: int, apply_effect := true) -> void:
 	var t: Dictionary = game.traps[index]
 	var key: String = t.get("kind","needles")
 	var point: Vector3 = game.trap_points[index]
@@ -151,7 +151,7 @@ func fire(index: int) -> void:
 		animate(index)
 	game.soundscape.play_at(SOUNDS[key],point)
 	game.arena.spray(point+Vector3.UP*0.35,Color("f49e58") if key!="siphon" else Color("98a9af"),0.55)
-	if key=="rewind" and not t.fired:
+	if apply_effect and key=="rewind" and not t.fired:
 		t.fired = true
 		var lost: float = game.director.rewind_relay()
 		game.ui.toast("Rewind stopped at the last bank." if lost==0.0 else "Clutch reversed %.1fs of unbanked work."%lost,2.2)

@@ -1,0 +1,123 @@
+extends RefCounted
+## Check bounded server data before indexing client-side arrays or updating transforms.
+const Room = preload("res://scripts/direct/room.gd")
+const Views = preload("res://scripts/direct/projection.gd")
+const Kit = preload("res://scripts/field_kit.gd")
+
+
+static func _num(value) -> bool:
+	return (value is float or value is int) and is_finite(value) and absf(value)<1.0e7
+
+
+static func _point(value) -> bool:
+	return value is Vector3 and value.is_finite() and value.length_squared()<1.0e6
+
+
+static func _angle(value) -> bool:
+	return value is Vector2 and value.is_finite()
+
+
+static func _index(value, count: int) -> bool:
+	return value is int and value>=0 and value<count
+
+
+static func _row(value, size_value: int) -> bool:
+	return value is Array and value.size()==size_value
+
+
+static func _world(data: Dictionary) -> bool:
+	if not data.traps is Array or data.traps.size()>EyesArena.TRAP_POSITIONS.size():
+		return false
+	for row in data.traps:
+		if not _row(row,4) or not _index(row[0],EyesArena.TRAP_POSITIONS.size()) or not _index(row[1],Views.PLATES.size()):
+			return false
+		if not _num(row[2]) or not _index(row[3],Views.Hazard.ORDER.size()):
+			return false
+	if not data.hunters is Array or data.hunters.size()>2:
+		return false
+	for row in data.hunters:
+		if not _row(row,9) or not _index(row[0],Views.Hunter.KINDS.size()) or not _point(row[1]):
+			return false
+		if not _num(row[2]) or not _num(row[3]) or not row[4] is String or not _num(row[5]) or not _num(row[6]) or not row[8] is int:
+			return false
+		var pins = row[7]
+		if not _row(pins,0) and (not _row(pins,3) or not _point(pins[0]) or not _point(pins[1]) or not pins[2] is bool or pins[0].distance_to(pins[1])<0.25):
+			return false
+	if not data.effects is Dictionary:
+		return false
+	if data.effects.has("dark"):
+		var cut = data.effects.dark
+		if not _row(cut,3) or not _point(cut[0]) or not _num(cut[1]) or not _num(cut[2]):
+			return false
+	if data.effects.has("witness"):
+		var w = data.effects.witness
+		if not _row(w,5) or not _point(w[0]) or not _num(w[1]) or not _num(w[2]) or not _num(w[3]) or not _index(w[4],8):
+			return false
+	return true
+
+
+static func _eye(view) -> bool:
+	if not view is Dictionary or not _num(view.get("energy")) or not _num(view.get("terror")) or not view.get("rage") is bool:
+		return false
+	var cmd = view.get("commands")
+	if not cmd is Dictionary or not cmd.has_all(["phase","species","recovery","kind","rewind","trap","mark","summon","witness","blackout"]):
+		return false
+	if not cmd.get("cooldowns") is Dictionary or not _num(cmd.recovery) or cmd.species not in Views.Hunter.KINDS:
+		return false
+	for id in cmd.cooldowns:
+		if not _num(cmd.cooldowns[id]):
+			return false
+	return (cmd.kind=="" or cmd.kind in Views.Hazard.ORDER) and cmd.trap is String and cmd.summon is String
+
+
+static func _survivor(team, own, count: int) -> bool:
+	if not team is Dictionary or not own is Dictionary or team.get("order") not in ["follow","work","hold"] or not _index(team.get("humans"),128):
+		return false
+	if not team.get("signals") is Array or not team.get("motes") is Array or team.signals.size()>count or team.motes.size()>3:
+		return false
+	for row in team.signals:
+		if not _row(row,4) or not _index(row[0],count) or not _point(row[1]) or not _index(row[2],Kit.PINGS.size()) or not _num(row[3]):
+			return false
+	for row in team.motes:
+		if not _row(row,2) or not _index(row[0],3) or not _point(row[1]):
+			return false
+	for id in ["hp","stamina","gaze","ability","power","protected","marked","bleed","rescue","seconds","signal","siphon","thread"]:
+		if not _num(own.get(id)):
+			return false
+	if not own.get("seen") is bool or not own.get("cargo") is int or own.cargo not in [-1,0,1,2] or not own.get("lease") is int:
+		return false
+	if not own.get("alarm") is Dictionary or not own.get("hunter") is Dictionary or own.get("work") not in ["","exit","rescue","relay"]:
+		return false
+	var cue = own.get("echo")
+	if _row(cue,0):
+		return true
+	return _row(cue,4) and cue[0] is int and cue[1] in [-1,0,1,2,3] and cue[2] is int and _index(cue[3],5)
+
+
+static func valid(data: Dictionary, slot: int, count: int) -> bool:
+	if not data.has_all(["time","deadline","phase","winner","reason","seals","progress","alive","socket","aim","opening","actors","traps","hunters","effects"]):
+		return false
+	if data.phase not in Views.PHASES or data.winner not in ["","eye","survivors"] or not data.reason is String or not _index(data.seals,8):
+		return false
+	if not _index(data.alive,count+1) or not _num(data.time) or not _num(data.deadline) or not _index(data.socket,4) or not _num(data.opening) or not _angle(data.aim):
+		return false
+	if not data.progress is PackedFloat32Array or data.progress.size()!=3:
+		return false
+	for value in data.progress:
+		if not is_finite(value) or value<0 or value>1:
+			return false
+	var eye := slot==Room.EYE
+	if not data.actors is Array or data.actors.size()>count or not eye and data.actors.size()!=count:
+		return false
+	var seen := {}
+	for entry in data.actors:
+		if not _row(entry,5 if eye else 6) or not _index(entry[0],count) or seen.has(entry[0]):
+			return false
+		seen[entry[0]] = true
+		if not _point(entry[1]) or not _point(entry[2]) or not _angle(entry[3]) or not _index(entry[4],64) or (not eye and not _point(entry[5])):
+			return false
+	if not _world(data):
+		return false
+	if eye:
+		return not data.has("own") and not data.has("team") and _eye(data.get("eye"))
+	return not data.has("eye") and _survivor(data.get("team"),data.get("own"),count)

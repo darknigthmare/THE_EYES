@@ -1,0 +1,524 @@
+extends RefCounted
+## Only the host advances gameplay. This view reuses the chamber, local
+## controls, rig, captions and HUD while interpolating permitted transforms.
+const Link = preload("res://scripts/direct/link.gd")
+const Shape = preload("res://scripts/direct/frame_shape.gd")
+const Stage = preload("res://scripts/direct/stage_view.gd")
+const Kit = preload("res://scripts/field_kit.gd")
+const Hazards = preload("res://scripts/hazard_array.gd")
+const MOVEMENT := 1.0/18.0
+const HEARTBEAT := 0.21
+var game
+var link: Link
+var stage := Stage.new()
+var slot := 0
+var eye := false
+var bodies: Array[EyesSurvivor] = []
+var last := {}
+var poses := {}
+var idle := 0.0
+var refresh := 0.0
+var pulse := 0.0
+var channeling := false
+var cue := []
+var last_repeat := 0
+var local_order := 0
+
+
+func configure(controller, transport: Link, ids: PackedByteArray) -> bool:
+	game = controller
+	link = transport
+	stage.game = game
+	if ids.size() not in [5,6,7] or not link.seat.get("slot") is int or ids.size()!=link.seat.get("count"):
+		return false
+	slot = link.seat.slot
+	eye = slot==Link.Room.EYE
+	if not eye and (slot<1 or slot>=ids.size()):
+		return false
+	for id in ids:
+		if id>=8:
+			return false
+	# A presentation-only seed. No client receives the host's sequence.
+	var data := Link.Room.rules(ids.size(),1)
+	if eye:
+		data.eye = "human"
+		data.recovery = "final"
+	var identity := 0 if eye else ids[slot]
+	var roles := EyesSurvivor.ARCHETYPES.keys()
+	if not game.start_observance(data,roles[identity%4],identity>=4).is_empty():
+		return false
+	bodies.assign(game.actors)
+	if not eye:
+		bodies[0] = bodies[slot]
+		bodies[slot] = game.player
+		game.guidance = null
+		game.kit.rack.hide()
+	for i in ids.size():
+		var a: EyesSurvivor = bodies[i]
+		var role: String = roles[ids[i]%4]
+		var other: bool = ids[i]>=4
+		if i!=slot and Link.Views.identity(a)!=ids[i]:
+			a.reset_body(a.global_position,role,true,other)
+		a.set_physics_process(false)
+		a.hide()
+		a.eliminated = true
+	if eye:
+		game.eye_camera.current = true
+	else:
+		game.player.camera.current = true
+		game.player.can_crawl = true
+	game.director.echo_sequence.clear()
+	game.strategy = null
+	game.director.trial_set.set_live(false)
+	game.ui.hud.hide()
+	return true
+
+
+func close() -> void:
+	game.player.set_physics_process(true)
+	game.ui._refresh_bindings()
+	game.ui._exit_overlays()
+	game.controls.clear()
+	poses.clear()
+	bodies.clear()
+
+
+func apply(data: Dictionary) -> bool:
+	if not Shape.valid(data,slot,bodies.size()):
+		return false
+	if not last.is_empty() and (data.rev<=last.rev or data.time<last.time):
+		return true
+	var first := last.is_empty()
+	var d: TrialDirector = game.director
+	idle = 0.0
+	game.elapsed = data.time
+	d.phase = data.phase
+	d.winner = data.winner
+	d.outcome_reason = data.reason
+	d.alive_count = data.alive
+	d.motes_delivered = roundi(data.progress[0]*3)
+	d.echo_index = roundi(data.progress[1]*4)
+	d.relay_progress = data.progress[2]
+	if not first and data.socket!=last.socket:
+		game.soundscape.play("blink",1,-15)
+		game.arena.pulse_iris(data.socket)
+	if first or data.socket!=last.socket:
+		game._set_socket(data.socket,true)
+	if first or not eye or data.socket!=last.socket:
+		game.eye_yaw = data.aim.x
+		game.eye_pitch = data.aim.y
+		game._update_eye_rotation()
+	game.socket_warning_left = data.opening
+	if eye:
+		d.energy = data.eye.energy
+		d.terror = data.eye.terror
+		d.rage = data.eye.rage
+		d.cooldowns = data.eye.commands.cooldowns.duplicate()
+		game.summon_kind = Link.Views.Hunter.KINDS.find(data.eye.commands.species)
+		if not first and last.eye.energy<100.0 and d.energy>=100.0:
+			game.soundscape.play("capacitor",1.0,-14.0)
+	for i in 3:
+		var id: String = Link.Views.SEALS[i]
+		var done := bool(data.seals&(1<<i))
+		if done and not d.seals[id]:
+			game.arena.set_seal(id,true)
+			if not first:
+				game.soundscape.play("seal",1,-10)
+				game.ui.toast(game.ui.trial_name(id)+" — seal broken.",3)
+				game.arena.spray(EyesArena.STATIONS[id]+Vector3.UP*2,Color("89d8c5"),0.65)
+		d.seals[id] = done
+	if first or data.progress[0]!=last.progress[0]:
+		for i in d.motes_delivered:
+			game.arena.receivers[i].material_override = game.arena.mats.cyan
+		if not first:
+			game.soundscape.play("deposit",1.0,-12)
+	if not first and data.progress[2]>last.progress[2]:
+		game.arena.relay_wheel.rotation.z += (data.progress[2]-last.progress[2])*TrialDirector.RELAY_SECONDS*2.0
+		if floori(data.progress[2]*3)>floori(last.progress[2]*3):
+			game.soundscape.play("checkpoint",1.0,-12)
+	if first or data.phase!=last.phase:
+		game.arena.open_exit(data.phase=="escape" or data.seals==7)
+		if data.phase=="escape":
+			game.ui.toast("The north door is open.",5)
+			game.soundscape.play("exit",1,-7)
+		elif data.phase=="hunt":
+			game.ui.toast("The observance begins.",3)
+	_actors(data)
+	if not eye:
+		_own(data.own,first)
+		_symbol(data.own.echo)
+	stage.apply(data,bodies)
+	last = data
+	_clock()
+	game.ui.hud.show()
+	if data.phase=="ended":
+		game._end_match({"winner":d.winner,"reason":d.outcome_reason})
+	return true
+
+
+func _actors(data: Dictionary) -> void:
+	var visible := {}
+	for entry in data.actors:
+		var index: int = entry[0]
+		var body := bodies[index]
+		visible[index] = entry
+		if not poses.has(index) or body.global_position.distance_squared_to(entry[1])>9.0:
+			body.global_position = entry[1]
+			body.rotation.y = entry[3].x
+			body.pitch = entry[3].y
+			body.head.rotation.x = body.pitch
+		var bits: int = entry[4]
+		if body.downed!=bool(bits&2):
+			body.set_downed(bool(bits&2))
+			game.soundscape.play_at("hurt" if body.downed else "recover",entry[1],1.0,-14)
+		body.crouching = bool(bits&1)
+		body.eliminated = bool(bits&4)
+		body.guarding = bool(bits&8)
+		body.carrying = 0 if bits&16 else -1
+		body.under_care = bool(bits&32)
+		body.visible = not body.eliminated
+		body.active = body.visible
+		body.velocity = entry[2]
+		if not eye:
+			var row: Dictionary = game.squad_world.state.members[body.get_instance_id()]
+			row.state = "eliminated" if body.eliminated else "downed" if body.downed else "alive"
+			row.bleed_left = entry[5].y
+			row.revive_progress = entry[5].z
+			body.health = entry[5].x
+	for index in bodies.size():
+		if not visible.has(index):
+			bodies[index].eliminated = true
+			bodies[index].hide()
+	poses = visible
+	if not eye:
+		game.squad_world.order = data.team.order
+		for bot in game.bots:
+			var id := bodies.find(bot.actor)
+			bot.task = "host" if id==0 else "partner" if data.team.humans&(1<<id) else "AI"
+
+
+func _own(own: Dictionary, first: bool) -> void:
+	var body: EyesSurvivor = game.player
+	body.health = own.hp
+	body.stamina = own.stamina
+	body.gaze = own.gaze
+	body.carrying = own.cargo
+	body.ability_cooldown = own.ability
+	body.ability_left = own.power
+	body.respawn_shield = own.protected
+	body.siphon_left = own.siphon
+	body.thread_left = own.thread
+	body.aiding = own.work=="rescue"
+	body.controls_locked = game.direct.overlay or not own.echo.is_empty()
+	game.marked_until[body.get_instance_id()] = game.elapsed+own.marked
+	game.player_seen = own.seen
+	game.kit.next_ping = own.signal
+	if body.downed or body.eliminated:
+		game.kit.beam.hide()
+		channeling = false
+		game.controls.latched.clear()
+	if first:
+		return
+	if last.own.hp>own.hp:
+		body.impact_left = 0.32
+		game.soundscape.play("hurt")
+	if last.own.gaze<67 and own.gaze>=67:
+		game.soundscape.play_at("iris",game.eye_origin(),0.89,-13)
+	if own.seen!=last.own.seen:
+		game.soundscape.play("sight" if own.seen else "hidden",1.0,-17)
+	if last.own.cargo<0 and own.cargo>=0:
+		game.soundscape.play("pickup")
+	if last.own.lease>0 and own.lease==0:
+		channeling = false
+		game.controls.latched.erase("interact")
+
+
+func _symbol(value: Array) -> void:
+	if value==cue:
+		return
+	var before := cue
+	cue = value
+	if cue.is_empty():
+		game.echo_open = false
+		game.echo_showing = false
+		game.ui.echo_panel.hide()
+		game.arena.show_echo(-1)
+		if not game.direct.overlay:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
+	if before.is_empty():
+		game.controls.clear()
+		channeling = false
+		game.echo_open = true
+		if not game.direct.overlay:
+			game.ui.echo_panel.show()
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	game.echo_showing = cue[2]<4
+	var note := "Watch the sequence." if cue[2]<0 else "OBSERVE  %d / 4"%(cue[2]+1)
+	if not game.echo_showing:
+		note = "Repeat with 1–4. R replays. E steps away.    %d / 4"%cue[3]
+	game.arena.show_echo(cue[1])
+	game.ui.show_echo_step(cue[1],note,not game.echo_showing)
+	if cue[1]>=0:
+		game.soundscape.play("echo",1.0+cue[1]*0.16,-12)
+
+
+func _clock() -> void:
+	var d: TrialDirector = game.director
+	var left := maxf(0.0,last.deadline-last.time-minf(idle,0.5))
+	if d.phase=="preparation":
+		d.grace_left = left
+	elif d.phase=="hunt":
+		d.time_left = left
+	elif d.phase=="escape":
+		d.escape_left = left
+
+
+func input(event: InputEvent) -> void:
+	if last.is_empty() or game.direct.overlay or idle>2.0:
+		return
+	if eye:
+		_eye_input(event)
+		return
+	var actor: EyesSurvivor = game.player
+	if actor.eliminated:
+		game._spectator_input(event)
+		return
+	if not cue.is_empty():
+		var glyph: int = game.controls.choice(event)
+		if glyph>=0:
+			echo("echo",glyph)
+		elif event.is_action_pressed("reverse"):
+			echo("repeat")
+		elif event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
+			echo("leave")
+		return
+	if event.is_action_pressed("ping"):
+		ping(1 if actor.downed else game.kit.ping_index)
+		return
+	if actor.downed or event is InputEventMouseMotion:
+		return
+	game.controls.latch(event,actor.global_position)
+	if event.is_action_pressed("next_ping"):
+		game.kit.ping_index = (game.kit.ping_index+1)%Kit.PINGS.size()
+		game.ui.toast("P   /   "+Kit.PINGS[game.kit.ping_index],1.6)
+	elif event.is_action_pressed("interact"):
+		if channeling and not actor.held("interact") and last.own.lease>0:
+			release()
+			return
+		local_order = link.send_action("use")
+		channeling = true
+		pulse = 0.0
+		game.gloves.action_left = 0.46
+	elif event.is_action_released("interact") and not actor.held("interact"):
+		release()
+	elif event.is_action_pressed("jump"):
+		link.send_action("jump")
+	elif event.is_action_pressed("ability"):
+		link.send_action("ability")
+	elif event.is_action_pressed("drop"):
+		link.send_action("drop")
+	elif event.is_action_pressed("lamp"):
+		game.kit.toggle_lamp()
+	elif event.is_action_pressed("dress") or event.is_action_pressed("tool") or event.is_action_pressed("take_tool"):
+		game.ui.toast("This seat carries a lamp and a guard. The host manages supplies.",2.2)
+	elif event.is_action_pressed("squad_work") or event.is_action_pressed("squad_follow") or event.is_action_pressed("squad_hold"):
+		game.ui.toast("The host gives orders. Send a team signal instead.",2.0)
+
+
+func _eye_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+			game._look_as_eye(event.relative*0.0022*game.ui.settings.sensitivity)
+		return
+	var index: int = game.controls.choice(event)
+	if index>=0:
+		link.send_action("socket",index)
+	elif event.is_action_pressed("view_next"):
+		link.send_action("socket",(last.socket+1)%4)
+	elif event.is_action_pressed("view_prev"):
+		link.send_action("socket",(last.socket+3)%4)
+	else:
+		var bindings := {"eye_plate":"plate","eye_focus":"focus","ability":"summon","witness":"witness",
+			"blackout":"blackout","mechanism":"mechanism","reverse":"cycle"}
+		for id in bindings:
+			if event.is_action_pressed(id):
+				link.send_action(bindings[id],last.socket)
+				break
+
+
+func release() -> void:
+	if channeling:
+		link.send_action("stop")
+	channeling = false
+	game.controls.latched.erase("interact")
+
+
+func echo(action: String, glyph := 0) -> void:
+	if cue.is_empty() or game.direct.overlay or (game.echo_showing and action=="echo") or idle>2.0:
+		return
+	link.send_action(action,glyph,cue[0])
+
+
+func ping(id: int) -> void:
+	if not eye and id>=0 and id<Kit.PINGS.size() and not game.player.eliminated:
+		link.send_action("signal",1 if game.player.downed else id)
+
+
+func reply(action: String, reason: String, id: int) -> void:
+	if action=="use" and id==local_order and reason!=Link.Referee.SUCCESS:
+		channeling = false
+		game.controls.latched.erase("interact")
+	if reason!=Link.Referee.SUCCESS:
+		game.ui.toast(reason,2.1)
+		if action=="echo" and not cue.is_empty():
+			game.ui.show_echo_step(-1,reason,not game.echo_showing)
+			game.soundscape.play("fail",1,-14)
+		return
+	match action:
+		"ability":
+			game.soundscape.play("recover" if game.player.archetype=="Keeper" else "pickup",0.8)
+		"echo":
+			game.soundscape.play("echo",1.14,-12)
+		"drop":
+			game.soundscape.play("drop")
+		"focus":
+			game.soundscape.play("sight",1.1,-13)
+
+
+func _send(delta: float) -> void:
+	refresh -= delta
+	pulse -= delta
+	var a: EyesSurvivor = game.player
+	if not eye:
+		game.controls.expire(a.global_position,delta)
+		if channeling and not a.held("interact"):
+			release()
+		if channeling and pulse<=0 and last.own.lease>0:
+			pulse = HEARTBEAT
+			link.send_heartbeat(last.own.lease)
+	if refresh>0:
+		return
+	refresh = maxf(0.0,refresh+MOVEMENT)
+	var flags := 0
+	var motion := Vector2.ZERO
+	var aim := Vector2(game.eye_yaw,game.eye_pitch) if eye else Vector2(a.rotation.y,a.pitch)
+	aim.x = wrapf(aim.x,-PI,PI)
+	if not eye and not game.direct.overlay and not a.eliminated and not game.echo_open:
+		motion = a.move_input().limit_length(1.0)
+		if not a.downed:
+			flags = int(a.held("sprint")) | int(a.held("crouch"))<<1 | int(a.held("shield"))<<2
+	link.send_motion(motion,aim,flags,last.socket)
+
+
+func _animate(delta: float) -> void:
+	for id in poses:
+		var body := bodies[id]
+		if body.eliminated:
+			continue
+		var row: Array = poses[id]
+		var blend := 1.0-exp(-delta*(31.0 if id==slot else 19.0))
+		var length := body.global_position.distance_to(row[1])*blend
+		body.global_position = body.global_position.lerp(row[1],blend)
+		if id!=slot:
+			body.rotation.y = lerp_angle(body.rotation.y,row[3].x,blend)
+			body.head.rotation.x = lerpf(body.head.rotation.x,row[3].y,blend)
+		var y := 0.55 if body.downed else 0.9 if body.crouching else EyesSurvivor.EYE_HEIGHT
+		if not body.downed and absf(body.velocity.y)<0.6:
+			body.bob_time += length*1.8
+			body.step_accumulator += length
+			if id==slot and not body.motion_reduced:
+				y += sin(body.bob_time)*0.025*game.controls.options.bob
+			if body.step_accumulator>(2.4 if body.crouching else 2.0):
+				body.step_accumulator = 0.0
+				var loud := 0.12 if body.crouching else 0.95 if body.velocity.length()>4.6 else 0.42
+				game.soundscape.footfall(body,loud*body.params.noise,game.elapsed)
+		body.head.position.y = lerpf(body.head.position.y,y,minf(1.0,delta*10.0))
+		if id==slot:
+			body._camera_motion(delta,body.velocity.dot(body.transform.basis.x)*0.22)
+	if not eye:
+		game._update_spectator()
+
+
+func tick(delta: float) -> void:
+	idle += delta
+	if idle>2.0 and idle-delta<=2.0:
+		game.ui.toast("No recent signal. Waiting for the host…",6)
+		release()
+	if last.is_empty() or idle>2.0:
+		return
+	_clock()
+	_send(delta)
+	game.soundscape.captions.tick(delta)
+	game.picture.step(game,delta)
+	_animate(delta)
+	stage.tick(delta)
+	game.arena.eyes[last.socket].look_at(game.socket_points[last.socket]+game.eye_forward*15.0)
+	if not eye:
+		var player: EyesSurvivor = game.player
+		game.gloves.step(player,delta,player.carrying>=0,player.aiding,game.echo_open or player.eliminated)
+		game.soundscape.set_exertion(0.0 if player.downed or player.eliminated else 1.0-player.stamina/player.params.stamina)
+		game.soundscape.observe_player(delta,player,game.player_seen,last.phase=="hunt" and not game.echo_open)
+		if game.kit.beam.visible:
+			game.kit.battery = maxf(0.0,game.kit.battery-delta)
+			if game.kit.battery<=0:
+				game.kit.beam.hide()
+		elif game.kit.battery<Kit.LIGHT_TIME and game.kit.at_rack():
+			game.kit.battery = minf(Kit.LIGHT_TIME,game.kit.battery+delta*12.0)
+
+
+func kit_text() -> String:
+	if eye or game.player.eliminated or game.echo_open:
+		return ""
+	var name: String = "Need help" if game.player.downed else Kit.PINGS[game.kit.ping_index]
+	return "P  %s  %s\nL  Lamp %ds     U  Guard"%[name,"%ds"%ceili(last.own.signal) if last.own.signal>0 else "Ready",ceili(game.kit.battery)]
+
+
+func hunter_alert() -> Dictionary:
+	return {} if eye or last.is_empty() else last.own.hunter
+
+
+func trap_alert() -> Dictionary:
+	return {} if eye or last.is_empty() else last.own.alarm
+
+
+func command_hint() -> String:
+	var cmd: Dictionary = last.eye.commands
+	if last.phase=="preparation":
+		return "PREPARATION    /    Wait for the chamber to open."
+	if cmd.mark:
+		return "[ RMB ]    Focus on survivor"
+	if cmd.kind!="":
+		return "%s   /   %s\nG   Change mechanism    ·    LMB   Trigger"%[Hazards.NAMES[cmd.kind].to_upper(),cmd.trap.to_upper()]
+	return "Look for movement. Switch sockets with 1–4."
+
+
+func _prompt() -> String:
+	var actor: EyesSurvivor = game.player
+	var at := actor.global_position
+	if actor.eliminated:
+		return game.active_hint
+	if last.phase=="preparation":
+		return "PRIVATE ROOM    /    Find cover and plan your route."
+	if game.squad_world.nearby_downed(actor)!=null or last.own.work=="rescue":
+		return "[ HOLD E ]    Stay still to rescue your ally."
+	if at.distance_to(EyesArena.EXIT_POSITION)<3.15 and last.phase=="escape":
+		return "[ HOLD E ]    Pass through the door    %.1f / 1.5 s"%last.own.seconds
+	if not game.director.seals.relay and at.distance_to(EyesArena.STATIONS.relay)<3:
+		return "[ HOLD E ]    Charge the Relay"
+	if not game.director.seals.echoes and at.distance_to(EyesArena.STATIONS.echoes)<3:
+		return "[ E ]    Listen to the Echoes"
+	if actor.carrying>=0 and at.distance_to(EyesArena.STATIONS.silent)<3:
+		return "[ E ]    Deliver the whisper"
+	for row in last.team.motes:
+		if actor.carrying<0 and at.distance_to(row[1])<2.8:
+			return "[ E ]    Gather the whisper"
+	return ""
+
+
+func hud() -> void:
+	if last.is_empty() or last.phase=="ended":
+		return
+	if not eye:
+		game.active_hint = _prompt()
+	game._update_hud()

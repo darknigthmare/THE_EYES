@@ -80,6 +80,13 @@ jobs:
               raise SystemExit(1)
           print(f'::notice::{len(suites)} headless suites and {matches} realm matches passed')
           PY
+      - name: Exercise private invitations, play and return over loopback
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GODOT_BIN="$RUNNER_TEMP/eyes-godot/Godot_v4.7.2-stable_linux.x86_64"
+          python3 tools/check_direct.py --logs "$RUNNER_TEMP/eyes-verification-logs/transport"
+          python3 tools/check_direct.py --scene --logs "$RUNNER_TEMP/eyes-verification-logs/private-room"
       - name: Verify native presentation and render the Workshop and observatory
         shell: bash
         env:

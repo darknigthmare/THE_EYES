@@ -2,6 +2,7 @@ extends Node3D
 ## The playable local slice. TrialDirector owns match authority; this scene
 ## verifies world interactions, simulates physical actors and presents feedback.
 
+var direct := preload("res://scripts/direct/session.gd").new()
 const Strategy = preload("res://scripts/eye_strategy.gd")
 var strategy: Strategy
 const Powers = preload("res://scripts/eye_powers.gd")
@@ -149,6 +150,9 @@ func _ready() -> void:
 	ui = EyesInterface.new()
 	ui.bindings = controls
 	add_child(ui)
+	direct.name = "PrivateSession"
+	add_child(direct)
+	direct.configure(self)
 	ui.shortcuts.chosen.connect(_quick_choice)
 	ui.start_requested.connect(_start_from_menu)
 	ui.register_requested.connect(_open_register)
@@ -572,6 +576,7 @@ func _cleanup_match() -> void:
 	player.team_id = 0
 
 func _return_to_menu() -> void:
+	direct.stop()
 	get_tree().paused = false
 	mode = "menu"
 	session_mode = "menu"
@@ -587,6 +592,7 @@ func _resume() -> void:
 		return
 	_release_gameplay_input()
 	ui.pause_panel.hide()
+	direct.toggle_menu(false)
 	get_tree().paused = false
 	if echo_open:
 		ui.echo_panel.show()
@@ -599,10 +605,13 @@ func _pause() -> void:
 	ui.echo_panel.hide()
 	if trial_world != null:
 		trial_world.cancel_all()
-	if squad_world != null:
-		squad_world.state.set_live(false)
-		squad_world.player_rescuing = false
-	get_tree().paused = true
+	if direct.active:
+		direct.toggle_menu(true)
+	else:
+		if squad_world != null:
+			squad_world.state.set_live(false)
+			squad_world.player_rescuing = false
+		get_tree().paused = true
 	ui.pause_panel.show()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -615,7 +624,9 @@ func _quick_choice(action: String) -> void:
 		return
 	if action.begins_with("signal_"):
 		var index := int(action.trim_prefix("signal_"))
-		if kit!=null and index>=0 and index<kit.PINGS.size():
+		if direct.replica!=null:
+			direct.replica.ping(index)
+		elif kit!=null and index>=0 and index<kit.PINGS.size():
 			kit.ping_index = index
 			kit.mark_world()
 		return
@@ -631,7 +642,7 @@ func _quick_choice(action: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if mode == "menu" or director == null or director.phase == "ended":
 		return
-	if not controls.dispatch(event):
+	if direct.overlay or not controls.dispatch(event):
 		return
 	if event.is_action_pressed("pause"):
 		if echo_open:
@@ -649,6 +660,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("map") and not echo_open:
 		ui.minimap.visible = not ui.minimap.visible
 		get_viewport().set_input_as_handled()
+		return
+	if direct.replica!=null:
+		direct.replica.input(event)
 		return
 	if mode == "eye":
 		if powers!=null and event.is_action_pressed("mechanism"):
@@ -751,12 +765,18 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if mode == "menu" or director == null or director.phase == "ended" or get_tree().paused:
 		return
-	_pad_look(delta)
+	if not direct.overlay:
+		_pad_look(delta)
+	if direct.replica!=null:
+		direct.replica.tick(delta)
+		return
 	soundscape.captions.tick(delta)
 	soundscape.set_exertion(1.0-player.stamina/player.params.stamina if mode == "survivor" and player.active and not player.downed and not player.eliminated else 0.0)
 	if mode == "survivor" and not director.is_practice():
 		soundscape.observe_player(delta,player,player_seen,director.phase == "hunt" and director.time_left > 12.0 and not punishment and not echo_open)
 	elapsed += delta
+	if direct.active:
+		direct.link.referee.prepare(elapsed)
 	picture.step(self,delta)
 	if gloves != null:
 		var source := trial_world.cargo_source(player)
@@ -797,7 +817,7 @@ func _physics_process(delta: float) -> void:
 		if remaining <= 10 and remaining != pressure_second:
 			soundscape.play("heartbeat",1.0,-17)
 		pressure_second = remaining
-		if mode == "survivor":
+		if mode == "survivor" and not direct.human_eye():
 			_update_eye_ai(delta)
 		_update_gaze(delta)
 		_update_traps(delta)
@@ -816,6 +836,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if squad_world != null:
 		var combined_rate: float = _update_player_objectives(delta,false)+_update_bots(delta,false)
+		if direct.active and director.phase!="ended":
+			combined_rate += direct.link.referee.work(elapsed,delta)
+		if director.phase=="ended":
+			return
 		director.charge_relay(delta*minf(1.8,combined_rate) if combined_rate > 0 else delta,combined_rate > 0)
 		if combined_rate > 0:
 			arena.relay_wheel.rotation.z += delta*2.0
@@ -853,7 +877,10 @@ func _process(delta: float) -> void:
 				picture.update_view(view)
 				if hall.passage!=null:
 					hall.passage.update_visibility(view.global_position,view)
-		_update_hud()
+		if direct.replica!=null:
+			direct.replica.hud()
+		else:
+			_update_hud()
 	if not qa_capture.is_empty() and not qa_done:
 		qa_age += delta
 		if qa_age > 2.5:
@@ -877,6 +904,7 @@ func _notification(what: int) -> void:
 		_pause()
 
 func _shutdown() -> void:
+	direct.stop()
 	get_tree().paused = false
 	soundscape.stop_all()
 	await get_tree().process_frame
@@ -1310,7 +1338,7 @@ func _summon(point: Vector3) -> bool:
 	var hunter := Hunter.new()
 	add_child(hunter)
 	hunter.setup(self,point,Hunter.KINDS[summon_kind])
-	shadows.append({"node":hunter,"anchor":hunter.anchor,"arrival":hunter.arrival,"warmup":hunter.warmup})
+	shadows.append({"cast":metrics.shadows_called+1,"node":hunter,"anchor":hunter.anchor,"arrival":hunter.arrival,"warmup":hunter.warmup})
 	metrics.shadows_called += 1
 	soundscape.play_at("shadow",point,1.0,-12)
 	return true
@@ -1436,6 +1464,9 @@ func _interact_player() -> void:
 	if _deliver(player):
 		return
 	if director.trial_for_slot("echoes") == "echoes" and player.global_position.distance_to(EyesArena.STATIONS.echoes) < 3.0 and not director.seals.echoes:
+		if direct.owns_echo():
+			ui.toast("Someone is already listening at the Echoes.",2)
+			return
 		controls.clear()
 		echo_open = true
 		ui.echo_panel.show()
@@ -1446,7 +1477,7 @@ func _interact_player() -> void:
 
 func _update_player_objectives(delta: float, integrate_relay: bool = true) -> float:
 	active_hint = ""
-	if player.eliminated or player.downed or player.guarding:
+	if player.eliminated or player.downed or player.guarding or direct.overlay:
 		escape_hold = 0.0
 		return 0.0
 	if director.phase == "preparation":
@@ -1497,6 +1528,9 @@ func _update_player_objectives(delta: float, integrate_relay: bool = true) -> fl
 	return rate if holding_relay else 0.0
 
 func _replay_echo() -> void:
+	if direct.replica!=null and director.phase!="ended":
+		direct.replica.echo("repeat")
+		return
 	if get_tree().paused or director == null or director.phase == "ended":
 		return
 	if not echo_open or director.seals.echoes:
@@ -1527,6 +1561,9 @@ func _update_echo(delta: float) -> void:
 		soundscape.play("echo",1.0+director.echo_sequence[index]*0.16,-12)
 
 func _echo_input(symbol: int) -> void:
+	if direct.replica!=null and director.phase!="ended":
+		direct.replica.echo("echo",symbol)
+		return
 	if get_tree().paused or not echo_open or echo_showing or director.phase == "ended" or player.eliminated or player.downed:
 		return
 	var correct = director.input_echo(symbol)
@@ -1542,6 +1579,9 @@ func _echo_input(symbol: int) -> void:
 		soundscape.play("fail",1,-14)
 
 func _close_echo() -> void:
+	if direct.replica!=null and director.phase!="ended":
+		direct.replica.echo("leave")
+		return
 	controls.clear()
 	echo_open = false
 	echo_showing = false
@@ -1653,7 +1693,7 @@ func _update_bots(delta: float, integrate_relay: bool = true) -> float:
 	for i in range(bots.size()):
 		var data: Dictionary = bots[i]
 		var a: EyesSurvivor = data.actor
-		if a.eliminated or a.downed:
+		if a.eliminated or a.downed or a.remote:
 			continue
 		if director.phase == "preparation":
 			a.move_target = a.global_position
@@ -1704,6 +1744,9 @@ func _update_bots(delta: float, integrate_relay: bool = true) -> float:
 				if _deliver(a):
 					data.think = 0
 			elif data.task == "echoes" and not director.seals.echoes:
+				if direct.active and (echo_open or direct.owns_echo()):
+					data.action_time = 0.0
+					continue
 				# Bots visibly observe before entering one symbol every 1.2 seconds.
 				if data.action_time > 5.0:
 					data.action_time = 3.8
@@ -2005,6 +2048,9 @@ func _end_match(payload: Dictionary) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var reasons = {"first_escape":"A survivor reached the Unseen Door. The entire team wins.","all_eliminated":"Every survivor has fallen. The chamber belongs to the Eye.","hunt_timeout":"The hunt clock expired before the three seals were broken.","escape_timeout":"The open door closed before any survivor could escape."}
 	var won = (payload.winner == "eye") == (mode == "eye")
+	if direct.active:
+		direct.finish(won,reasons.get(payload.reason,"The observance has ended."))
+		return
 	var identity := EyesSurvivor.ARCHETYPES.keys().find(player.archetype)+(4 if player.display_name!=player.params.name else 0)
 	report = ledger.settle(session_rules,won,mode=="eye",identity,ledger.crossed)
 	if not report.is_empty():
@@ -2037,6 +2083,10 @@ func _update_hud() -> void:
 		hud_actor = player
 	if squad_world != null:
 		ui.update_squad(squad_world.hud_data())
+		if direct.active and not player.downed and not player.eliminated:
+			ui.squad_status_label.text = "PRIVATE ROOM    /    "+("HOST" if direct.link.host else "SURVIVOR %02d"%(direct.link.seat.slot+1))
+		if direct.replica!=null:
+			ui.squad_keys_label.text = "ORDERS    /    HOST ONLY"
 	var display_time: float = director.escape_left if director.phase == "escape" else director.time_left
 	if director.phase == "preparation":
 		display_time = director.grace_left
@@ -2044,7 +2094,7 @@ func _update_hud() -> void:
 	var bot_positions: Array[Vector3] = []
 	if eye_mode:
 		for a in actors:
-			if not a.eliminated and eye_sees(a.target_point()):
+			if not a.eliminated and (direct.replica!=null or eye_sees(a.target_point())):
 				bot_positions.append(a.global_position)
 	elif squad_world != null:
 		for ally in actors:
@@ -2103,7 +2153,10 @@ func _update_hud() -> void:
 				ability = "CRAWL OUT / NEED HEADROOM"
 	elif squad_world != null and player.eliminated:
 		ability = "WATCHING AN ALLY / 1–4 or wheel"
-	if eye_mode:
+	if eye_mode and direct.replica!=null:
+		eye_commands = direct.replica.last.eye.commands
+		hint = direct.replica.command_hint()
+	elif eye_mode:
 		var target = _aimed_actor()
 		var trap = _aimed_trap()
 		var floor_hit := _aimed_floor()
@@ -2188,14 +2241,14 @@ func _update_hud() -> void:
 		"recovery":punishment, "stamps":punishment_hits,
 		"anomaly":anomaly,
 		"caption":soundscape.captions.read(get_viewport().get_camera_3d()),
-		"kit":kit.hud() if kit!=null else "",
+		"kit":direct.replica.kit_text() if direct.replica!=null else kit.hud() if kit!=null else "",
 		"training":lesson!=null,"guidance":aside if not aside.is_empty() else (guidance.text() if guidance != null else ""),
 		"record_view":record_view,"map_width":hall.passage.width if hall != null and hall.passage != null else 11,
-		"hunter_alert":_hunter_alert(hud_actor),
+		"hunter_alert":direct.replica.hunter_alert() if direct.replica!=null else _hunter_alert(hud_actor),
 		"annex":hall != null, "stations":hall.points if hall != null else [],
 		"cover":hall.cover if hall != null else [], "plates":InspectionMatch.PLATES if inspection != null else [],
 		"hazards":traps if inspection != null else [],
-		"time":display_time, "phase":phase_text, "eye_commands":eye_commands, "trap_alert":_trap_alert(hud_actor),
+		"time":display_time, "phase":phase_text, "eye_commands":eye_commands, "trap_alert":direct.replica.trap_alert() if direct.replica!=null else _trap_alert(hud_actor),
 		"health_text":"ENERGY  %d / 100" % int(director.energy) if eye_mode else "%s  /  VITALITY  %d" % [hud_actor.archetype.to_upper(),int(hud_actor.health)],
 		"health":director.energy if eye_mode else hud_actor.health,
 		"stamina":100 if eye_mode else hud_actor.stamina/hud_actor.params.stamina*100,

@@ -265,6 +265,8 @@ func turn(angles: Vector2) -> void:
 
 
 func held(action: String) -> bool:
+	if controls_locked:
+		return false
 	return bindings.active(action) if bindings!=null else Input.is_action_pressed(action)
 
 

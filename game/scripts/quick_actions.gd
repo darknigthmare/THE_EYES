@@ -46,11 +46,13 @@ func open(game) -> void:
 	var offering: bool = active and game.guidance!=null and game.guidance.offer_left>0.0
 	title.text = "Quick actions"
 	hint.text = "Time is paused. Choose an action to return or go back without acting."
+	if game.direct.active:
+		hint.text = "Private room. Time continues while this menu is open."
 	if offering:
 		hint.text = "PRIVATE OFFER    /    Restore stamina in exchange for sharing your route for eight seconds."
 		_add("accept_offer","Accept the offer")
 		_add("reject_offer","Decline the offer")
-	if active and game.squad_world!=null:
+	if active and game.squad_world!=null and game.direct.replica==null:
 		for order in ["work","follow","hold"]:
 			_add("squad_"+order,"Order    /    "+order.capitalize())
 	if game.kit!=null and not game.player.eliminated:

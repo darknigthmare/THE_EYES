@@ -33,6 +33,7 @@ var high_water := 0
 var snapshots := 0
 var _reject := ""
 var _attempt := 0
+var _resuming := false
 var _refresh := 0.0
 
 
@@ -40,7 +41,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	api.server_relay = false
 	api.allow_object_decoding = false
-	api.auth_timeout = 8.0
+	api.auth_timeout = 12.0
 	api.auth_callback = _check_invite
 	api.peer_authenticating.connect(_waiting)
 	api.peer_authentication_failed.connect(_declined)
@@ -105,6 +106,7 @@ func join(ip: String, code: String, desired: String, endpoint := Room.PORT, retu
 	if not returning:
 		seat = {}
 	_reject = ""
+	_resuming = returning
 	port = endpoint
 	address = ip
 	invitation = code
@@ -148,6 +150,7 @@ func close(keep_ticket := false) -> void:
 	high_water = 0
 	snapshots = 0
 	_refresh = 0.0
+	_resuming = false
 	if not keep_ticket:
 		seat = {}
 		invitation = ""
@@ -156,6 +159,11 @@ func close(keep_ticket := false) -> void:
 
 
 func _waiting(id: int) -> void:
+	# A cold seven-character scene import may briefly stall the main
+	# thread on a software renderer. Allow it to finish before giving up.
+	var peer := wire.get_peer(id)
+	if peer!=null:
+		peer.set_timeout(64,15000,30000)
 	if not host and id==Room.HOST:
 		var message := "/".join([Room.VERSION,invitation,role,seat.get("ticket","")])
 		api.send_auth(id,message.to_utf8_buffer())
@@ -168,6 +176,7 @@ func _check_invite(id: int, message: PackedByteArray) -> void:
 	if host:
 		var error := room.admit(id,value,_clock())
 		if error.is_empty():
+			_publish()
 			api.send_auth(id,"ok".to_utf8_buffer())
 			api.complete_auth(id)
 		else:
@@ -239,7 +248,7 @@ func _lost(reason: String) -> void:
 func _finalize_loss(generation: int, reason: String) -> void:
 	if _attempt!=generation or wire==null:
 		return
-	var returning := playing and seat.has("ticket") and not _reject.begins_with("Closed")
+	var returning := (playing or _resuming) and seat.has("ticket") and not _reject.begins_with("Closed")
 	close(returning)
 	status = reason
 	print("DIRECT disconnected")
@@ -381,6 +390,7 @@ func _begin(identities: PackedByteArray) -> void:
 		if id>=8:
 			return
 	playing = true
+	_resuming = false
 	begin_view.emit(identities)
 
 

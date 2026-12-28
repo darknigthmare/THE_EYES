@@ -39,6 +39,7 @@ var phase: String = "preparation"
 var mode: String = "survivor"
 var difficulty: String = "standard"
 var winner: String = ""
+var outcome_reason := ""
 var time_left: float = 480.0
 var grace_left: float = PREPARATION_SECONDS
 var escape_left: float = 65.0
@@ -108,6 +109,7 @@ func _configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_coun
 	extended = not training and not lobby.is_empty()
 	phase = "preparation"
 	winner = ""
+	outcome_reason = ""
 	time_left = float(lobby.get("hunt",settings["hunt"]))
 	grace_left = PREPARATION_SECONDS if lobby.is_empty() else (2.0 if lobby.kind == "training" else Lobby.PREP)
 	_escape_duration = float(settings["escape"]) if lobby.is_empty() else Lobby.ESCAPE
@@ -440,6 +442,7 @@ func _finish(result: String, reason: String) -> void:
 	if phase == "ended" or is_practice() or training:
 		return
 	winner = result
+	outcome_reason = reason
 	_change_phase("ended")
 	event_raised.emit("result", {"winner": winner, "reason": reason, "escaped": escaped_count, "alive": alive_count})
 
