@@ -158,6 +158,7 @@ var credits_button: Button
 var book := preload("res://scripts/field_manual.gd").new()
 var cards := preload("res://scripts/trial_cards.gd").new()
 var review := preload("res://scripts/review_screen.gd").new()
+var study := preload("res://scripts/study_overlay.gd").new()
 var fov_note: Label
 var trial_mapping: Dictionary = {"silent":"silent","echoes":"echoes","relay":"relay"}
 
@@ -183,6 +184,7 @@ func _ready() -> void:
 	register_view.build(self)
 	_build_hud()
 	cards.build(self)
+	study.build(self)
 	_build_pause()
 	_build_echo()
 	echo_panel.visibility_changed.connect(_sync_practice_visibility)
@@ -793,6 +795,8 @@ func _refresh_mode_controls() -> void:
 	else:
 		row = keys+bindings.prompt("SHIFT  Sprint    CTRL  Crouch    SPACE  Jump    E  Use    Q  Ability    G  Drop")
 	if not recovering:
+		if (practice_enabled or training_active) and not bindings.pad:
+			row += "    "+bindings.describe("study")+"  Study"
 		row += bindings.prompt("    TAB  Map    ")+bindings.describe("shortcuts")+"  Actions"
 		if not bindings.pad:
 			row += bindings.prompt("    F1  Manual")
@@ -1280,6 +1284,7 @@ func show_practice_result(snapshot: Dictionary) -> void:
 	help_panel.hide()
 	result_panel.hide()
 	hud.hide()
+	study.reset()
 	practice_view.show_completion(snapshot)
 
 func trial_name(trial_id: String) -> String:
@@ -1440,6 +1445,7 @@ func _draw_map() -> void:
 			minimap.draw_rect(Rect2(at-Vector2(4,4),Vector2(8,8)),ROSE if point.danger else GOLD,point.lit,-1 if point.lit else 2)
 		for actor: Vector3 in map_positions:
 			minimap.draw_circle(centre+Vector2(actor.x,actor.z)*zoom,4,MINT)
+		study.draw_map(minimap,centre,zoom,EyesSoundscape.HALL_CENTER)
 		minimap.draw_circle(centre+Vector2(map_actor.x,map_actor.z)*zoom,5,ROSE if is_eye_mode else PAPER)
 		minimap.draw_string(mono_font,Vector2(20,336),"NORTH ↑   ○ TRAP   □ STATION   ● YOU   "+bindings.describe("map")+" Hide" if not map_plates.is_empty() else "NORTH ↑    □ STATION    ● YOU    "+bindings.describe("map")+"  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,11,MUTED)
 		return
@@ -1480,6 +1486,7 @@ func _draw_map() -> void:
 			minimap.draw_string(mono_font,Vector2(origin.x-30,54),"EXIT",HORIZONTAL_ALIGNMENT_CENTER,60,12,GOLD)
 		var ep: Vector3 = EyesArena.SOCKETS[map_eye]
 		minimap.draw_circle(origin+Vector2(ep.x,ep.z)*sc,6,ROSE)
+	study.draw_map(minimap,origin,sc)
 	if not is_eye_mode:
 		minimap.draw_circle(origin+Vector2(map_actor.x,map_actor.z)*sc,5,PAPER)
 	for p in map_positions:
@@ -1487,6 +1494,7 @@ func _draw_map() -> void:
 	minimap.draw_string(mono_font,Vector2(20,329),"NORTH ↑    "+bindings.describe("map")+"  Hide",HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
 
 func show_result(won: bool, text_value: String, stats: String) -> void:
+	study.reset()
 	practice_view.hide_all()
 	echo_panel.hide()
 	result_panel.show()

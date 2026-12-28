@@ -15,7 +15,7 @@ const PAGES := {
 	"Team":["ping","next_ping","squad_work","squad_follow","squad_hold","accept_offer","reject_offer"],
 	"Eye":["eye_plate","eye_focus","mechanism","witness","blackout","view_next","view_prev"],
 	"Selection":["choice_1","choice_2","choice_3","choice_4","choice_5","choice_6"],
-	"Reference":["map","field_manual","practice_guide","reset_trial","shortcuts"]
+	"Reference":["map","field_manual","practice_guide","study","reset_trial","shortcuts"]
 }
 # Keyboard / mouse and pad values use separate namespaces. Negative desktop
 # codes represent pointer buttons. Negative pad codes represent triggers.
@@ -53,6 +53,7 @@ const ACTIONS := {
 	"map":["Floor plan",BODY|EYE|WATCH,KEY_TAB,JOY_BUTTON_BACK+1],
 	"field_manual":["Field manual",ALL,KEY_F1,0],
 	"practice_guide":["Trial card / Workshop hints",BODY,KEY_H,0],
+	"study":["Practice ranges / Eye trace",BODY|EYE,KEY_O,0],
 	"reset_trial":["Reset apparatus",BODY,KEY_X,0],
 	"shortcuts":["Quick actions",BODY|EYE|WATCH,KEY_M,JOY_BUTTON_RIGHT_STICK+1],
 	"pause":["Pause / return",ALL,KEY_ESCAPE,JOY_BUTTON_START+1]

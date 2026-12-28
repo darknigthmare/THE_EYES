@@ -517,6 +517,7 @@ func _release_gameplay_input() -> void:
 	controls.clear()
 
 func _cleanup_match() -> void:
+	ui.study.reset()
 	track = null
 	strategy = null
 	if hazards!=null:
@@ -676,6 +677,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		ui.shortcuts.open(self)
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("study") and ui.study.toggle(self):
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("map") and not echo_open:
 		ui.minimap.visible = not ui.minimap.visible
 		get_viewport().set_input_as_handled()
@@ -799,6 +803,8 @@ func _physics_process(delta: float) -> void:
 	if direct.active:
 		direct.link.referee.prepare(elapsed)
 	picture.step(self,delta)
+	if ui.study.enabled:
+		ui.study.step(self,delta)
 	if gloves != null:
 		var source := trial_world.cargo_source(player)
 		gloves.show_cargo(source)

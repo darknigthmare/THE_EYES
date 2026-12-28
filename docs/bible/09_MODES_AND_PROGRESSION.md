@@ -38,9 +38,33 @@ The **v0.5 Workshop** implements the trial selector, explicit rules and controls
 
 The local journal has nine trial records with separate Veil, Tinker, Runner and Keeper profiles. Attempts and completions are counted; the latest attempt and best completed time retain their seeds. Best times are compared only within the same archetype. This is a bounded local learning summary, without a leaderboard, rewards, unlocks or power progression. The normal match ledger remains separate.
 
-Optional safe-zone, gaze-trace and interaction-range debug overlays remain future training aids. They are not implied by the current HUD or Field Manual, and must be explicitly identified if later introduced.
+### Current Godot training
 
-**Eye training remains planned.** It would introduce socket switching, legal targeting, energy budgeting and respecting cover. Scenarios include an obvious blocked target, a noisy but hidden survivor, an exposed operator and an escape route with two choices. A tutorial succeeds only if the player can identify why a command is unavailable and can use another socket to create a legitimate opportunity. The Workshop is survivor trial practice and does not claim to teach or qualify these Eye scenarios.
+The Workshop now covers all 25 drills. It keeps attempts and best times
+per trial and archetype in the local notebook. A pace below 100% is marked
+as assisted and leaves the notebook untouched. **Review Drill** opens an
+in-memory map of a completed attempt and its checkpoints.
+
+**O** or **Quick Actions** toggles the optional study instruments. They start
+off on each attempt. In a drill the rings show interaction distance for
+visible devices. A distance readout distinguishes a station in range from
+one that requires movement. Light in the Darkness additionally shows the
+three-metre radius of the starting refuge and of lamps already aligned.
+Being in range does not certify the choice or complete a hold. The normal
+trial retains control of each action.
+
+The Register includes four Eye lessons. They cover an obstructed mark,
+footsteps behind stone, waiting for energy and arming an occupied approach.
+The Eye can turn on a trace of its aim. Its endpoint uses a visible legal
+target or the first opaque surface. Both the map and a floor or wall marker
+show it. The readout separates a visible plate or survivor from the cost of
+issuing the command. No hidden target is outlined. Neither a trace nor a
+range ring grants input, collision, progress or energy. No instruments are
+available in ordinary matches or private rooms.
+
+[Study checks](../../game/tests/test_study.gd) exercise all 25 Workshop drills,
+four Eye lessons and the three regular roles. [Eye checks](../../game/tests/test_eye_lessons.gd)
+exercise the lesson decisions themselves.
 
 ## Progression philosophy
 

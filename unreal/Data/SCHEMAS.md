@@ -335,7 +335,7 @@ Create **ST_SignalRow** for 7 rows.
 
 ## [DT_Controls](DT_Controls.csv)
 
-Create **ST_ControlRow** for 42 rows.
+Create **ST_ControlRow** for 43 rows.
 
 | Member | Blueprint type |
 | --- | --- |

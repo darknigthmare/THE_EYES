@@ -63,6 +63,8 @@ func open(game) -> void:
 				_add("signal_%d"%index,"Signal    /    "+kind+("    ·    %ds"%wait if wait>0 else ""),wait<=0)
 	if active and game.hall==null and game.director.trial_for_slot("relay")=="clock":
 		_add("reset_trial","Reset clock at the centre")
+	if game.director.is_practice() or game.lesson!=null:
+		_add("study",("Hide" if ui.study.enabled else "Show")+(" interaction ranges" if game.lesson==null else " aim trace"))
 	if game.director.is_practice():
 		_add("practice_guide","Show or hide Workshop hints",not ui.minimap.visible)
 	elif active and ui.cards.available:

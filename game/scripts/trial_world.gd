@@ -1,5 +1,7 @@
 class_name EyesTrialWorld
 extends RefCounted
+
+const RITUAL_RADIUS := 2.8
 ## Shared spatial command path: humans and bots use exactly these validations.
 
 const Props = preload("res://scripts/trial_apparatus.gd")
@@ -67,10 +69,10 @@ func cancel_all() -> void:
 func _command(kind: String, index: int, point: Vector3, radius: float, title: String) -> Dictionary:
 	return {"kind":kind,"index":index,"point":point,"radius":radius,"title":title}
 
-func nearest(actor: EyesSurvivor) -> Dictionary:
-	if not _valid(actor):
-		return {}
+func apparatus_options(actor: EyesSurvivor) -> Array[Dictionary]:
 	var options: Array[Dictionary] = []
+	if not _valid(actor):
+		return options
 	options.append_array(third.options(actor))
 	var id = actor.get_instance_id()
 	if state.trial_for_slot("silent") == "vault" and not game.director.seals.silent:
@@ -95,9 +97,13 @@ func nearest(actor: EyesSurvivor) -> Dictionary:
 		for i in range(3):
 			options.append(_command("clock_turn",i,Props.CLOCK_LEVERS[i],1.9,"[ E ]  Turn %s +1    [ R ]  Reverse -1" % ["A","B","C"][i]))
 		options.append(_command("clock_confirm",0,Props.CLOCK_CENTER,2.7,"[ E ]  Press the clock seal    [ X ]  Reset hands"))
+	return options
+
+
+func nearest(actor: EyesSurvivor) -> Dictionary:
 	var best: Dictionary = {}
 	var distance: float = INF
-	for option in options:
+	for option in apparatus_options(actor):
 		var d = actor.global_position.distance_to(option.point)
 		if d < distance and _within(actor,option.point,option.radius):
 			best = option
@@ -174,7 +180,7 @@ func step(delta: float) -> void:
 		if not _valid(actor) or absf(actor.global_position.y) > 0.5:
 			continue
 		var offset = Vector2(actor.global_position.x-Props.RITUAL_CENTER.x,actor.global_position.z-Props.RITUAL_CENTER.z)
-		if offset.length() <= 2.8:
+		if offset.length() <= RITUAL_RADIUS:
 			occupied = true
 			break
 	state.charge_ritual(delta,occupied)
