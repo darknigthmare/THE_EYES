@@ -44,7 +44,7 @@ var station_subtitles: Dictionary = {}
 var observance_mark: Label3D
 var echo_meshes: Array[MeshInstance3D] = []
 var slot_trials: Dictionary = {"silent":"silent","echoes":"echoes","relay":"relay"}
-var weather := Forecast.new()
+var weather: Forecast
 var environment: Environment
 var moon: DirectionalLight3D
 var eye_beam: MeshInstance3D
@@ -62,6 +62,7 @@ func _ready() -> void:
 	_build_motes()
 	lift.build(self)
 	preload("res://scripts/service_works.gd").build(self,self,Vector2(26.0,23.0))
+	weather = Forecast.new()
 	add_child(weather)
 	weather.build(self)
 	set_socket(0)

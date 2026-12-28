@@ -88,6 +88,12 @@ func _profiles(sky: Weather) -> void:
 
 func _run() -> void:
 	_clock()
+	# The hunter turntable only borrows primitive builders. An arena
+	# never entering the tree must not allocate a sky light or volume.
+	var stand := EyesArena.new()
+	_check(stand.weather==null,"no detached lights for off-tree builders")
+	stand.bursts.free()
+	stand.free()
 	root.add_child(arena)
 	var viewer := Camera3D.new()
 	viewer.position = Vector3(3.2,1.58,11.38)

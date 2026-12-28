@@ -293,7 +293,7 @@ jobs:
                                  timeout=220, check=True)
               text = log.read_text(encoding="utf-8", errors="replace")
               if "ERROR:" in text or "Failed to load" in text:
-                  print("::error::" + next(line for line in text.splitlines() if "ERROR:" in line or "Failed to load" in line))
+                  print(f"::error title=ANGLE {scene}::" + next(line for line in text.splitlines() if "ERROR:" in line or "Failed to load" in line))
                   raise RuntimeError(f"Rendering diagnostics in {log}")
               for view in targets:
                   image = scene_dir / f"{view}.png"
