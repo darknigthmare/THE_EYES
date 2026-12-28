@@ -11,6 +11,9 @@ const TrialSetRules = preload("res://scripts/trial_set.gd")
 const PracticeRules = preload("res://scripts/practice_state.gd")
 const PREPARATION_SECONDS: float = 8.0
 const MAX_ENERGY: float = 100.0
+const COMMAND_RECOVERY := 0.65
+const RAGE_REFILL := 20.0
+const RAGE_REGEN := 1.0
 const ENERGY_PER_SECOND: float = 4.0
 const RELAY_SECONDS: float = 12.0
 const RELAY_DECAY_PER_SECOND: float = 1.0 / 24.0
@@ -20,6 +23,8 @@ const POWER_SPECS: Dictionary = {
 	"mark": {"cost": 20.0, "cooldown": 6.0, "requires_los": true},
 	"summon": {"cost": 45.0, "cooldown": 16.0, "requires_los": true},
 	"blink": {"cost": 8.0, "cooldown": 2.0, "requires_los": false},
+	"witness": {"cost": 18.0, "cooldown": 17.0, "requires_los": true},
+	"blackout": {"cost": 30.0, "cooldown": 24.0, "requires_los": true},
 }
 const DIFFICULTY_SPECS: Dictionary = {
 	"story": {"hunt": 600.0, "escape": 90.0},
@@ -29,6 +34,7 @@ const DIFFICULTY_SPECS: Dictionary = {
 
 var pressure_tier := 0
 var training := false
+var extended := false
 var phase: String = "preparation"
 var mode: String = "survivor"
 var difficulty: String = "standard"
@@ -38,8 +44,11 @@ var grace_left: float = PREPARATION_SECONDS
 var escape_left: float = 65.0
 var energy: float = MAX_ENERGY
 var terror: float = 0.0
+var command_left := 0.0
+var rage := false
+var _attention := {}
 var seals: Dictionary = {"silent": false, "echoes": false, "relay": false}
-var cooldowns: Dictionary = {"trap": 0.0, "mark": 0.0, "summon": 0.0, "blink": 0.0}
+var cooldowns: Dictionary = {}
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var echo_sequence: Array[int] = []
 var echo_index: int = 0
@@ -96,6 +105,7 @@ func _configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_coun
 	var settings: Dictionary = DIFFICULTY_SPECS[difficulty]
 	pressure_tier = Lobby.tier(lobby)
 	training = lobby.get("kind") == "training"
+	extended = not training and not lobby.is_empty()
 	phase = "preparation"
 	winner = ""
 	time_left = float(lobby.get("hunt",settings["hunt"]))
@@ -105,7 +115,12 @@ func _configure(p_mode: String, p_difficulty: String, p_seed: int, survivor_coun
 	energy = MAX_ENERGY
 	terror = 0.0
 	seals = {"silent": false, "echoes": false, "relay": false}
-	cooldowns = {"trap": 0.0, "mark": 0.0, "summon": 0.0, "blink": 0.0}
+	command_left = 0.0
+	rage = false
+	_attention.clear()
+	cooldowns = {}
+	for power: String in POWER_SPECS:
+		cooldowns[power] = 0.0
 	echo_index = 0
 	echo_errors = 0
 	motes_delivered = 0
@@ -175,8 +190,13 @@ func step(delta: float) -> void:
 	# Do not regenerate resources beyond the instant at which a match terminates.
 	var budget: float = time_left if phase == "hunt" else escape_left
 	var live_delta: float = minf(remaining_delta, maxf(0.0, budget))
-	energy = clampf(energy + (ENERGY_PER_SECOND + pressure_tier*0.25) * live_delta, 0.0, MAX_ENERGY)
-	terror = clampf(terror + 0.7 * live_delta, 0.0, 100.0)
+	var regen := ENERGY_PER_SECOND + pressure_tier*0.25 + (RAGE_REGEN if rage else 0.0)
+	energy = clampf(energy + regen*live_delta,0.0,MAX_ENERGY)
+	command_left = maxf(command_left-live_delta,0.0)
+	if not extended:
+		terror = clampf(terror + 0.7*live_delta,0.0,100.0)
+	for id in _attention:
+		_attention[id] = maxf(0.0,float(_attention[id])-live_delta)
 	for power: String in cooldowns:
 		cooldowns[power] = maxf(0.0, float(cooldowns[power]) - live_delta)
 	if training:
@@ -193,8 +213,22 @@ func step(delta: float) -> void:
 			_finish("eye", "escape_timeout")
 
 
+func notice(actor_id: int, delta: float, contested: bool) -> void:
+	# Observing an entrance repeatedly earns nothing. A contact starts a
+	# 14-second refractory interval which only expires out of sight.
+	if not extended or not _is_live() or delta<=0 or not is_finite(delta):
+		return
+	if float(_attention.get(actor_id,0.0))<=EPSILON:
+		terror = minf(100.0,terror+4.0)
+	_attention[actor_id] = 14.0
+	if contested:
+		terror = minf(100.0,terror+minf(delta,0.25)*1.6)
+
+
 func can_use(power: String, has_line_of_sight: bool = true) -> bool:
-	if is_practice() or not _is_live() or not POWER_SPECS.has(power):
+	if is_practice() or not _is_live() or not POWER_SPECS.has(power) or command_left>EPSILON:
+		return false
+	if training and power in ["witness","blackout","summon"]:
 		return false
 	var spec: Dictionary = POWER_SPECS[power]
 	if bool(spec["requires_los"]) and not has_line_of_sight:
@@ -209,6 +243,8 @@ func try_use(power: String, has_line_of_sight: bool = true) -> bool:
 	var cost: float = float(spec["cost"])
 	energy = maxf(0.0, energy - cost)
 	cooldowns[power] = float(spec["cooldown"])
+	if extended:
+		command_left = COMMAND_RECOVERY
 	event_raised.emit("power", {
 		"power": power, "cost": cost, "cooldown": float(spec["cooldown"]), "energy": energy,
 	})
@@ -349,6 +385,9 @@ func _change_phase(next_phase: String) -> void:
 		return
 	var previous: String = phase
 	phase = next_phase
+	if phase=="escape" and not rage and extended:
+		rage = true
+		energy = minf(MAX_ENERGY,energy+RAGE_REFILL)
 	trial_set.set_live(_is_live())
 	event_raised.emit("phase", {"phase": phase, "previous": previous})
 

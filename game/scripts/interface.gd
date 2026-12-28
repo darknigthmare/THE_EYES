@@ -76,6 +76,7 @@ var controls_label: Label
 var compass_label: Label
 var eye_label: Label
 var command_panel: Panel
+var sector_label: Label
 var command_rows: Dictionary = {}
 var trap_alert_panel: Panel
 var trap_alert_label: Label
@@ -514,16 +515,22 @@ func _build_hud() -> void:
 func _build_commands() -> void:
 	command_panel = panel(hud,Vector2(390,744),Vector2(660,116),Color(0.025,0.06,0.075,0.93),Color("344a4e"))
 	command_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bindings = {"trap":"LMB", "mark":"RMB", "summon":"Q/A", "blink":"1–4"}
+	sector_label = label(hud,"",Vector2(388,96),Vector2(664,34),15,GOLD,mono_font)
+	sector_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sector_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sector_label.add_theme_constant_override("outline_size",6)
+	sector_label.add_theme_color_override("font_outline_color",Color("130f0a"))
+	sector_label.hide()
+	var bindings = {"trap":"LMB", "mark":"RMB", "summon":"Q/A", "blink":"1–4","witness":"F","blackout":"T"}
 	for power: String in bindings:
-		var x = 16 + command_rows.size()*162
-		var size_value = Vector2(142,20)
+		var x = 12 + command_rows.size()*107
+		var size_value = Vector2(100,20)
 		var cost = int(TrialDirector.POWER_SPECS[power].cost)
-		var title := label(command_panel,"%s  /  %s" % [bindings[power],power.to_upper()],Vector2(x,10),size_value,13,PAPER,mono_font)
+		var title := label(command_panel,"%s  %s" % [bindings[power],power.to_upper()],Vector2(x,10),size_value,11,PAPER,mono_font)
 		var price = label(command_panel,"%d ENERGY" % cost,Vector2(x,33),size_value,11,GOLD,mono_font)
-		var target = label(command_panel,"",Vector2(x,55),size_value,12,MUTED,mono_font)
-		var status = label(command_panel,"",Vector2(x,77),size_value,12,MINT,mono_font)
-		var bar = _bar(command_panel,Vector2(x,101),Vector2(142,3),MINT)
+		var target = label(command_panel,"",Vector2(x,55),size_value,11,MUTED,mono_font)
+		var status = label(command_panel,"",Vector2(x,77),size_value,11,MINT,mono_font)
+		var bar = _bar(command_panel,Vector2(x,101),Vector2(98,3),MINT)
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		command_rows[power] = {"title":title,"cost":price, "target":target, "status":status, "bar":bar, "fill":bar.get_theme_stylebox("fill")}
 	command_panel.hide()
@@ -533,20 +540,24 @@ func _update_commands(aim: Dictionary, energy: float) -> void:
 	command_rows.summon.title.text = "Q/A  "+str(aim.get("species","Hollow")).to_upper()
 	var targets = {
 		"trap":{"idle":"IN SIGHT","warning":"ARMED","active":"SPIKES UP","cooling":"COOLING"}.get(aim.trap,"AIM AT PLATE"),
-		"mark":"IN SIGHT" if aim.mark else "AIM AT SURVIVOR",
+		"mark":"IN SIGHT" if aim.mark else "AIM AT BODY",
 		"summon":{"ready":"AIM OK","blocked":"BLOCKED","range":"OUT OF RANGE","limit":"LIMIT REACHED"}.get(aim.summon,"AIM AT FLOOR"),
 		"blink":"SWITCH SOCKET",
 	}
 	var valid = {"trap":aim.trap == "idle","mark":aim.mark,"summon":aim.summon == "ready","blink":true}
+	for key: String in ["witness","blackout"]:
+		var state: String = aim.get(key,"floor")
+		valid[key] = state=="ready"
+		targets[key] = {"ready":"AIM OK","opening":"REOPENING","protected":"PROTECTED","blocked":"BLOCKED","range":"OUT OF RANGE","busy":"IN EFFECT"}.get(state,"AIM AT FLOOR")
 	for power: String in command_rows:
 		var row: Dictionary = command_rows[power]
 		var spec: Dictionary = TrialDirector.POWER_SPECS[power]
-		var left: float = aim.cooldowns[power]
+		var left: float = maxf(aim.cooldowns[power],aim.get("recovery",0.0))
 		var status = "READY"
 		var color = MINT
 		var charge = minf(1.0-left/float(spec.cooldown),energy/float(spec.cost))
 		var lesson: int = aim.get("lesson",0)
-		if lesson>0 and (power=="summon" or (power=="trap" and lesson<4) or (power=="mark" and lesson==4)):
+		if lesson>0 and (power in ["witness","blackout","summon"] or (power=="trap" and lesson<4) or (power=="mark" and lesson==4)):
 			status = "NOT IN LESSON"
 			color = MUTED
 			charge = 0.0
@@ -561,7 +572,7 @@ func _update_commands(aim: Dictionary, energy: float) -> void:
 			status = "LOW ENERGY"
 			color = ROSE
 		elif not valid[power]:
-			var busy = (power == "trap" and aim.trap != "none") or (power == "summon" and aim.summon == "limit")
+			var busy = (power in ["witness","blackout"] and aim[power]=="busy") or (power == "trap" and aim.trap != "none") or (power == "summon" and aim.summon == "limit")
 			status = "UNAVAILABLE" if busy else "AIM REQUIRED"
 			color = MUTED
 		row.target.text = targets[power]
@@ -631,7 +642,7 @@ func _refresh_mode_controls() -> void:
 	elif practice_enabled:
 		controls_label.text = "WASD / ZQSD  Move    E  Use    Q/A  Ability    G  Drop    R  Reverse / damp    TAB  Map    H  Guide    F1  Manual    ESC  Pause"
 	elif is_eye_mode:
-		controls_label.text = "1–4 / WHEEL  Socket    MOUSE  Aim    LMB  Trap    RMB  Mark    R  Creature    Q/A  Summon    TAB  Map    F1  Manual    ESC  Pause"
+		controls_label.text = "1–4 / WHEEL  Socket   LMB  Trap   RMB  Mark   R  Cycle   Q/A  Summon   F  Witness   T  Blackout   TAB  Map   F1  Manual   ESC  Pause"
 	elif squad_enabled and squad_leader_state == "eliminated":
 		controls_label.text = "SPECTATING  /  1–%d or WHEEL  Watch an ally    TAB  Map    F1  Manual    ESC  Pause" % (squad_size-1)
 	elif squad_enabled and squad_leader_state == "downed":
@@ -1052,6 +1063,7 @@ func close_field_manual() -> void:
 func show_menu() -> void:
 	register_view.close()
 	overlay_material.set_shader_parameter("blink",0.0)
+	overlay_material.set_shader_parameter("outage",0.0)
 	is_eye_mode = false
 	_set_practice_enabled(false)
 	practice_view.hide_all()
@@ -1067,6 +1079,7 @@ func show_menu() -> void:
 func show_game(eye_mode: bool) -> void:
 	register_view.close()
 	overlay_material.set_shader_parameter("blink",0.0)
+	overlay_material.set_shader_parameter("outage",0.0)
 	map_route = PackedVector2Array()
 	_set_practice_enabled(false)
 	practice_view.hide_all()
@@ -1219,6 +1232,10 @@ func update_hud(info: Dictionary) -> void:
 	command_panel.visible = is_eye_mode and not info.get("eye_commands",{}).is_empty()
 	if command_panel.visible:
 		_update_commands(info.eye_commands,info.health)
+	var anomaly: Dictionary = info.get("anomaly",{})
+	sector_label.text = anomaly.get("notice","")
+	sector_label.visible = not sector_label.text.is_empty()
+	overlay_material.set_shader_parameter("outage",float(anomaly.get("fade",0.0))*(0.62 if settings.reduced_motion else 1.0))
 	_update_trap_alert(info.get("trap_alert",{}))
 	var attack: Dictionary = info.get("hunter_alert",{})
 	hunt_panel.visible = not is_eye_mode and not practice_enabled and not attack.is_empty()

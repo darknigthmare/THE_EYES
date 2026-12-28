@@ -2,6 +2,10 @@ extends Node3D
 ## The playable local slice. TrialDirector owns match authority; this scene
 ## verifies world interactions, simulates physical actors and presents feedback.
 
+const Powers = preload("res://scripts/eye_powers.gd")
+var powers: Powers
+const Perceptions = preload("res://scripts/perceptions.gd")
+var perceptions: Perceptions
 const FieldKit = preload("res://scripts/field_kit.gd")
 var kit: FieldKit
 const Guidance = preload("res://scripts/match_guidance.gd")
@@ -192,7 +196,7 @@ func _ready() -> void:
 
 func _register_input() -> void:
 	var keys: Dictionary = {"move_forward":[KEY_W,KEY_UP],"move_back":[KEY_S,KEY_DOWN],"move_left":[KEY_A,KEY_LEFT],"move_right":[KEY_D,KEY_RIGHT],"sprint":[KEY_SHIFT],"crouch":[KEY_CTRL,KEY_C],"jump":[KEY_SPACE],"interact":[KEY_E],"ability":[KEY_Q],"map":[KEY_TAB],"pause":[KEY_ESCAPE],"drop":[KEY_G],"reverse":[KEY_R],"reset_trial":[KEY_X],"squad_work":[KEY_B],"squad_follow":[KEY_F],"squad_hold":[KEY_V],"field_manual":[KEY_F1],"practice_guide":[KEY_H],
-		"lamp":[KEY_L],"tool":[KEY_T],"take_tool":[KEY_J],"dress":[KEY_K],"ping":[KEY_P],"next_ping":[KEY_I]}
+		"witness":[KEY_F],"blackout":[KEY_T],"lamp":[KEY_L],"tool":[KEY_T],"take_tool":[KEY_J],"dress":[KEY_K],"ping":[KEY_P],"next_ping":[KEY_I]}
 	for action in keys:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
@@ -379,6 +383,10 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 	for eye in arena.eyes:
 		eye.visible = session_mode != "practice"
 	picture.begin(self)
+	if not director.training and not director.is_practice():
+		powers = Powers.new()
+		add_child(powers)
+		powers.configure(self)
 	_apply_settings(ui.settings,false)
 	ui.show_game(mode == "eye")
 	ui.set_squad_enabled(session_mode == "squad")
@@ -389,6 +397,9 @@ func start_match(requested_mode: String, archetype: String, difficulty: String, 
 		kit = FieldKit.new()
 		add_child(kit)
 		kit.configure(self)
+		perceptions = Perceptions.new()
+		add_child(perceptions)
+		perceptions.configure(self)
 	if director.training:
 		lesson = Lesson.new()
 		lesson.configure(self,session_rules.stage)
@@ -452,11 +463,18 @@ func _open_field_manual() -> void:
 func _release_gameplay_input() -> void:
 	if kit != null:
 		kit.cancel()
-	for action in ["move_forward","move_back","move_left","move_right","sprint","crouch","jump","interact","ability","drop","reverse","reset_trial","squad_work","squad_follow","squad_hold","lamp","tool","take_tool","dress","ping","next_ping"]:
+	for action in ["move_forward","move_back","move_left","move_right","sprint","crouch","jump","interact","ability","drop","reverse","reset_trial","squad_work","squad_follow","squad_hold","lamp","tool","take_tool","dress","ping","next_ping","witness","blackout"]:
 		if InputMap.has_action(action):
 			Input.action_release(action)
 
 func _cleanup_match() -> void:
+	if perceptions!=null:
+		perceptions.hide()
+		perceptions.queue_free()
+		perceptions = null
+	if powers!=null:
+		powers.shutdown()
+		powers = null
 	if kit != null:
 		kit.shutdown()
 		kit = null
@@ -568,6 +586,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		ui.minimap.visible = not ui.minimap.visible
 		get_viewport().set_input_as_handled()
 	if mode == "eye":
+		if powers!=null and (event.is_action_pressed("witness") or event.is_action_pressed("blackout")):
+			powers.input("witness" if event.is_action_pressed("witness") else "blackout")
+			return
 		if lesson != null:
 			if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
 				lesson.command(event.button_index)
@@ -677,10 +698,14 @@ func _physics_process(delta: float) -> void:
 	sight_memory = maxf(0.0,sight_memory-delta)
 	socket_warning_left = maxf(0.0,socket_warning_left-delta)
 	mote_notice_left = maxf(0.0,mote_notice_left-delta)
+	if powers!=null:
+		powers.step(delta)
 	if kit != null:
 		kit.step(delta)
 	if guidance != null:
 		guidance.step(delta)
+	if perceptions!=null:
+		perceptions.step(delta)
 	if not director.is_practice():
 		var remaining := ceili(director.escape_left if director.phase == "escape" else director.time_left)
 		if remaining <= 10 and remaining != pressure_second:
@@ -847,7 +872,7 @@ func _update_eye_ai(delta: float) -> void:
 					next_socket = i
 		_set_socket(next_socket)
 	ai_decision_left -= delta
-	if ai_decision_left > 0 or not visible_player:
+	if ai_decision_left > 0 or not visible_player or not eye_sees(observed.target_point()):
 		return
 	ai_decision_left = 3.0 if director.difficulty == "story" else 1.45
 	var ahead := tracking.plate(trap_points,traps)
@@ -861,6 +886,8 @@ func _update_eye_ai(delta: float) -> void:
 	if observed.gaze > mark_threshold and not marked_until.has(observed.get_instance_id()):
 		if _mark(observed):
 			return
+	if powers!=null and powers.consider(observed):
+		return
 	if elapsed > 28 and shadows.size() < 2 and director.can_use("summon"):
 		# Silence is a viable counter during a compulsory freeze or bow.
 		# Never stack two attackers on the Story stage.
@@ -891,6 +918,18 @@ func _perceived_squad_target() -> EyesSurvivor:
 			selected = actor
 	return selected
 
+func _away_from_start(actor: EyesSurvivor) -> bool:
+	var start: Vector3 = hall.to_global(TrialSet.Annex.SPAWN) if hall!=null else EyesArena.SPAWN
+	return start.distance_squared_to(actor.global_position)>16.0
+
+func _at_unsealed_desk(actor: EyesSurvivor) -> bool:
+	if hall!=null:
+		return inspection!=null and not inspection.travelling and inspection.operator==actor and director.phase=="hunt"
+	for key in EyesArena.STATIONS:
+		if not director.seals.get(key,true) and actor.global_position.distance_squared_to(EyesArena.STATIONS[key])<8.5:
+			return true
+	return false
+
 func _update_gaze(delta: float) -> void:
 	if director.phase == "preparation" or socket_warning_left > 0:
 		player_seen = false
@@ -918,6 +957,8 @@ func _update_gaze(delta: float) -> void:
 			else:
 				gain *= 1.25 if director.difficulty == "story" else 1.7
 		if seen:
+			if director.extended and _away_from_start(a):
+				director.notice(id,delta,a.carrying>=0 or trial_world.has_cargo(a) or _at_unsealed_desk(a))
 			if a.gaze <= 0.1:
 				metrics.times_seen += 1
 			a.gaze = minf(100.0,a.gaze+gain*delta)
@@ -1453,6 +1494,8 @@ func _update_bots(delta: float, integrate_relay: bool = true) -> float:
 			continue
 		if squad_world != null and squad_world.drive_bot(data,i,delta):
 			continue
+		if powers!=null and powers.distracted(a,delta):
+			continue
 		data.think -= delta
 		data.repath -= delta
 		data.hiding = maxf(0.0,data.hiding-delta)
@@ -1679,7 +1722,7 @@ func _on_event(kind: String, payload: Dictionary) -> void:
 			ui.toast("The observance begins. Stay out of its gaze.",4)
 		elif payload.phase == "escape":
 			arena.open_exit(true)
-			ui.toast("THREE SEALS BROKEN — the north door is open.",6)
+			ui.toast("RAGE  /  +20 energy, faster recovery. The north door is open." if director.rage else "THREE SEALS BROKEN — the north door is open.",6)
 			soundscape.play("exit",1.0,-7)
 			if inspection != null:
 				inspection.open_exit()
@@ -1888,6 +1931,9 @@ func _update_hud() -> void:
 		var floor_hit := _aimed_floor()
 		eye_commands = {
 			"phase":director.phase, "cooldowns":director.cooldowns, "species":Hunter.KINDS[summon_kind],
+			"recovery":director.command_left,
+			"witness":powers.status("witness",floor_hit.position) if powers!=null and not floor_hit.is_empty() else "floor",
+			"blackout":powers.status("blackout",floor_hit.position) if powers!=null and not floor_hit.is_empty() else "floor",
 			"trap":traps[trap].state if trap >= 0 else "none", "mark":target != null,
 			"summon":_summon_status(floor_hit.position,true) if not floor_hit.is_empty() else "floor",
 		}
@@ -1900,7 +1946,7 @@ func _update_hud() -> void:
 			hint = "PREPARATION  /  Survivors have %d seconds of grace." % ceili(director.grace_left)
 	var gaze_text = "UNSEEN"
 	if eye_mode:
-		gaze_text = "TERROR  /  %d%%" % int(director.terror)
+		gaze_text = ("RAGE  +1/s    TERROR %d%%" if director.rage else "TERROR  /  %d%%") % int(director.terror)
 	elif punishment:
 		gaze_text = recovery_room.NAMES[recovery_room.kind] if recovery_room!=null else "SECOND SIGHT"
 	elif hud_actor.downed:
@@ -1940,6 +1986,7 @@ func _update_hud() -> void:
 		eye_commands.lesson = lesson.lesson
 	ui.update_hud({
 		"recovery":punishment, "stamps":punishment_hits,
+		"anomaly":powers.view(hud_actor,eye_mode) if powers!=null else {},
 		"kit":kit.hud() if kit!=null else "",
 		"training":lesson!=null,"guidance":guidance.text() if guidance != null else "",
 		"map_width":hall.passage.width if hall != null and hall.passage != null else 11,

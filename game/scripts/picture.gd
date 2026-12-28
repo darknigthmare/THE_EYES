@@ -123,7 +123,8 @@ func step(game) -> void:
 		for lamp in lights:
 			lamp.hide()
 		return
-	_sag(game,camera)
+	if game.powers==null or game.powers.dark_left<=0.0:
+		_sag(game,camera)
 	var used := 0
 	for shadow in game.shadows:
 		var hunter = shadow.node

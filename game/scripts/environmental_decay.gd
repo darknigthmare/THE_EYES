@@ -369,6 +369,14 @@ func observe_player(delta: float, player: EyesSurvivor, seen: bool, allowed: boo
 		_haunt_in = _rng.randf_range(4.5,7.0)
 
 
+func local_pressure() -> float:
+	return _dread.pressure if _dread!=null else 0.0
+
+
+func available_for_illusion() -> bool:
+	return not _figure.visible and (_dread==null or _dread.quiet<=0.0)
+
+
 func reserve_attention(seconds: float) -> void:
 	if _dread != null:
 		_dread.quiet = maxf(_dread.quiet,seconds)

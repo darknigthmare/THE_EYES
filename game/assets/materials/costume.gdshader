@@ -6,6 +6,9 @@ uniform sampler2D wear : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D relief : hint_normal, repeat_enable, filter_linear_mipmap;
 
 uniform bool view_model = false;
+uniform bool witness = false;
+uniform float sift : hint_range(0.0,1.0) = 0.0;
+uniform float ash : hint_range(0.0,1.0) = 0.0;
 uniform int finish = 0;
 uniform bool clasp = false;
 uniform float alarm : hint_range(0.0,1.0) = 0.0;
@@ -184,6 +187,18 @@ void fragment() {
 		dye = mix(dye/12.92,pow(max(vec3(.0),(dye+.055)/1.055),vec3(2.4)),step(vec3(.04045),dye));
 	}
 	ALBEDO = dye*mix(vec3(1.),stain,grain*.75);
+	if (witness) {
+		// Spatially stable ash print, independent of the frame counter.
+		vec3 deposit = texture(wear,UV*vec2(2.7,1.9)+vec2(.13,.25)).rgb;
+		float trace = smoothstep(.16,.78,deposit.r+.15*deposit.g-.11*deposit.b);
+		float grey = dot(ALBEDO,vec3(.299,.587,.114));
+		float crack = smoothstep(.06,.42,abs(deposit.r-deposit.b));
+		float rim = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.);
+		ALBEDO = mix(ALBEDO,vec3(.57,.53,.42)*(.043+grey),.63+.37*ash);
+		ALBEDO *= mix(1.,.04+.61*trace,ash);
+		EMISSION += vec3(.54,.47,.38)*(.017*rim+ash*(.024+.14*trace+.05*rim))*(1.-crack);
+		ALBEDO *= 1.0-smoothstep(trace-.24,trace+.24,sift)*.94;
+	}
 	if (view_model) {
 		// Floor bounce, restricted to first-person fabric. No world light.
 		EMISSION = dye*vec3(.54,.65,.67)*(.62+.38*max(0.,NORMAL.y))+.037*vec3(.37,.69,.64)*max(0.,NORMAL.y);

@@ -1,0 +1,249 @@
+extends Node3D
+## Shared, validated surface commands for a seated or automated Eye.
+## Decoys and dimming cannot add colliders or alter an objective's state.
+
+const Witness = preload("res://scripts/false_witness.gd")
+const RADIUS := 7.5
+const WARNING := 2.4
+const OUTAGE := 7.0
+const LIFE := 10.0
+var game
+var witness: Witness
+var warned := 0.0
+var dark_left := 0.0
+var amount := 0.0
+var zone := Vector3.ZERO
+var rim: MeshInstance3D
+var fixtures := {}
+var spare: OmniLight3D
+var count := 0
+var next_attempt := 0.0
+var commands := 0
+var attention := {}
+
+
+func configure(controller) -> void:
+	game = controller
+	next_attempt = float(game.director.grace_left)+14.0
+	rim = game.arena.ring(Vector3.ZERO,RADIUS-0.058,RADIUS,game.arena.mats.amber,self)
+	rim.name = "Circuit"
+	rim.hide()
+	# Battery-backed floor tell, never disabled with the overhead fixtures.
+	spare = game.arena.light(Vector3.ZERO,Color("c69f72"),0.84,5.5,self)
+	spare.shadow_enabled = false
+	spare.hide()
+
+
+func status(power: String, at: Vector3) -> String:
+	if power not in ["witness","blackout"] or not at.is_finite() or not game.director.is_live() or game.director.training:
+		return "locked"
+	if game.socket_warning_left>0.0:
+		return "opening"
+	if (power=="witness" and witness!=null) or (power=="blackout" and maxf(warned,dark_left)>0.0):
+		return "busy"
+	if game.eye_origin().distance_to(at)>48.0:
+		return "range"
+	if not game.eye_sees(at+Vector3.UP*0.12):
+		return "blocked"
+	var space := get_world_3d().direct_space_state
+	var base := space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*0.22,at-Vector3.UP*0.32,1))
+	if base.is_empty() or base.normal.y<0.92 or absf(base.position.y-at.y)>0.2:
+		return "floor"
+	var cell := Vector2i(roundi(at.x),roundi(at.z))
+	if not game.navigation.is_in_boundsv(cell) or game.navigation.is_point_solid(cell):
+		return "blocked"
+	var spawn: Vector3 = game.hall.to_global(TrialSet.Annex.SPAWN) if game.hall!=null else EyesArena.SPAWN
+	var exit: Vector3 = game.inspection.exit_point if game.inspection!=null else EyesArena.EXIT_POSITION
+	if at.distance_to(spawn)<4.0 or at.distance_to(exit)<3.0:
+		return "protected"
+	if power=="witness":
+		if game.hall!=null and game.hall.occupies_floor(at):
+			return "blocked"
+		if not game.player.can_stand(at) or not game.eye_sees(at+Vector3.UP):
+			return "blocked"
+	return "ready"
+
+
+func issue(power: String, at: Vector3) -> bool:
+	if not is_inside_tree() or get_tree().paused or game.punishment or status(power,at)!="ready":
+		return false
+	if not game.director.try_use(power,true):
+		return false
+	game.arena.pulse_iris(game.director.eye_socket)
+	if power=="witness":
+		attention.clear()
+		witness = Witness.new()
+		add_child(witness)
+		var index: int = posmod(game.seed_value+count,8)
+		var role: String = EyesSurvivor.ARCHETYPES.keys()[index%4]
+		witness.appear(at,role,index>=4,LIFE,0.93+count*1.41)
+		count += 1
+		game.soundscape.play_at("apparition",at,0.92,-15)
+	else:
+		zone = at
+		rim.global_position = zone+Vector3.UP*0.04
+		rim.material_override = game.arena.mats.amber
+		rim.show()
+		spare.global_position = zone+Vector3.UP*0.52
+		spare.show()
+		warned = WARNING
+		game.soundscape.play_at("tension",zone,0.76,-12)
+	return true
+
+
+func consider(observed: EyesSurvivor) -> bool:
+	# A decision tick, never a continuous tracker. The caller has seen this
+	# contact previously. Verify it again in case the current socket changed.
+	if not game.director.extended or game.mode!="survivor" or game.elapsed<next_attempt:
+		return false
+	if game.socket_warning_left>0.0 or observed==null or observed.downed or observed.eliminated or not game.eye_sees(observed.target_point()):
+		return false
+	if game.director.terror<4 or not game._away_from_start(observed) or observed.respawn_shield>0:
+		return false
+	if not game._trap_alert(observed).is_empty() or not game._hunter_alert(observed).is_empty():
+		return false
+	var power := "witness" if commands%2==0 else "blackout"
+	if not game.director.can_use(power):
+		return false
+	var center := observed.global_position
+	var travel: Vector3 = game.tracking.motion.slide(Vector3.UP)
+	if travel.length_squared()<0.5:
+		travel = -observed.global_basis.z
+	var step_out := 4.65 if power=="witness" else 2.0
+	for turn in [0.24,-0.41,1.15,-1.43]:
+		var aim := center+travel.normalized().rotated(Vector3.UP,turn)*step_out
+		var floor_hit := get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(aim+Vector3.UP*0.68,aim-Vector3.UP*1.12,1))
+		if floor_hit.is_empty() or not issue(power,floor_hit.position):
+			continue
+		commands += 1
+		next_attempt = game.elapsed+{"story":41.0,"standard":30.0,"ruthless":24.0}[game.director.difficulty]
+		return true
+	next_attempt = game.elapsed+2.25
+	return false
+
+
+func input(power: String) -> void:
+	var hit: Dictionary = game._aimed_floor()
+	var reason := "floor" if hit.is_empty() else status(power,hit.position)
+	if reason=="ready" and issue(power,hit.position):
+		game.ui.toast("False Witness    /    A shadowless double, 10s." if power=="witness" else "Blackout    /    Sector warned for 2.4s.",2.2)
+		return
+	var prompt: String = {"floor":"Aim at open ground.","protected":"The entrance and exit are protected.",
+		"blocked":"The floor is obstructed.","range":"Choose a sector within 48m.","locked":"This power is locked.",
+		"busy":"Finish the active command first.","opening":"Wait for the eyelid to open."}.get(reason,"")
+	if prompt.is_empty():
+		var cost := int(TrialDirector.POWER_SPECS[power].cost)
+		prompt = "Need %d energy."%cost if game.director.energy<cost else "Wait for the command to recharge."
+	game.ui.toast(prompt,1.9)
+
+
+func _lower() -> void:
+	game.picture._repair()
+	for light: OmniLight3D in game.picture.fixtures:
+		if not is_instance_valid(light) or not light.is_visible_in_tree():
+			continue
+		var distance := Vector2(light.global_position.x-zone.x,light.global_position.z-zone.z).length()
+		if distance<=RADIUS+1.5 and game.has_sight(zone+Vector3.UP*0.75,light.global_position):
+			fixtures[light] = light.light_energy
+	dark_left = OUTAGE
+	rim.material_override = game.arena.mats.brass
+	game.soundscape.play_at("short",zone,0.79,-12)
+
+
+func _restore() -> void:
+	for light in fixtures:
+		if is_instance_valid(light):
+			light.light_energy = fixtures[light]
+	fixtures.clear()
+	dark_left = 0.0
+	warned = 0.0
+	amount = 0.0
+	spare.hide()
+	rim.hide()
+
+
+func shutdown() -> void:
+	_restore()
+	hide()
+	queue_free()
+
+
+func step(delta: float) -> void:
+	if not game.director.is_live() or get_tree().paused:
+		return
+	if witness!=null:
+		var camera: Camera3D = game.get_viewport().get_camera_3d()
+		var beam: SpotLight3D = game.kit.beam if game.kit!=null else null
+		if camera!=null and not witness.step(delta,camera,beam,game.arena.reduced_motion):
+			witness.queue_free()
+			witness = null
+			attention.clear()
+	if warned>0:
+		var used := minf(warned,delta)
+		warned -= used
+		delta -= used
+		if warned<=0.0:
+			_lower()
+	if dark_left>0:
+		dark_left = maxf(0.0,dark_left-delta)
+		if dark_left<=0.0:
+			_restore()
+			game.soundscape.play_at("ratchet",zone,0.72,-17)
+			return
+		amount = smoothstep(0.0,0.84,OUTAGE-dark_left)*smoothstep(0.0,1.2,dark_left)
+		for light in fixtures:
+			if is_instance_valid(light):
+				light.light_energy = fixtures[light]*(1.0-0.84*amount)
+
+
+func distracted(actor: EyesSurvivor, delta: float) -> bool:
+	# A short hesitation, once per bot per double. Never displace a rescuer,
+	# walker carrying a task, someone in danger, or anyone at the exit.
+	if witness==null or game.director.phase!="hunt" or not actor.is_bot or actor.aiding:
+		return false
+	var id := actor.get_instance_id()
+	if actor.carrying>=0 or actor.gaze>10 or actor.invulnerability>0 or actor.respawn_shield>0:
+		attention[id] = 0.0
+		return false
+	var chest := witness.global_position+Vector3.UP*1.17
+	var ray := chest-actor.target_point()
+	if ray.length()>6.2 or not game.has_sight(actor.target_point(),chest):
+		return false
+	if not attention.has(id):
+		if witness.age<0.4 or ray.normalized().dot(-actor.global_basis.z)<0.48:
+			return false
+		attention[id] = 1.15
+	if attention[id]<=0.0 or not game._trap_alert(actor).is_empty() or not game._hunter_alert(actor).is_empty():
+		return false
+	attention[id] -= delta
+	actor.move_target = actor.global_position
+	actor.rotation.y = lerp_angle(actor.rotation.y,atan2(-ray.x,-ray.z),minf(delta*4.0,1.0))
+	return true
+
+
+func view(actor: EyesSurvivor, seated: bool) -> Dictionary:
+	var info := {"fade":0.0,"notice":""}
+	if game.punishment:
+		return info
+	if seated:
+		if dark_left>0:
+			info.notice = "SECTOR DARK    /    %.1fs"%dark_left
+		elif warned>0:
+			info.notice = "DARK IN    /    %.1fs"%warned
+		elif witness!=null:
+			info.notice = "FALSE WITNESS    /    %.1fs"%(LIFE-witness.age)
+		return info
+	if actor.eliminated or (dark_left<=0 and warned<=0):
+		return info
+	var distance := actor.global_position.distance_to(zone)
+	if distance>RADIUS+1.4 or not game.has_sight(actor.target_point(),zone+Vector3.UP*0.72):
+		return info
+	if warned>0:
+		info.notice = "BLACKOUT IN %.1fs     /     LEAVE THE BRASS RING"%warned
+	else:
+		info.notice = "BLACKOUT    /    %.1fs     L   LAMP"%dark_left
+		info.fade = amount*(1.0-smoothstep(RADIUS-1.6,RADIUS+0.35,distance))
+		if game.kit!=null and game.kit.beam.visible:
+			info.fade *= 0.29
+	return info

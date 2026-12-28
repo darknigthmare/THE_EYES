@@ -219,6 +219,16 @@ func wet_step(actor: EyesSurvivor, loudness: float) -> bool:
 func foreground_active() -> bool:
 	return _duck_left > 0.0
 
+func local_pressure() -> float:
+	return _decay.local_pressure() if is_instance_valid(_decay) else 0.0
+
+func reserve_attention(seconds: float) -> void:
+	if is_instance_valid(_decay):
+		_decay.reserve_attention(seconds)
+
+func available_for_illusion() -> bool:
+	return not foreground_active() and (not is_instance_valid(_decay) or _decay.available_for_illusion())
+
 func observe_player(delta: float, player: EyesSurvivor, seen: bool, allowed: bool) -> void:
 	if is_instance_valid(_decay) and not get_tree().paused:
 		_decay.observe_player(delta,player,seen,allowed)
